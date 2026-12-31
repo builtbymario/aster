@@ -11,6 +11,7 @@ struct RunCommand {
     private let folder: URL?
     private let writable: Bool
     private let policy: ManagedPolicy
+    private static let fileTools: Set<String> = ["write_file", "edit_file", "write_document", "write_spreadsheet"]
 
     init(_ arguments: inout Arguments) throws {
         if let name = try arguments.option("--model") {
@@ -28,7 +29,8 @@ struct RunCommand {
 
     func run() async throws -> Int32 {
         let models = try await Models.fromEnvironment()
-        let gate = PolicyEngine(mdm: policy)
+        // `--write` is the person's approval for that folder: a script has nobody to ask.
+        let gate = PolicyEngine(mdm: policy, settings: PersonalSettings(allowedTools: writable ? Self.fileTools : []))
         try await gate.load()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("aster-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
