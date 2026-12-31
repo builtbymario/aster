@@ -123,7 +123,7 @@ extension AgentRun {
             let listed = turn.tools == nil ? await provider.tools(feature: turn.feature, conversation: conversation.id) : await provider.tools()
             for tool in listed where specs[tool.spec.name] == nil && allows(tool.spec, policy) {
                 specs[tool.spec.name] = tool.spec
-                known[tool.spec.name] = known[tool.spec.name] ?? tool
+                known[tool.spec.name] = tool
             }
         }
         if !specs.isEmpty, let reader = known[ReadOutputTool.name] { specs[ReadOutputTool.name] = reader.spec }

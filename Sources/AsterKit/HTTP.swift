@@ -42,6 +42,8 @@ extension HTTPTransport {
             data.append(chunk)
             if data.count > limit { throw AsterError(.invalidResponse, L("La respuesta es demasiado grande.")) }
         }
+        // Cancelling can end the stream without an error, and half a body must not pass for a whole one.
+        try Task.checkCancellation()
         return (response, data)
     }
 }

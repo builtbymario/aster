@@ -256,6 +256,24 @@ private func team(_ plan: String = plan(), _ script: @escaping @Sendable (String
         withExtendedLifetime(first) {}
     }
 
+    @Test func anApprovalInsideAMissionSurvivesQuittingToo() async throws {
+        let store = MemoryWorkspace(), asked = ScriptedGate(), sent = Locked(0)
+        let script: @Sendable (String, ModelRequest) -> [ScriptedModels.Step] = { part, request in
+            part == "a" && !request.messages.contains { $0.role == .tool } ? .call(("1", "publish", [:])) : result(part)
+        }
+        let models = team(plan([("a", []), ("b", [])], tools: ["publish"]), script)
+        let tools = [ScriptedTool("publish", .irreversible) { _ in sent.withLock { $0 += 1 }; return ToolOutput("ok") }]
+        let first = ScriptedMission(models, tools: tools, store: store, approvals: ScriptedApprovals { _ in asked.open(); await ScriptedGate().wait(); return .deny })
+        let started = try await first.engine.create(goal: "Publica el informe", start: true)
+        await asked.wait()
+        let approvals = ScriptedApprovals(), second = ScriptedMission(models, tools: tools, store: store, approvals: approvals)
+        #expect(try await second.agent.recover().isEmpty, "The mission goes on with it, not the app")
+        try await second.engine.recover()
+        let mission = try #require(await second.engine.settled(started.id))
+        #expect(mission.status == .completed && sent.current == 1 && approvals.asked.current.count == 1)
+        withExtendedLifetime(first) {}
+    }
+
     @Test func stoppingEndsEveryAgent() async throws {
         let never = ScriptedGate()
         let test = ScriptedMission(team { _, _ in [.wait(never)] })

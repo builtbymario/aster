@@ -102,11 +102,12 @@ public actor AgentEngine: AgentRunning {
     // MARK: Upkeep
 
     /// Call once when the app starts. Closes what was running when it quit, so no conversation stays
-    /// "running", and returns every run that was open; those with an approval can go on.
+    /// "running", and returns every run that was open; those with an approval can go on. The agents of
+    /// a mission are left out: `MissionEngine.recover()` takes care of them.
     public func recover() async throws -> [InterruptedRun] {
         var open: [InterruptedRun] = []
         for state in try await env.registry.all().values.sorted(by: { $0.started < $1.started }) where active[state.conversation] == nil {
-            open.append(InterruptedRun(conversation: state.conversation, feature: state.feature, approval: state.approval?.request))
+            if state.feature != "mission" { open.append(InterruptedRun(conversation: state.conversation, feature: state.feature, approval: state.approval?.request)) }
             if state.approval == nil { try await close(state) }
         }
         try await env.archive.prune()

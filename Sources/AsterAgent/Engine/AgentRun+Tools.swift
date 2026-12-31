@@ -85,7 +85,7 @@ extension AgentRun {
         events.yield(.waiting(question))
         let center = env.approvals
         let decision = try await abandonable { await center.ask(question) }
-        await audit("approval.decision", ready.spec, decision.rawValue)
+        await audit("approval.decision", ready.spec, decision.rawValue, actor: "user")
         if decision == .allowAlways, question.canRemember { await env.gate.remember(question) }
         approval = nil
         try await env.registry.update(conversation.id) { $0.approval = nil }
@@ -147,9 +147,9 @@ extension AgentRun {
         try await record(result, summary: summary)
         await audit("tool.run", done.ready.spec, result.isError ? "error" : "ok", milliseconds: done.milliseconds)
     }
-    private func audit(_ action: String, _ spec: ToolSpec, _ outcome: String, milliseconds: Double? = nil) async {
+    private func audit(_ action: String, _ spec: ToolSpec, _ outcome: String, milliseconds: Double? = nil, actor: String? = nil) async {
         var detail = ["effect": spec.effect.rawValue, "feature": turn.feature, "conversation": conversation.id.uuidString, "exposed": String(conversation.exposed)]
         if let milliseconds { detail["ms"] = String(Int(milliseconds)) }
-        await env.audit.append(AuditEvent(date: env.clock.now(), action: action, actor: turn.autonomy == nil ? "aster" : "lumi", target: spec.name, outcome: outcome, detail: detail))
+        await env.audit.append(AuditEvent(date: env.clock.now(), action: action, actor: actor ?? (turn.autonomy == nil ? "aster" : "lumi"), target: spec.name, outcome: outcome, detail: detail))
     }
 }

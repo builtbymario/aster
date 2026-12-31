@@ -88,6 +88,7 @@ actor AgentRun {
         let waiting = try await closeOrphans(saved)
         for message in saved?.queued ?? [] { try await receive(message) }
         try await addMessage()
+        guard !transcript.messages.isEmpty || transcript.summary != nil else { throw AsterError(.invalidInput, L("Escribe un mensaje para empezar.")) }
         request = turn.request ?? transcript.messages.last { $0.role == .user && !$0.isInternal }?.text ?? ""
         instructions = try await env.context.instructions(for: conversation, turn: turn.instructions)
         var state = RunState(turn, started: env.clock.now())
