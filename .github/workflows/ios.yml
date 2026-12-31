@@ -1,0 +1,26 @@
+name: iPhone
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "apps/ios/**"
+      - "!apps/ios/**.md"
+      - "Sources/AsterMac/Services/Remote/Shared/**"
+      # The other files that the iPhone app compiles.
+      - "Sources/AsterKit/Localization.swift"
+      - "Sources/AsterApp/Text/Markdown.swift"
+      - "Sources/AsterApp/Text/InlineMarkdown.swift"
+      - "scripts/ci/ios-app.sh"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios-app:
+    # Mac runners are few: a push waits for the one before it and a newer one takes the place of the one that waits.
+    concurrency: { group: "ios-app-${{ github.ref }}" }
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/ci/ios-app.sh
