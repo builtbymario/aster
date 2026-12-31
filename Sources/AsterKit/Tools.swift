@@ -42,10 +42,15 @@ public struct ToolContext: Sendable {
     public var project: UUID?
     /// "chat", "mission", "lumi".
     public var feature: String
+    /// What the gate knew when it let this call run, for a tool whose own steps go through the gate too:
+    /// who is driving, what the person literally asked for and whether outside text has been read.
+    public var state: ActionState
     /// Reports progress shown under the tool's card.
     public var progress: @Sendable (String) -> Void
-    public init(conversation: UUID, project: UUID? = nil, feature: String = "chat", progress: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(conversation: UUID, project: UUID? = nil, feature: String = "chat", state: ActionState? = nil, progress: @escaping @Sendable (String) -> Void = { _ in }) {
         self.conversation = conversation; self.project = project; self.feature = feature; self.progress = progress
+        // Without a state, the careful assumption.
+        self.state = state ?? ActionState(feature: feature, conversation: conversation, exposed: true)
     }
 }
 

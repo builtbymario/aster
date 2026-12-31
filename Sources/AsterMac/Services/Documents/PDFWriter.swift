@@ -66,7 +66,7 @@ private struct PageLayout {
         context.beginPDFPage(nil)
     }
     private func endPage() {
-        let foot = CTLineCreateWithAttributedString(Ink.text([.init(text: "\(number)")], size: 9, color: Ink.soft))
+        let foot = CTLineCreateWithAttributedString(Ink.plain("\(number)", size: 9, color: Ink.soft))
         context.textPosition = CGPoint(x: (size.width - CTLineGetTypographicBounds(foot, nil, nil, nil)) / 2, y: margin / 2)
         CTLineDraw(foot, context)
         context.endPDFPage()
@@ -117,7 +117,7 @@ private struct PageLayout {
         var origins = [CGPoint](repeating: .zero, count: lines.count)
         CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
         if let marker, let first = origins.first {
-            let line = CTLineCreateWithAttributedString(Ink.text([.init(text: marker)]))
+            let line = CTLineCreateWithAttributedString(Ink.plain(marker))
             context.textPosition = CGPoint(x: corner.x - CTLineGetTypographicBounds(line, nil, nil, nil) - 6, y: corner.y + first.y)
             CTLineDraw(line, context)
         }
@@ -197,6 +197,7 @@ private enum Ink {
         }
         return result
     }
+    static func plain(_ text: String, size: CGFloat = 11, color: CGColor = black) -> NSAttributedString { NSAttributedString(string: text, attributes: base(.systemFont(ofSize: size), color: color)) }
     static func code(_ text: String) -> NSAttributedString { NSAttributedString(string: text, attributes: base(.monospacedSystemFont(ofSize: 9, weight: .regular), color: black)) }
 
     private static func base(_ font: NSFont, color: CGColor) -> [NSAttributedString.Key: Any] {

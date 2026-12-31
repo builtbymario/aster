@@ -25,7 +25,7 @@ struct Microphone: AudioSource {
                 try Self.open(engine, receive)
                 state.engine = engine
                 state.observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
-                    self?.queue.async { self?.restart() }
+                    self?.queue.async { [weak self] in self?.restart() }
                 }
             }
         }
