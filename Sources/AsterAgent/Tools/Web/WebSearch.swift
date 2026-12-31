@@ -1,4 +1,5 @@
 import AsterKit
+import AsterPolicy
 import Foundation
 
 public struct WebSearch: Sendable, Hashable {
@@ -37,9 +38,12 @@ public struct WebSearchClient: WebSearchProvider {
     private let transport: any HTTPTransport
     private let key: @Sendable () async throws -> String?
     private let now: @Sendable () -> Date
+    private let rules: AddressRules
 
-    public init(service: WebSearchService, transport: any HTTPTransport, now: @escaping @Sendable () -> Date = { Date() }, key: @escaping @Sendable () async throws -> String?) {
-        self.service = service; self.transport = transport; self.now = now; self.key = key
+    /// `rules` gives the address guard in force. The person's own SearXNG may be on this network.
+    public init(service: WebSearchService, transport: any HTTPTransport, now: @escaping @Sendable () -> Date = { Date() }, rules: @escaping AddressRules = { WebAddressGuard(localHosts: $0) },
+                key: @escaping @Sendable () async throws -> String?) {
+        self.service = service; self.transport = transport; self.now = now; self.rules = rules; self.key = key
     }
 
     public func search(_ search: WebSearch) async throws -> [WebSearchResult] {
@@ -48,6 +52,9 @@ public struct WebSearchClient: WebSearchProvider {
         // The service's own address never redirects; following one would carry the key along.
         var request = try request(search, key: key)
         request.followRedirects = false
+        var own: Set<String> = []
+        if case .searxng = service, let host = request.url.host { own = [host.lowercased()] }
+        if let refusal = await rules(own).refusal(request.url) { throw AsterError(.blockedByPolicy, refusal) }
         let (response, data) = try await transport.send(request, limit: 8 << 20)
         guard response.status == 200 else { throw failure(response.status) }
         guard let body = try? JSONValue(parsing: data) else { throw AsterError(.invalidResponse, LF("%@ ha respondido algo que no entiendo.", service.name)) }

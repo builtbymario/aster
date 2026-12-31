@@ -105,6 +105,15 @@ import Testing
         let web = One(status, body), results = try await WebSearchClient(service: service, transport: web, now: { Date(timeIntervalSince1970: 1_767_225_600) }) { key }.search(query)
         return (web.asked.current, results)
     }
+    @Test func searchesFollowTheCompanyRulesForAddresses() async throws {
+        var company = ManagedPolicy(); company.allowedWebHosts = ["intranet.example.com"]
+        let policy = CompiledPolicy(company), web = FakeWeb([:]), server = try #require(URL(string: "http://192.168.1.5:8888"))
+        await #expect { _ = try await WebSearchClient(service: .brave, transport: web, rules: { WebAddressGuard(policy: policy, localHosts: $0) }) { "k" }.search(WebSearch(query: "x")) } throws: { ($0 as? AsterError)?.code == .blockedByPolicy }
+        #expect(web.asked.current.isEmpty)
+        // The person's own server on this network is theirs to use.
+        _ = try? await WebSearchClient(service: .searxng(server), transport: web) { nil }.search(WebSearch(query: "x"))
+        #expect(web.asked.current.count == 1)
+    }
     @Test func eachServiceGetsItsOwnRequest() async throws {
         let query = WebSearch(query: "aster & lumi", count: 5, recency: .week, domains: ["a.es", "b.es"])
         let (brave, one) = try await search(.brave, #"{"web":{"results":[{"title":"T &amp; <b>x</b>","url":"https://a.es","description":"d","page_age":"2026-01-02T00:00:00","extra_snippets":["e"]},{"title":"malo","url":"javascript:x"}]}}"#, query)
