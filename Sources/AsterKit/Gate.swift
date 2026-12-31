@@ -1,0 +1,70 @@
+import Foundation
+
+// One gate for every action, whoever proposes it: a chat, a mission, Lumi or Estela.
+// AsterPolicy implements it. It decides from code and settings, never from what a model says.
+
+/// What the gate knows about the moment an action is proposed.
+public struct ActionState: Sendable, Hashable {
+    /// "chat", "mission", "lumi", "flow".
+    public var feature: String
+    public var conversation: UUID?
+    /// The conversation has read content written by others.
+    public var exposed: Bool
+    /// Set when Lumi acts on its own; nil when the person is driving.
+    public var autonomy: Autonomy?
+    /// What the person literally asked for in this turn, to recognise a requested action.
+    public var request: String
+    public init(feature: String, conversation: UUID? = nil, exposed: Bool = false, autonomy: Autonomy? = nil, request: String = "") {
+        self.feature = feature; self.conversation = conversation; self.exposed = exposed; self.autonomy = autonomy; self.request = request
+    }
+}
+
+public enum Verdict: Sendable, Hashable {
+    case allow
+    case ask(reason: String, canRemember: Bool)
+    /// The person has to do this step: a password, a captcha, a payment confirmation.
+    case handOff(reason: String)
+    case block(reason: String)
+}
+
+/// One step Estela is about to take on the Mac, in words.
+public struct ControlStep: Sendable, Hashable {
+    public var bundleID: String
+    public var app: String
+    public var window: String
+    /// The page, when the app is a browser.
+    public var url: String?
+    /// "press", "set", "type", "key", "open", "menu", "scroll", "drag".
+    public var verb: String
+    /// The control's visible name.
+    public var target: String
+    /// Text to type, when there is any.
+    public var text: String?
+    public var secureField: Bool
+    public init(bundleID: String, app: String, window: String = "", url: String? = nil, verb: String, target: String = "", text: String? = nil, secureField: Bool = false) {
+        self.bundleID = bundleID; self.app = app; self.window = window; self.url = url; self.verb = verb
+        self.target = target; self.text = text; self.secureField = secureField
+    }
+}
+
+public struct Redaction: Sendable, Hashable {
+    public var text: String
+    /// Placeholder → original, to restore the model's answer locally ("[EMAIL_1]" → "ana@…").
+    public var replacements: [String: String]
+    public init(text: String, replacements: [String: String] = [:]) { self.text = text; self.replacements = replacements }
+    public func restore(_ answer: String) -> String { replacements.reduce(answer) { $0.replacingOccurrences(of: $1.key, with: $1.value) } }
+}
+
+public protocol PolicyGate: Sendable {
+    /// The merged company policy; empty when there is none.
+    func managed() async -> ManagedPolicy
+    func review(_ tool: ToolSpec, arguments: JSONValue, state: ActionState) async -> Verdict
+    /// Synchronous and allocation-light: Estela calls it before every step.
+    func review(_ step: ControlStep, state: ActionState) -> Verdict
+    /// Remembers an "always allow" the person chose.
+    func remember(_ request: ApprovalRequest) async
+    /// nil when the model may be used; otherwise why not.
+    func refusal(model: ModelRef, vendor: String, kind: ConnectionKind) async -> String?
+    /// Hides personal data and secrets when the policy or the person asks for it; otherwise returns the text as is.
+    func redact(_ text: String) async -> Redaction
+}

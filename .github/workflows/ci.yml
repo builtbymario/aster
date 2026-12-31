@@ -1,0 +1,86 @@
+name: CI
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md", "outputs/**", "archive/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Every pushed commit is checked; a pull request keeps only its latest run.
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    # A pull request from this repository was already checked by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -q && apt-get install -y -q --no-install-recommends libsqlite3-dev
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: core-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          restore-keys: core-${{ hashFiles('Package.swift') }}-
+      - run: swift build --build-tests
+      - run: swift test --skip-build --parallel
+      - run: scripts/ci/bench-core.sh
+        if: hashFiles('scripts/ci/bench-core.sh') != ''
+
+  mac-layer:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: mac-layer-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          restore-keys: mac-layer-${{ hashFiles('Package.swift') }}-
+      - run: swift build --target AsterMac
+      - run: scripts/ci/mac-layer.sh
+        if: hashFiles('scripts/ci/mac-layer.sh') != ''
+
+  mac-app:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: mac-app-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          restore-keys: mac-app-${{ hashFiles('Package.swift') }}-
+      - run: swift build --product AsterApp
+      - run: scripts/ci/mac-app.sh
+        if: hashFiles('scripts/ci/mac-app.sh') != ''
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Aster
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/shots
+          if-no-files-found: ignore
+
+  services:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test
+        working-directory: services/hub
+        if: hashFiles('services/hub/package.json') != ''
+      - run: npm install --no-audit --no-fund --no-package-lock && npm test
+        working-directory: services/relay
