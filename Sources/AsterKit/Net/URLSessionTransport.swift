@@ -75,7 +75,8 @@ private final class Exchange: @unchecked Sendable {
     private var outcome: Result<Void, Error>?
     private var isPaused = false
 
-    /// Unread bytes that pause the download until the reader takes them.
+    /// Unread bytes that pause the download until the reader takes them. Only on Apple's Foundation:
+    /// on Linux, resuming a paused task sends the whole request again, which could be charged twice.
     private static let highWater = 1 << 20
 
     init(task: URLSessionDataTask, host: String, followRedirects: Bool) { self.task = task; self.host = host; self.followRedirects = followRedirects }
@@ -134,7 +135,9 @@ private final class Exchange: @unchecked Sendable {
         let waiting: CheckedContinuation<Data?, Error>? = lock.withLock {
             if let reader { self.reader = nil; return reader }
             buffer.append(data)
+            #if canImport(Darwin)
             if buffer.count > Self.highWater, !isPaused { isPaused = true; task.suspend() }
+            #endif
             return nil
         }
         waiting?.resume(returning: data)

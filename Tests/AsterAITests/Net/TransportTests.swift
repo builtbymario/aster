@@ -105,7 +105,9 @@ import Testing
 
     @Test func aSlowReaderGetsEverythingInOrder() async throws {
         let line = String(repeating: "0123456789abcdef", count: 4096)
+        let requests = Locked(0)
         let server = try LoopbackServer { _, write in
+            requests.withLock { $0 += 1 }
             _ = write(LoopbackServer.chunked)
             for _ in 0..<96 { guard write(LoopbackServer.chunk(line)) else { return } }
             _ = write("0\r\n\r\n")
@@ -114,6 +116,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(100))
         var received = Data()
         for try await chunk in body { received.append(chunk) }
+        #expect(requests.current == 1)
         #expect(received.count == 96 * line.utf8.count)
         #expect(received == Data(String(repeating: line, count: 96).utf8))
     }
