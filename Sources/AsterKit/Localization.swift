@@ -15,8 +15,8 @@ public enum Localization {
 public func L(_ key: String) -> String { Localization.text(key) }
 /// With `%@` placeholders, filled in order.
 public func LF(_ key: String, _ arguments: String...) -> String {
-    var pieces = Localization.text(key).components(separatedBy: "%@")
-    var result = pieces.removeFirst()
-    for (index, piece) in pieces.enumerated() { result += (arguments.indices.contains(index) ? arguments[index] : "%@") + piece }
+    let pieces = Localization.text(key).components(separatedBy: "%@")
+    var result = pieces[0]
+    for (index, piece) in pieces.dropFirst().enumerated() { result += (arguments.indices.contains(index) ? arguments[index] : "%@") + piece }
     return result
 }
