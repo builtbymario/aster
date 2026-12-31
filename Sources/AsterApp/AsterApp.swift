@@ -7,11 +7,11 @@ import SwiftUI
 
     var body: some Scene {
         Window("Aster", id: "main") {
-            LaunchGate(launch: launch) { MainWindow() }
+            LaunchGate(launch: launch) { MainWindow(appeared: launch.windowAppeared) }
         }
         .defaultSize(width: 1080, height: 720)
         .windowResizability(.contentMinSize)
-        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowToolbarStyle(.unified(showsTitle: true))
         .commands { AppMenus(launch: launch) }
 
         Settings { LaunchGate(launch: launch) { SettingsRoot() } }

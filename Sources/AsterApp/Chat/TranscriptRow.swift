@@ -77,6 +77,30 @@ nonisolated struct ToolTrace: Hashable, Sendable {
     var progress: String?
 }
 
+extension ChatMessage {
+    /// Written by the person, not by Aster for the model.
+    nonisolated var isFromPerson: Bool { role == .user && !isInternal }
+}
+
+/// Several tools in one line: the one running, or the first and how many more.
+nonisolated struct ToolGroup {
+    var title: String
+    var milliseconds: Double?
+    var isRunning = false
+    var failures = 0
+    init(_ lines: [TranscriptRow.ToolLine]) {
+        let current = lines.last { $0.status == .running }
+        isRunning = current != nil
+        failures = lines.count { $0.status == .failed }
+        let first = current ?? lines.first
+        title = first?.title ?? ""
+        let others = lines.count - 1
+        if !isRunning, others > 0 { title = others == 1 ? LF("%@ y 1 paso más", title) : LF("%@ y %@ pasos más", title, "\(others)") }
+        // Tools of one step run at the same time: the longest is what the person waited.
+        if !isRunning { milliseconds = lines.compactMap(\.milliseconds).max() }
+    }
+}
+
 /// Turns saved messages into rows. Pure, so it is tested without a window.
 nonisolated struct TranscriptBuilder {
     var traces: [String: ToolTrace] = [:]
@@ -107,7 +131,7 @@ nonisolated struct TranscriptBuilder {
             if !(last && running) { rows.append(.init(id: .init(message: answered.id, part: .footer), turn: turn, content: .footer(.init(model: answered.model, date: answered.date, last: last)))) }
         }
 
-        for message in messages {
+        for message in messages where !message.isInternal {
             switch message.role {
             case .user:
                 closeTurn(last: false)

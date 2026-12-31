@@ -29,6 +29,8 @@ import Observation
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored private var loadingOlder = false
     @ObservationIgnored private var saved = true
+    /// What the mission had cost before this turn; the agent reports the whole turn each time.
+    @ObservationIgnored private var costBefore = 0.0
 
     init(id: UUID, core: AppCore, live: LiveText = LiveText()) {
         self.id = id; self.core = core; self.live = live
@@ -107,7 +109,7 @@ import Observation
     }
     /// Answers the last message again, dropping the answer it had.
     func retry() {
-        guard !isRunning, let asked = messages.lastIndex(where: { $0.role == .user }) else { return }
+        guard !isRunning, let asked = messages.lastIndex(where: \.isFromPerson) else { return }
         let dropped = messages[(asked + 1)...].map(\.id)
         messages.removeSubrange((asked + 1)...)
         start(removing: dropped, message: nil, draft: nil)
@@ -115,7 +117,7 @@ import Observation
     func resume() { if !isRunning { start(removing: [], message: nil, draft: nil) } }
 
     private func start(removing: [UUID], message: ChatMessage?, draft: ComposerDraft?) {
-        isRunning = true; stopping = false; failure = nil; activity = L("Pensando…"); scrollRequest = .bottom
+        isRunning = true; stopping = false; failure = nil; activity = L("Pensando…"); scrollRequest = .bottom; costBefore = plan?.cost ?? 0
         rebuild()
         run = Task {
             do {
@@ -152,7 +154,7 @@ import Observation
     }
     private func instructions(for draft: ComposerDraft?) async -> String {
         guard let draft else { return "" }
-        var lines: [String] = []
+        var lines = draft.context.isEmpty ? [] : [draft.context]
         if draft.text.hasPrefix("/"), let name = draft.text.dropFirst().split(whereSeparator: \.isWhitespace).first, let text = await core.services.skills.instructions(for: String(name)) { lines.append(text) }
         // Names chosen by the person, with the ids that Aster's own tools accept.
         for mention in draft.mentions { lines.append("The person refers to the \(mention.kind.rawValue) \"\(mention.title)\" (id \(mention.id)).") }
@@ -188,7 +190,7 @@ import Observation
         case .waiting: activity = nil
         case .resumed: activity = L("Pensando…")
         case .saved(let message): merge(message)
-        case .usage(_, let cost): if let cost, var plan { plan.cost = (plan.cost ?? 0) + cost; self.plan = plan }; return
+        case .usage(_, let cost): if let cost { plan?.cost = costBefore + cost }; return
         case .finished(let status): if status == .stopped { stopping = true }
         }
         rebuild()
@@ -225,7 +227,9 @@ import Observation
         }
     }
     func stop() {
-        guard isRunning, !stopping else { return }
+        // Work that another window or the background started has no turn here, only its conversation.
+        guard isRunning else { Task { [agent = core.services.agent, id] in await agent.stop(conversation: id) }; return }
+        guard !stopping else { return }
         stopping = true
         let run = run
         Task {
@@ -247,7 +251,7 @@ import Observation
     /// Everything Aster said in one turn.
     func answer(turn: UUID) -> String {
         guard let start = messages.firstIndex(where: { $0.id == turn }) else { return "" }
-        return messages[(start + 1)...].prefix { $0.role != .user }.filter { $0.role == .assistant }.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        return messages[(start + 1)...].prefix { !$0.isFromPerson }.filter { $0.role == .assistant }.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
     func edit(_ id: UUID) {
         guard !isRunning, let message = message(id) else { return }
@@ -255,11 +259,11 @@ import Observation
         composer.draft = ComposerDraft(text: message.text, attachments: files, editing: id)
         core.focusComposer()
     }
-    func editLast() { if let last = messages.last(where: { $0.role == .user }) { edit(last.id) } }
+    func editLast() { if let last = messages.last(where: \.isFromPerson) { edit(last.id) } }
     /// A new conversation with everything up to the end of that turn.
     func branch(turn: UUID) {
         guard let start = messages.firstIndex(where: { $0.id == turn }) else { return }
-        let end = messages[(start + 1)...].firstIndex { $0.role == .user } ?? messages.count
+        let end = messages[(start + 1)...].firstIndex(where: \.isFromPerson) ?? messages.count
         let store = core.services.store, first = messages[start].date
         var copy = conversation
         copy.id = UUID(); copy.title = LF("%@ (rama)", title); copy.status = .completed; copy.pinned = false; copy.created = Date(); copy.updated = Date()

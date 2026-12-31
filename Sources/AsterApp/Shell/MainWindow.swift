@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Sidebar, content and, for missions, an inspector.
 struct MainWindow: View {
+    var appeared: () -> Void = {}
     @Environment(AppCore.self) private var core
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openSettings) private var openSettings
@@ -25,7 +26,7 @@ struct MainWindow: View {
         .onChange(of: columns) { _, new in core.sidebarOpen = new != .detailOnly }
         .onChange(of: core.sidebarOpen) { _, open in columns = open ? .all : .detailOnly }
         .onChange(of: undoManager, initial: true) { _, manager in core.undoManager = manager }
-        .onAppear { core.showSettings = { openSettings() } }
+        .onAppear { core.showSettings = { openSettings() }; appeared() }
         .tint(Theme.accent)
     }
 }

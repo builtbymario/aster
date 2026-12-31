@@ -33,6 +33,8 @@ nonisolated struct ComposerDraft: Hashable, Sendable {
     var mentions: [Mention] = []
     /// Set while correcting a sent message: sending replaces it and what came after.
     var editing: UUID?
+    /// For the model only: the card or the screen this message answers.
+    var context = ""
     var isEmpty: Bool { attachments.isEmpty && text.allSatisfy(\.isWhitespace) }
 }
 
