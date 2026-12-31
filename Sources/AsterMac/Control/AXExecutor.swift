@@ -15,7 +15,7 @@ final class RunLoopExecutor: SerialExecutor {
         let ready = DispatchSemaphore(value: 0)
         let box = OSAllocatedUnfairLock<Loop?>(initialState: nil)
         let thread = Thread {
-            guard let current = CFRunLoopGetCurrent() else { return ready.signal() }
+            guard let current = CFRunLoopGetCurrent() else { ready.signal(); return }
             // An empty run loop returns at once; this source is never signalled.
             var context = CFRunLoopSourceContext()
             let keep = CFRunLoopSourceCreate(nil, 0, &context)
