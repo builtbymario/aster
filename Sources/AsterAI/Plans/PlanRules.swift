@@ -5,7 +5,7 @@ enum PlanRules {
     /// Work nobody is watching needs the person's express permission on every plan.
     static func background(_ context: UsageContext, isAllowed: Bool, name: String) -> String? {
         guard context.feature == "lumi", !isAllowed else { return nil }
-        return LF("Lumi no gasta tu plan de %@ sin permiso. Dáselo en Ajustes › Conexiones o elige para Lumi otro modelo.", name)
+        return LF("Lumi no gasta tu plan de %@ sin permiso. Dáselo en Ajustes › Modelos y planes o elige para Lumi otro modelo.", name)
     }
     /// Plans whose terms only cover someone at the keyboard.
     static func interactive(_ context: UsageContext, name: String) -> String? {

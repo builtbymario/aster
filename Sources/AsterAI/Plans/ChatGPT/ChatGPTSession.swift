@@ -38,7 +38,7 @@ actor ChatGPTSession {
         // Read after every wait: an older copy would spend its renewal token a second time.
         guard let credential = try await current(), credential.isSignedIn else { throw Self.signedOut }
         guard credential.allowsPlan else {
-            throw AsterError(.unauthorized, L("Entraste en ChatGPT sin dar permiso para usar tu plan. Dáselo en Ajustes › Conexiones o usa una clave de API."))
+            throw AsterError(.unauthorized, L("Entraste en ChatGPT sin dar permiso para usar tu plan. Dáselo en Ajustes › Modelos y planes o usa una clave de API."))
         }
         if let renewal { return try await renewal.value }
         if let access = credential.accessToken, access != rejected, let expires = credential.expires, expires > configuration.time.now().addingTimeInterval(60) { return access }
@@ -47,7 +47,7 @@ actor ChatGPTSession {
         renewal = work
         return try await work.value
     }
-    private static var signedOut: AsterError { AsterError(.unauthorized, L("La sesión de ChatGPT ha terminado. Vuelve a entrar en Ajustes › Conexiones.")) }
+    private static var signedOut: AsterError { AsterError(.unauthorized, L("La sesión de ChatGPT ha terminado. Vuelve a entrar en Ajustes › Modelos y planes.")) }
 
     private func renew(_ old: ChatGPTCredential) async throws -> String {
         defer { renewal = nil }

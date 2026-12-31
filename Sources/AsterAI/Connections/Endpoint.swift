@@ -39,7 +39,7 @@ struct Endpoint: Sendable {
         case .none, .custom: break
         }
         if context.preset.auth.needsKey, key?.isEmpty ?? true {
-            throw AsterError(.notConfigured, LF("Falta la clave de «%@». Añádela en Ajustes › Conexiones.", name))
+            throw AsterError(.notConfigured, LF("Falta la clave de «%@». Añádela en Ajustes › Modelos y planes.", name))
         }
         let kept = try await context.secrets.secret(context.connection.headersAccount).flatMap { try? JSONValue(parsing: $0).object } ?? [:]
         for (field, value) in context.connection.headers { headers[field] = kept[field]?.string ?? value }

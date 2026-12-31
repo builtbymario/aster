@@ -47,7 +47,7 @@ public actor ConnectionStore {
     /// Built once per connection, so its state (an app's session, a tunnel) is kept.
     public func provider(_ id: String) async throws -> any ModelProvider {
         guard let connection = try await connection(id) else { throw AsterError(.notConfigured, L("Esa conexión ya no existe. Elige otro modelo.")) }
-        guard connection.enabled else { throw AsterError(.notConfigured, LF("La conexión «%@» está desactivada. Actívala en Ajustes › Conexiones.", connection.name)) }
+        guard connection.enabled else { throw AsterError(.notConfigured, LF("La conexión «%@» está desactivada. Actívala en Ajustes › Modelos y planes.", connection.name)) }
         if let provider = providers[id] { return provider }
         let provider = try factory.provider(for: connection)
         providers[id] = provider

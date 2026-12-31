@@ -127,8 +127,8 @@ public final class ModelRouter: ModelRouting {
             if found.isEmpty, refusal == nil, let first = picks.first { try await consider(first.ref) }
         }
         guard let first = found.first else {
-            throw refusal ?? AsterError(.notConfigured, route == .automatic(.onDevice) ? L("No hay ningún modelo en este Mac. Activa Apple Intelligence o instala Ollama y conéctalo en Ajustes › Conexiones.")
-                                        : L("No hay ningún modelo conectado. Añade una conexión en Ajustes › Conexiones."))
+            throw refusal ?? AsterError(.notConfigured, route == .automatic(.onDevice) ? L("No hay ningún modelo en este Mac. Activa Apple Intelligence o instala Ollama y conéctalo en Ajustes › Modelos y planes.")
+                                        : L("No hay ningún modelo conectado. Añade una conexión en Ajustes › Modelos y planes."))
         }
         let paid = await settings().allowsPaidFallback
         return [first] + found.dropFirst().filter { Self.mayReplace(first.kind, with: $0.kind, paid: paid) }

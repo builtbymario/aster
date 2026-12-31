@@ -157,7 +157,7 @@ public actor PlanDirectory {
     /// Signs in if needed and leaves the plan connected. `another` adds a second ChatGPT account.
     @discardableResult public func connect(_ id: String, another: Bool = false) async throws -> Connection {
         if let plan = AgentPlan.all.first(where: { $0.id == id }) { return try await connect(plan) }
-        guard id == ChatGPTProvider.preset.id else { throw AsterError(.unsupported, L("Este plan no se conecta con un inicio de sesión. Mira sus instrucciones en Ajustes › Conexiones.")) }
+        guard id == ChatGPTProvider.preset.id else { throw AsterError(.unsupported, L("Este plan no se conecta con un inicio de sesión. Mira sus instrucciones en Ajustes › Modelos y planes.")) }
         let host = try await hostID()
         if !another, let connection = try await connections.all().first(where: { $0.preset == id }) {
             try await session(connection).signIn(host: host)

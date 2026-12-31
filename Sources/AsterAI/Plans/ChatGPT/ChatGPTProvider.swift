@@ -100,7 +100,7 @@ struct ChatGPTProvider: ModelProvider, ModelListing {
         }
         if has("usage_unavailable") || has("user_unavailable") { return AsterError(.server, L("ChatGPT no puede comprobar tu plan ahora mismo. Vuelve a intentarlo en unos minutos.")) }
         if has("unsupported_capability") || has("route_not_supported") { return AsterError(.unsupported, LF("El plan de ChatGPT no admite esta petición con %@. Prueba con otro modelo o con una clave de API.", model)) }
-        if has("invalid_user") || failure.status == 401 { return AsterError(.unauthorized, L("La sesión de ChatGPT ha terminado. Vuelve a entrar en Ajustes › Conexiones.")) }
+        if has("invalid_user") || failure.status == 401 { return AsterError(.unauthorized, L("La sesión de ChatGPT ha terminado. Vuelve a entrar en Ajustes › Modelos y planes.")) }
         if failure.status == 403 { return AsterError(.denied, L("ChatGPT no permite esta petición con tu cuenta, tu plan o tu región. Usa una clave de API u otra conexión.")) }
         return failure.error(provider: "ChatGPT", model: model)
     }

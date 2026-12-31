@@ -48,7 +48,7 @@ public struct WebSearchClient: WebSearchProvider {
 
     public func search(_ search: WebSearch) async throws -> [WebSearchResult] {
         let key = try await key() ?? ""
-        guard !service.needsKey || !key.isEmpty else { throw AsterError(.notConfigured, LF("Falta la clave de %@. Añádela en Ajustes › Web.", service.name)) }
+        guard !service.needsKey || !key.isEmpty else { throw AsterError(.notConfigured, LF("Falta la clave de %@. Añádela en Ajustes › Conectores.", service.name)) }
         // The service's own address never redirects; following one would carry the key along.
         var request = try request(search, key: key)
         request.followRedirects = false
@@ -63,7 +63,7 @@ public struct WebSearchClient: WebSearchProvider {
     private func failure(_ status: Int) -> AsterError {
         if case .searxng = service, status == 403 { return AsterError(.notConfigured, L("El servidor SearXNG no permite respuestas JSON. Añade «json» a search.formats en su configuración.")) }
         return switch status {
-        case 401, 403: AsterError(.unauthorized, LF("%@ no acepta la clave. Revísala en Ajustes › Web.", service.name))
+        case 401, 403: AsterError(.unauthorized, LF("%@ no acepta la clave. Revísala en Ajustes › Conectores.", service.name))
         case 402, 432, 433: AsterError(.quotaExceeded, LF("Has agotado las búsquedas de tu plan de %@.", service.name))
         case 429: AsterError(.rateLimited, LF("%@ pide esperar un momento antes de buscar otra vez.", service.name))
         default: AsterError(.server, LF("%@ ha respondido con el error %@.", service.name, "\(status)"))

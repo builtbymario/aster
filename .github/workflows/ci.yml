@@ -7,16 +7,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  # Mac runners are few. A push waits for the one before it, and a newer push takes the place of the
-  # one that waits; a pull request keeps only its latest run.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+# Mac runners are few. Each job has its own queue: a push waits for the one before it and a newer push
+# takes the place of the one that waits; a pull request keeps only its latest run.
 jobs:
   core:
     # A pull request from this repository was already checked by its push.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    concurrency: { group: "core-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
     runs-on: ubuntu-latest
     container: swift:6.2-noble
     timeout-minutes: 20
@@ -35,6 +32,7 @@ jobs:
 
   mac-layer:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    concurrency: { group: "mac-layer-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
     runs-on: macos-26
     timeout-minutes: 25
     steps:
@@ -50,6 +48,7 @@ jobs:
 
   mac-app:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    concurrency: { group: "mac-app-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
     runs-on: macos-26
     timeout-minutes: 35
     steps:
@@ -74,6 +73,7 @@ jobs:
 
   services:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    concurrency: { group: "services-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -89,5 +89,5 @@ extension AgentPlan {
         return ApprovalRequest(title: LF("%@ quiere: %@", name, what), detail: whole, tool: "\(id).\(tool)", effect: effect,
                                reason: LF("%@ trabaja con sus propias herramientas y pide permiso para esta acción.", name), canRemember: false)
     }
-    var signedOut: AsterError { AsterError(.unauthorized, LF("%@ no tiene la sesión iniciada. Entra desde Ajustes › Conexiones.", name)) }
+    var signedOut: AsterError { AsterError(.unauthorized, LF("%@ no tiene la sesión iniciada. Entra desde Ajustes › Modelos y planes.", name)) }
 }

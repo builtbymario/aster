@@ -72,7 +72,7 @@ struct ProviderFailure: Error, Sendable {
         case .refused: LF("%@ se negó a responder por sus normas de uso. Reformula la petición o prueba otro modelo.", model)
         case .modelUnavailable: LF("«%@» no ofrece el modelo %@ a tu cuenta. Elige otro en el selector de modelos.", provider, model)
         case .unauthorized where status == 403: LF("Tu cuenta de «%@» no tiene permiso para usar %@. Revisa la clave y los permisos de la cuenta.", provider, model)
-        case .unauthorized: LF("La clave de «%@» no es válida o ha caducado. Cámbiala en Ajustes › Conexiones.", provider)
+        case .unauthorized: LF("La clave de «%@» no es válida o ha caducado. Cámbiala en Ajustes › Modelos y planes.", provider)
         case .rateLimited: LF("«%@» recibe demasiadas peticiones tuyas ahora. Espera un momento y vuelve a intentarlo.", provider)
         case .timeout: LF("«%@» tardó demasiado en responder. Vuelve a intentarlo.", provider)
         case .server: LF("«%@» tiene un problema en este momento. Vuelve a intentarlo o elige otro modelo.", provider)
