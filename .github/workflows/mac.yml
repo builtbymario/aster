@@ -7,12 +7,16 @@ permissions:
 jobs:
   probe:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Toolchain
         run: |
-          sw_vers; uname -m; xcodebuild -version; swift --version
-      - name: Build current app
+          sw_vers; uname -m; xcodebuild -version; swift --version; ls /Applications | grep -i xcode
+      - name: Desktop access
         run: |
-          cd outputs/Aster-macOS && swift build 2>&1 | tail -20
+          swiftc -O scripts/ci/probe.swift -o /tmp/probe && /tmp/probe || true
+          screencapture -x /tmp/shot.png; sips -Z 900 -s format jpeg /tmp/shot.png --out /tmp/shot.jpg >/dev/null; ls -la /tmp/shot.*
+          echo "SHOT-BEGIN"; base64 -i /tmp/shot.jpg | fold -w 4000; echo "SHOT-END"
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: /tmp/shot.png }
