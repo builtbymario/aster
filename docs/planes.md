@@ -6,7 +6,7 @@ Aster puede responder con la cuota de una suscripción en lugar de una clave de 
 
 1. **Solo lo que permiten las condiciones publicadas.** Si no está claro, el plan no se ofrece y la app dice por qué.
 2. **Aster no lee sesiones ajenas.** Cada programa guarda la suya. Aster no abre sus archivos ni se presenta como otra app.
-3. **Las reglas de cada plan están en el código.** Un plan pensado para usarse conversando no responde a Lumi ni a las misiones. Los demás solo trabajan mientras no estás si lo activas en ese plan.
+3. **Las reglas de cada plan están en el código.** Un plan pensado para usarse conversando no responde a Lumi, a las misiones ni a los flujos. Los demás solo responden a Lumi si lo activas en ese plan. Un flujo programado que tú hayas creado sí puede usarlos.
 
 ## Qué planes valen
 
