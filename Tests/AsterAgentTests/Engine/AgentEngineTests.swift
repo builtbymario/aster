@@ -371,7 +371,6 @@ import Testing
         ])
         let test = ScriptedEngine(models, tools: [ScriptedTool("draft", .writeLocal) { arguments in received.withLock { $0 = arguments }; return ToolOutput("para leo@empresa.com") }], gate: gate)
         await test.say("Soy ana@empresa.com")
-        // The gate numbers each text from one; in the conversation the second address is still the second.
         let (events, _) = await test.say("escribe a leo@empresa.com")
         #expect(events.text == "Escribo a leo@empresa.com ya [sic] [EMAIL_9].Hecho, ana@empresa.com.")
         #expect(received.current == ["to": ["leo@empresa.com"]])

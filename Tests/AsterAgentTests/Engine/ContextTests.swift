@@ -176,9 +176,4 @@ import Testing
         for from in 0...text.utf8.count { for count in 0...text.utf8.count { #expect(text.utf8.count >= text.slice(from: from, count: count).utf8.count) } }
         #expect("áéí".shortened(to: 3) == "á…")
     }
-    @Test func placeholdersAreRestoredAcrossDeltas() {
-        var restorer = StreamRestorer(["[EMAIL_1]": "a@b.c", "[EMAIL_12]": "d@e.f"])
-        let output = "x [EMAIL_1] [EMAIL_12] [ok] [EMAIL".map { restorer.push(String($0)) }.joined() + restorer.flush()
-        #expect(output == "x a@b.c d@e.f [ok] [EMAIL")
-    }
 }

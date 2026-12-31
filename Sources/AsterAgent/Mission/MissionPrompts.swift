@@ -137,13 +137,19 @@ enum MissionPrompts {
     }
     /// Written by code, not by a model: what is missing is always said.
     static func account(_ mission: Mission) -> String? {
-        let lines = mission.items.compactMap { item -> String? in
-            switch item.state {
-            case .done: item.result.flatMap { $0.missing.isEmpty ? nil : "- " + item.title + ": " + $0.missing.joined(separator: "; ") }
-            case .flawed: "- " + item.title + ": " + L("no cumple del todo lo pedido.") + " " + (item.review?.reasons.joined(separator: "; ") ?? "")
-            default: "- " + item.title + ": " + (item.problem ?? L("no se ha hecho."))
-            }
-        }
+        let lines = mission.items.compactMap { item in shortfall(item).map { "- " + item.title + ": " + $0 } }
         return lines.isEmpty ? nil : "\n\n**" + L("Lo que falta") + "**\n" + lines.joined(separator: "\n")
+    }
+    private static func shortfall(_ item: MissionItem) -> String? {
+        switch item.state {
+        case .done:
+            let missing = item.result?.missing ?? []
+            return missing.isEmpty ? nil : missing.joined(separator: "; ")
+        case .flawed:
+            let reasons = item.review?.reasons ?? []
+            return L("no cumple del todo lo pedido.") + " " + reasons.joined(separator: "; ")
+        default:
+            return item.problem ?? L("no se ha hecho.")
+        }
     }
 }

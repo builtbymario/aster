@@ -43,7 +43,7 @@ actor AgentRun {
     var usedCallIDs: Set<String> = []
     /// Bytes of one tool result that stay in the conversation; follows the window of the model in use.
     var resultLimit = 24_000
-    let redactor: Redactor
+    let redactor: OutgoingRedactor
     private var lastDate = Date.distantPast
     private var answer = ""
 
@@ -51,7 +51,7 @@ actor AgentRun {
         self.turn = turn; self.env = env; self.mailbox = mailbox; self.events = events
         conversation = Conversation(id: turn.conversation)
         limits = env.limits(turn.feature)
-        redactor = Redactor(gate: env.gate)
+        redactor = OutgoingRedactor(gate: env.gate)
     }
 
     func execute() async -> Outcome {
@@ -73,7 +73,7 @@ actor AgentRun {
     private func prepare() async throws -> [ToolCall] {
         let saved = try await env.registry.state(turn.conversation)
         if turn.message == nil, let saved { turn = saved.resumed(by: turn) }
-        limits = env.limits(turn.feature)
+        limits = env.limits(turn.feature).lowered(to: turn.ceiling)
         let kinds: [String: ConversationKind] = ["mission": .mission, "lumi": .lumi, "flow": .flow]
         conversation = try await env.store.conversation(turn.conversation)
             ?? Conversation(id: turn.conversation, kind: kinds[turn.feature] ?? .chat, created: env.clock.now(), updated: env.clock.now())

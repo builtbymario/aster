@@ -139,14 +139,14 @@ final class ScriptedPolicy: PolicyGate {
     func review(_ step: ControlStep, state: ActionState) -> Verdict { .allow }
     func remember(_ request: ApprovalRequest) async { remembered.withLock { $0.append(request) } }
     func refusal(model: ModelRef, vendor: String, kind: ConnectionKind) async -> String? { nil }
-    /// Numbers its placeholders from one in every text, as a gate without memory does.
+    /// The same value always gets the same placeholder, as the real gate promises.
     func redact(_ text: String) async -> Redaction {
-        var output = text, table: [String: String] = [:]
-        for (original, kind) in hides.sorted(by: { $0.key < $1.key }) where output.contains(original) {
-            let key = "[\(kind)_\(table.count + 1)]"
-            output = output.replacingOccurrences(of: original, with: key); table[key] = original
+        var redaction = Redaction(text: text)
+        for (index, item) in hides.sorted(by: { $0.key < $1.key }).enumerated() where text.contains(item.key) {
+            let key = "[\(item.value)_\(index + 1)]"
+            redaction.text = redaction.text.replacingOccurrences(of: item.key, with: key); redaction.replacements[key] = item.key
         }
-        return Redaction(text: output, replacements: table)
+        return redaction
     }
 }
 

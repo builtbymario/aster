@@ -15,6 +15,7 @@ struct RunState: Codable, Sendable {
     var feature: String
     var autonomy: Autonomy?
     var request: String?
+    var ceiling: RunCeiling?
     /// Messages the person sent while it was running and the model has not seen yet.
     var queued: [ChatMessage] = []
     /// Calls with side effects that began: if the app dies now, whether they finished is unknown.
@@ -23,13 +24,13 @@ struct RunState: Codable, Sendable {
 
     init(_ turn: AgentTurn, started: Date) {
         conversation = turn.conversation; self.started = started; route = turn.route; effort = turn.effort; instructions = turn.instructions
-        tools = turn.tools; webSearch = turn.webSearch; feature = turn.feature; autonomy = turn.autonomy; request = turn.request
+        tools = turn.tools; webSearch = turn.webSearch; feature = turn.feature; autonomy = turn.autonomy; request = turn.request; ceiling = turn.ceiling
     }
     /// The turn to go on with: the saved one, with what the caller sets now on top.
     func resumed(by turn: AgentTurn) -> AgentTurn {
         AgentTurn(conversation: conversation, message: nil, route: turn.route ?? route, effort: turn.effort ?? effort,
                   instructions: turn.instructions.isEmpty ? instructions : turn.instructions, tools: turn.tools ?? tools,
-                  webSearch: turn.webSearch || webSearch, feature: feature, autonomy: turn.autonomy ?? autonomy, request: turn.request ?? request)
+                  webSearch: turn.webSearch || webSearch, feature: feature, autonomy: turn.autonomy ?? autonomy, request: turn.request ?? request, ceiling: turn.ceiling ?? ceiling)
     }
 }
 

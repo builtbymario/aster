@@ -32,6 +32,8 @@ public struct Mission: Sendable, Codable, Hashable, Identifiable {
     /// The results already in the conversation, so a conclusion that was cut goes on instead of starting again.
     var delivered = false
     var goalMessage: UUID
+    /// The person asked for it to begin without looking at the plan.
+    var startsWhenPlanned = false
 
     public var spent: MissionSpend { items.reduce(overhead) { $0 + $1.spent } }
     public func item(_ id: UUID) -> MissionItem? { items.first { $0.id == id } }

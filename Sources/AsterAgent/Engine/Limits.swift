@@ -14,6 +14,12 @@ public struct AgentLimits: Sendable, Hashable {
     public init(steps: Int = 80, cost: Double? = 5, tokens: Int? = 6_000_000, toolTimeout: TimeInterval = 900) {
         self.steps = steps; self.cost = cost; self.tokens = tokens; self.toolTimeout = toolTimeout
     }
+    func lowered(to ceiling: RunCeiling?) -> AgentLimits {
+        var lowered = self
+        lowered.cost = [cost, ceiling?.usd].compactMap { $0 }.min()
+        lowered.tokens = [tokens, ceiling?.tokens].compactMap { $0 }.min()
+        return lowered
+    }
 }
 
 /// What a run has used. The cost is unknown as soon as one part of it is.

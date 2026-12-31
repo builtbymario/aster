@@ -1,4 +1,5 @@
 import AsterKit
+import AsterPolicy
 import Foundation
 
 /// One question and one answer, without tools or history: titles, summaries, memories, plans, reviews.
@@ -11,7 +12,7 @@ struct QuickModel: Sendable {
              maxTokens: Int? = nil, context: UsageContext) async throws -> Answer {
         let model = try await models.resolve(route), info = await models.info(for: model)
         let local = await models.isLocal(model)
-        let redactor = Redactor(gate: gate)
+        let redactor = OutgoingRedactor(gate: gate)
         let words = local ? question : await redactor.redact(question)
         let system = local ? instructions : await redactor.redact(instructions)
         let request = ModelRequest(model: model.model, instructions: system, messages: [ChatMessage(role: .user, text: words)], effort: effort,
