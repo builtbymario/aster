@@ -128,7 +128,7 @@ nonisolated struct LiveAgenda: AgendaProviding {
 }
 
 /// Tells the agent which files the project has and where they are.
-nonisolated struct ProjectFiles: TurnHook {
+nonisolated struct ProjectFilesHook: TurnHook {
     let shelf: FolderShelf, root: URL
     func prepare(_ turn: AgentTurn, conversation: Conversation) async -> TurnAddition? {
         guard let project = conversation.project else { return nil }

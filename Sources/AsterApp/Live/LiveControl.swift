@@ -75,7 +75,7 @@ nonisolated struct LiveAccess: SystemAccess {
 }
 
 /// Opening at login and the global shortcuts.
-final class LiveSystem: SystemIntegration {
+@MainActor final class LiveSystem: SystemIntegration {
     nonisolated struct Shortcuts: Codable, Sendable { var estela: HotKey? = .standard, newChat: HotKey? }
     private let keys = HotKeys(), store: any WorkspaceStore
     private var shortcuts: Shortcuts
@@ -115,7 +115,7 @@ final class LiveSystem: SystemIntegration {
 }
 
 /// The microphone and Aster's voice.
-final class LiveVoice: VoiceControlling {
+@MainActor final class LiveVoice: VoiceControlling {
     private let store: any WorkspaceStore
     private let dictation = Dictation(), speaker = Speaker()
     /// Lumi does not interrupt while the microphone is on.

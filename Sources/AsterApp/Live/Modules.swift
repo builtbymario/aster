@@ -101,10 +101,10 @@ nonisolated struct Modules: Sendable {
         let known = Dictionary((await builtIn.tools() + onMac.tools() + skills.tools()).map { ($0.spec.name, $0) }, uniquingKeysWith: { first, _ in first })
 
         let host = MacPulseHost(isListening: isListening)
-        let agent = AgentEngine(models: router, store: store, gate: gate, approvals: approvals, audit: audit, tools: [tools], hooks: [skills, ProjectFiles(shelf: shelf, root: folders.files)])
+        let agent = AgentEngine(models: router, store: store, gate: gate, approvals: approvals, audit: audit, tools: [tools], hooks: [skills, ProjectFilesHook(shelf: shelf, root: folders.files)])
         var options = MissionOptions()
         options.power = { let now = await host.power(); return now.lowPower || now.constrained ? .saving : now.onBattery ? .battery : .full }
-        let missions = MissionEngine(agent: agent, models: router, store: store, gate: gate, tools: tools, audit: audit, options: options)
+        let missions = MissionEngine(agent: agent, models: router, store: store, gate: gate, tools: [tools], audit: audit, options: options)
 
         let lumi = Lumi(store: store, agent: agent, router: router, gate: gate, audit: audit, host: host,
                         sources: [MacSignals.calendar(events), MacSignals.reminders(events), MacSignals.mail(), MacSignals.files { [folders.files] }])

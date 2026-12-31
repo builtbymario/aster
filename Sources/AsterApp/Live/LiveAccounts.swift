@@ -54,7 +54,7 @@ actor LoopbackSignIn: SignInBrowser {
     }
     func open(_ page: URL, redirect: URL) async throws -> URL {
         guard let (receiver, state) = waiting.removeValue(forKey: redirect), let expected = URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "state" })?.value, !expected.isEmpty else {
-            throw AsterError(.badResponse, L("El servicio no ha preparado bien el inicio de sesión. Vuelve a intentarlo."))
+            throw AsterError(.invalidResponse, L("El servicio no ha preparado bien el inicio de sesión. Vuelve a intentarlo."))
         }
         state.withLock { $0 = expected }
         guard await openPage(page) else { receiver.fail(AsterError(.internalError, L("No se ha podido abrir el navegador."))); throw AsterError(.internalError, L("No se ha podido abrir el navegador.")) }
@@ -107,7 +107,7 @@ nonisolated struct LiveConnectors: ConnectorManaging {
     func remove(_ id: UUID) async throws { try await manager.remove(id) }
 
     private static func tool(_ tool: MCPToolInfo) -> ConnectorTool {
-        ConnectorTool(name: tool.name, summary: tool.description, effect: tool.saysReadOnly ? .read : tool.saysDestructive ? .irreversible : .writeExternal, previous: tool.previousDescription)
+        ConnectorTool(name: tool.name, summary: tool.description, effect: tool.saysReadOnly ? .readExternal : tool.saysDestructive ? .irreversible : .writeExternal, previous: tool.previousDescription)
     }
 }
 
