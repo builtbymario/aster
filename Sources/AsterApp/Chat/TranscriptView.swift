@@ -124,7 +124,7 @@ final class TranscriptScrollView: NSScrollView {
     private static func estimate(_ row: TranscriptRow, width: CGFloat) -> CGFloat {
         func lines(_ text: String, _ width: CGFloat) -> CGFloat { max(1, (CGFloat(text.utf8.count) * 7.2 / max(1, width)).rounded(.up)) }
         return switch row.content {
-        case .user(let text, let files, _): 24 + min(12, lines(text, width * 0.7)) * 21 + (files.isEmpty ? 0 : 88)
+        case .user(let text, let files, _, _): 24 + min(12, lines(text, width * 0.7)) * 21 + (files.isEmpty ? 0 : 88)
         case .answer(let text, _): lines(text, width) * 26
         case .media: 180
         case .approval: 220

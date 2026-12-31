@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let launch = Launch()
     private var estela: EstelaBarController?
     private var overlay: EstelaOverlayController?
+    private var leaving = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -20,10 +21,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let bar = EstelaBarController(core: core)
             estela = bar; overlay = EstelaOverlayController(core: core)
             core.toggleEstela = { bar.toggle() }
+            core.pressEstela = { bar.handle($0) }
             if let folder = launch.options.shots { await Snapshots.run(core: core, folder: URL(filePath: folder, directoryHint: .isDirectory)) }
         }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    /// Gives the services a moment to save, never more than three seconds.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let core = launch.core else { return .terminateNow }
+        guard !leaving else { return .terminateLater }
+        leaving = true
+        let answer = { [weak self] in
+            guard self?.leaving == true else { return }
+            self?.leaving = false
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        Task { await core.shutDown(); answer() }
+        Task { try? await Task.sleep(for: .seconds(3)); answer() }
+        return .terminateLater
+    }
     func application(_ application: NSApplication, open urls: [URL]) { for url in urls { launch.core?.open(url) } }
 
     /// Applies the chosen appearance to every window, now and when it changes.

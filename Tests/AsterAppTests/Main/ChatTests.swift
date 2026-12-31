@@ -141,6 +141,18 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         #expect(chat.answer(turn: chat.rows[0].turn) == PreviewData.refusal)
         #expect(core.approvals.pending.isEmpty)
     }
+    @Test func aMessageSentMeanwhileWaitsItsTurn() async {
+        let core = await core()
+        let chat = core.chat(core.newChat(draft: ComposerDraft(text: "Envía el correo"), send: true))
+        #expect(await eventually { core.approvals.pending(in: chat.id).count == 1 })
+        chat.composer.edited("y dime cuándo", caret: 3); chat.send()
+        guard case .user(_, _, _, let waiting) = chat.rows.last?.content else { Issue.record("not shown"); return }
+        #expect(waiting && chat.composer.draft.isEmpty)
+        core.approvals.decide(core.approvals.pending[0].id, .allowOnce)
+        #expect(await eventually { !chat.isRunning })
+        #expect(chat.messages.filter(\.isFromPerson).map(\.text) == ["Envía el correo", "y dime cuándo"])
+        #expect(chat.rows.count { if case .user(_, _, _, true) = $0.content { true } else { false } } == 0)
+    }
     @Test func aFailureKeepsTheQuestionAndCanBeRetried() async {
         let core = await core()
         let chat = core.chat(core.newChat(draft: ComposerDraft(text: "falla"), send: true))

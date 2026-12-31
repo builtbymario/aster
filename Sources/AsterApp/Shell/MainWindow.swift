@@ -22,6 +22,10 @@ struct MainWindow: View {
         .overlay { if core.paletteOpen { CommandPalette() } }
         .sheet(isPresented: $core.welcomeOpen, onDismiss: { core.preferences.welcomed = true }) { OnboardingView().environment(core) }
         .sheet(isPresented: $core.shortcutsOpen) { ShortcutsSheet() }
+        .alert(LF("¿Unir este Mac a %@?", core.invitation?.host ?? ""), isPresented: Binding { core.invitation != nil } set: { if !$0 { core.invitation = nil } }, presenting: core.invitation) { invitation in
+            Button(L("Unir este Mac")) { core.accept(invitation) }
+            Button(L("Cancelar"), role: .cancel) {}
+        } message: { _ in Text(L("Quien administre esa dirección podrá decidir qué modelos y herramientas usas aquí. Sigue solo si es tu empresa y esperabas esta invitación.")) }
         .animation(still ? nil : Theme.standard, value: core.notice)
         .onChange(of: columns) { _, new in core.sidebarOpen = new != .detailOnly }
         .onChange(of: core.sidebarOpen) { _, open in columns = open ? .all : .detailOnly }

@@ -9,6 +9,9 @@ actor PreviewAgent: AgentRunning {
     /// Pause between pieces; zero in tests.
     private let pace: Duration
     private var stopped: Set<UUID> = []
+    private var busy: Set<UUID> = []
+    /// Messages sent during a turn, read when it ends.
+    private var waiting: [UUID: [(ChatMessage, CheckedContinuation<Void, Never>)]] = [:]
 
     init(store: any WorkspaceStore, approvals: any ApprovalCenter, pace: Duration = .milliseconds(18)) { self.store = store; self.approvals = approvals; self.pace = pace }
 
@@ -24,6 +27,14 @@ actor PreviewAgent: AgentRunning {
 
     private func play(_ turn: AgentTurn, _ emit: @Sendable (AgentEvent) -> Void) async throws {
         let id = turn.conversation, model = ModelRef(provider: "claude", model: "claude-opus-5-6")
+        if busy.contains(id), var message = turn.message {
+            await withCheckedContinuation { waiting[id, default: []].append((message, $0)) }
+            message.date = Date()
+            try await store.save(message, in: id); emit(.saved(message))
+            return
+        }
+        busy.insert(id)
+        defer { busy.remove(id); for (_, taken) in waiting.removeValue(forKey: id) ?? [] { taken.resume() } }
         stopped.remove(id)
         if let message = turn.message { try await store.save(message, in: id); emit(.saved(message)) }
         let asked = turn.message?.text.lowercased() ?? ""

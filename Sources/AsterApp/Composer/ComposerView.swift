@@ -43,11 +43,9 @@ struct ComposerView: View {
             ModelButton(composer: composer)
             Spacer(minLength: Theme.Space.s)
             if composer.canDictate { IconButton(composer.dictating ? L("Terminar de dictar") : L("Dictar"), symbol: composer.dictating ? "mic.fill" : "mic", active: composer.dictating) { composer.toggleDictation() } }
-            if isRunning {
-                RoundButton(title: stopping ? L("Parando…") : L("Parar"), symbol: "stop.fill", action: stop).disabled(stopping)
-            } else {
-                RoundButton(title: L("Enviar"), symbol: "arrow.up", action: send).disabled(!composer.canSend)
-            }
+            if isRunning { RoundButton(title: stopping ? L("Parando…") : L("Parar"), symbol: "stop.fill", action: stop).disabled(stopping) }
+            // While Aster works there is something to send only once it is written.
+            if !isRunning || composer.canSend { RoundButton(title: L("Enviar"), symbol: "arrow.up", action: send).disabled(!composer.canSend) }
         }
         .padding(.leading, -2)
     }

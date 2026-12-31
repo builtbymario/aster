@@ -25,7 +25,10 @@ import Observation
     @ObservationIgnored private var builder: TranscriptBuilder
     @ObservationIgnored private var activity: String?
     @ObservationIgnored private var failure: TurnFailure?
-    @ObservationIgnored private var run: Task<Void, Never>?
+    /// Turns in progress: the one that answers and those of messages sent meanwhile.
+    @ObservationIgnored private var runs: [UUID: Task<Void, Never>] = [:]
+    /// Sent while Aster was working; each one moves to `messages` when the agent takes it.
+    @ObservationIgnored private var queued: [ChatMessage] = []
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored private var loadingOlder = false
     @ObservationIgnored private var saved = true
@@ -89,19 +92,25 @@ import Observation
     func storeChanged() { if loaded, saved, !isRunning { Task { await reload() } } }
 
     private func rebuild() {
-        let next = builder.rows(messages, running: isRunning, activity: activity, failure: failure)
+        let next = builder.rows(messages, running: isRunning, activity: activity, failure: failure, queued: queued)
         if next != rows { rows = next }
     }
 
     // MARK: Sending
 
     func send() {
-        guard composer.canSend, !isRunning else { return }
+        // While Aster works, correcting an old message would pull the ground from under it.
+        guard composer.canSend, !(isRunning && composer.draft.editing != nil) else { return }
         let draft = composer.take()
         var parts: [ContentPart] = draft.attachments.map { $0.isImage ? .image($0.blob) : .file($0.blob) }
         let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty { parts.append(.text(text)) }
         let message = ChatMessage(role: .user, parts: parts)
+        guard !isRunning else {
+            queued.append(message); scrollRequest = .bottom; rebuild()
+            launch(message, draft: draft) {}
+            return
+        }
         let replaced = draft.editing.flatMap { id in messages.firstIndex { $0.id == id } }.map { Array(messages[$0...]) } ?? []
         messages.removeAll { message in replaced.contains { $0.id == message.id } }
         messages.append(message)
@@ -119,15 +128,21 @@ import Observation
     private func start(removing: [UUID], message: ChatMessage?, draft: ComposerDraft?) {
         isRunning = true; stopping = false; failure = nil; activity = L("Pensando…"); scrollRequest = .bottom; costBefore = plan?.cost ?? 0
         rebuild()
-        run = Task {
+        launch(message, draft: draft) { [self] in try await prepare(message, removing: removing) }
+    }
+    /// Runs a turn and shows what it says. The agent queues the message of a second one and ends that stream when it takes it.
+    private func launch(_ message: ChatMessage?, draft: ComposerDraft?, after prepare: @escaping () async throws -> Void) {
+        let key = UUID()
+        runs[key] = Task {
             do {
-                try await prepare(message, removing: removing)
+                try await prepare()
                 let instructions = await instructions(for: draft)
                 let turn = AgentTurn(conversation: id, message: message, route: composer.currentRoute, effort: composer.currentEffort, instructions: instructions,
                                      tools: core.preferences.useTools ? nil : [], webSearch: core.preferences.webSearch, feature: isMission ? "mission" : "chat")
                 for try await event in core.services.agent.run(turn) { handle(event) }
             } catch { if !(error is CancellationError) && !stopping { failure = TurnFailure(error) } }
-            finish()
+            runs[key] = nil
+            if runs.isEmpty { finish() }
         }
     }
     private func prepare(_ message: ChatMessage?, removing: [UUID]) async throws {
@@ -197,6 +212,12 @@ import Observation
     }
     private func merge(_ message: ChatMessage) {
         if message.id == live.message { live.end(); builder.live = nil }
+        if let waiting = queued.firstIndex(where: { $0.id == message.id }) {
+            queued.remove(at: waiting)
+            // Its place is where the agent took it, before the answer it may already be writing.
+            messages.insert(message, at: messages.firstIndex { $0.date > message.date && $0.id != message.id } ?? messages.count)
+            return
+        }
         if message.role == .tool {
             // Results shown one by one while they arrived now come together in their saved message.
             let ids = Set(message.toolResults.map(\.callID))
@@ -215,7 +236,11 @@ import Observation
     private func finish() {
         closeLive()
         messages.removeAll { $0.role == .assistant && $0.parts.isEmpty }
-        isRunning = false; stopping = false; activity = nil; run = nil
+        // What nobody took goes back to the composer instead of being lost.
+        let left = queued.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        queued = []
+        if !left.isEmpty, composer.draft.isEmpty { composer.replaceText(left) }
+        isRunning = false; stopping = false; activity = nil
         rebuild()
         Task {
             guard var fresh = try? await core.services.store.conversation(id) else { return }
@@ -231,13 +256,13 @@ import Observation
         guard isRunning else { Task { [agent = core.services.agent, id] in await agent.stop(conversation: id) }; return }
         guard !stopping else { return }
         stopping = true
-        let run = run
+        let runs = Array(runs.values)
         Task {
             for request in core.approvals.pending(in: id) { core.approvals.decide(request.id, .deny) }
             await core.services.agent.stop(conversation: id)
             // The agent saves what it wrote and ends the stream; if it cannot, the turn is cancelled anyway.
             try? await Task.sleep(for: .seconds(2))
-            run?.cancel()
+            for run in runs { run.cancel() }
         }
     }
 

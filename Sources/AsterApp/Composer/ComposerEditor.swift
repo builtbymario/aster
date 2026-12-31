@@ -97,7 +97,7 @@ struct ComposerEditor: NSViewRepresentable {
             default: return false
             }
         }
-        func send() { if !parent.isRunning { parent.send() } }
+        func send() { parent.send() }
         func attach(_ urls: [URL]) { parent.composer.attach(urls) }
         func attach(_ blob: Blob) { parent.composer.attach(blob) }
     }

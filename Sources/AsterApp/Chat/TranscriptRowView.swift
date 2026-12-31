@@ -8,7 +8,7 @@ struct TranscriptRowView: View {
     var state: TranscriptState
     var body: some View {
         switch row.content {
-        case .user(let text, let files, _): QuestionRow(row: row, text: text, files: files, chat: chat, state: state)
+        case .user(let text, let files, _, let waiting): QuestionRow(row: row, text: text, files: files, waiting: waiting, chat: chat, state: state)
         case .reasoning(let text, let live): ReasoningRow(key: "r\(row.id.message)", text: text, live: live, chat: chat, state: state)
         case .answer: EmptyView()
         case .tools(let lines): ToolsRow(key: "t\(row.id.message)", lines: lines, state: state)
@@ -24,7 +24,7 @@ struct TranscriptRowView: View {
 
 /// What the person wrote, on the right.
 private struct QuestionRow: View {
-    var row: TranscriptRow, text: String, files: [TranscriptRow.File]
+    var row: TranscriptRow, text: String, files: [TranscriptRow.File], waiting: Bool
     var chat: ChatModel
     var state: TranscriptState
     private var isLong: Bool { text.count > 900 || text.count { $0 == "\n" } > 12 }
@@ -49,6 +49,7 @@ private struct QuestionRow: View {
                     .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.floating))
                 }
             }
+            if waiting { StatusLabel(L("Lo leerá en cuanto acabe este paso"), symbol: "clock") }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .contain).accessibilityLabel(L("Tu mensaje"))
@@ -162,6 +163,7 @@ nonisolated extension RunStatus {
 }
 
 private struct SourcesRow: View {
+    @Environment(AppCore.self) private var core
     var sources: [Citation]
     var body: some View {
         Flow(spacing: Theme.Space.s) {
@@ -172,9 +174,10 @@ private struct SourcesRow: View {
         }
     }
     private func isFile(_ source: Citation) -> Bool { source.url.hasPrefix("file:") }
-    /// A web page opens in the browser. A file is only pointed at: opening it could run something.
+    /// A web page opens in the browser and a place of Aster, here. A file is only pointed at: opening it could run something.
     private func open(_ source: Citation) {
         if let url = SafeLink.url(source.url) { NSWorkspace.shared.open(url) }
+        else if let url = URL(string: source.url), url.scheme == "aster" { core.open(url) }
         else if let url = URL(string: source.url), url.isFileURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }
 }

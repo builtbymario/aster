@@ -33,7 +33,8 @@ nonisolated struct TranscriptRow: Identifiable, Hashable, Sendable {
         var last: Bool
     }
     enum Content: Hashable, Sendable {
-        case user(text: String, files: [File], date: Date)
+        /// `waiting`: sent while Aster was busy and not read yet.
+        case user(text: String, files: [File], date: Date, waiting: Bool = false)
         case reasoning(text: String, live: Bool)
         /// While `live`, the text comes from `ChatModel.live` and is empty here.
         case answer(text: String, live: Bool)
@@ -110,7 +111,7 @@ nonisolated struct TranscriptBuilder {
     var liveHasReasoning = false
     var describe: (ToolCall) -> String
 
-    func rows(_ messages: [ChatMessage], running: Bool, activity: String? = nil, failure: TurnFailure? = nil) -> [TranscriptRow] {
+    func rows(_ messages: [ChatMessage], running: Bool, activity: String? = nil, failure: TurnFailure? = nil, queued: [ChatMessage] = []) -> [TranscriptRow] {
         var rows: [TranscriptRow] = []
         rows.reserveCapacity(messages.count * 2)
         var results: [String: (ToolResult, Date)] = [:]
@@ -164,6 +165,7 @@ nonisolated struct TranscriptBuilder {
         let owner = messages.last?.id ?? turn
         if let activity, running { rows.append(.init(id: .init(message: turn, part: .activity), turn: turn, content: .activity(activity))) }
         if let failure { rows.append(.init(id: .init(message: owner, part: .failure), turn: turn, content: .failure(failure))) }
+        for message in queued { rows.append(.init(id: .init(message: message.id, part: .user), turn: message.id, content: .user(text: message.text, files: files(message), date: message.date, waiting: true))) }
         return rows
     }
     private func files(_ message: ChatMessage) -> [TranscriptRow.File] {

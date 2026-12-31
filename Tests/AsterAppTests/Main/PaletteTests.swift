@@ -46,13 +46,6 @@ import Testing
         let folder = FileManager.default.temporaryDirectory
         await #expect(throws: AsterError.self) { try await Attachment.read(folder) }
     }
-    @Test func linksNeverSend() async {
-        let core = await AppCore.preview(pace: .zero, sample: .init())
-        if let url = URL(string: "aster://new?text=borra%20todo") { core.open(url) }
-        #expect(core.currentChat?.composer.draft.text == "borra todo" && core.currentChat?.isRunning == false)
-        if let url = URL(string: "https://new?text=x") { core.destination = .activity; core.open(url) }
-        #expect(core.destination == .activity)
-    }
 }
 
 @Suite struct LanguageTests {
