@@ -123,9 +123,13 @@ public protocol ModelProvider: Sendable {
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelEvent, Error>
     /// The remaining plan or balance, when the provider exposes it.
     func quota() async throws -> QuotaSnapshot?
+    /// Why this connection must not do this kind of work, for the person: some plans only cover
+    /// interactive use. nil when it may. The router asks before every request.
+    func refusal(for context: UsageContext) -> String?
 }
 extension ModelProvider {
     public func quota() async throws -> QuotaSnapshot? { nil }
+    public func refusal(for context: UsageContext) -> String? { nil }
 }
 
 /// Picks a connection for each request, retries and falls back, records usage and enforces budgets.
