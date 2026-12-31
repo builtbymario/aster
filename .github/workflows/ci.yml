@@ -8,9 +8,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  # Every pushed commit is checked; a pull request keeps only its latest run.
-  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: true
+  # Mac runners are few. A push waits for the one before it, and a newer push takes the place of the
+  # one that waits; a pull request keeps only its latest run.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   core:

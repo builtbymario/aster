@@ -3,6 +3,7 @@
 
 usage: watch.py <sha> [--job NAME] [--out DIR] [--timeout SECONDS]
 Saves each job's log and any embedded screenshots (SHOT-BEGIN name ... SHOT-END) in DIR.
+Only the newest waiting commit of a branch is checked: when a later one takes its place, this follows it.
 """
 import argparse, base64, json, os, re, subprocess, sys, time
 
@@ -13,12 +14,20 @@ def api(path, raw=False):
     if r.returncode: return None
     return r.stdout.decode("utf-8", "replace") if raw else json.loads(r.stdout)
 
+def replacement(sha, branch):
+    """The newest run of the branch that contains `sha` and was not itself replaced."""
+    for r in (api(f"actions/runs?branch={branch}&event=push&per_page=20") or {}).get("workflow_runs", []):
+        if r["conclusion"] == "cancelled" or r["head_sha"] == sha: continue
+        if subprocess.run(["git", "merge-base", "--is-ancestor", sha, r["head_sha"]], capture_output=True).returncode == 0: return r["head_sha"]
+
 p = argparse.ArgumentParser()
 p.add_argument("sha"); p.add_argument("--job"); p.add_argument("--out", default="ci-out"); p.add_argument("--timeout", type=int, default=1200)
 a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
 end = time.time() + a.timeout; done = {}; failed = False
 while time.time() < end:
     runs = (api(f"actions/runs?head_sha={a.sha}&per_page=10") or {}).get("workflow_runs", [])
+    if runs and all(r["conclusion"] == "cancelled" for r in runs) and (newer := replacement(a.sha, runs[0]["head_branch"])):
+        print(f"{a.sha[:7]} was replaced by {newer[:7]}", flush=True); a.sha = newer; continue
     jobs = [j for r in runs for j in (api(f"actions/runs/{r['id']}/jobs") or {}).get("jobs", []) if not a.job or a.job in j["name"]]
     for j in jobs:
         if j["status"] != "completed" or j["id"] in done: continue
