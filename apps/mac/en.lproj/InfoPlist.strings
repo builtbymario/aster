@@ -1,0 +1,11 @@
+"CFBundleDisplayName" = "Aster";
+"NSAppleEventsUsageDescription" = "Aster uses other apps, such as Mail or the Finder, to do what you ask.";
+"NSCalendarsFullAccessUsageDescription" = "Aster reads your calendar to show your day and creates events when you ask.";
+"NSRemindersFullAccessUsageDescription" = "Aster reads your reminders and creates others when you ask.";
+"NSContactsUsageDescription" = "Aster looks up the address of the person you mention in your contacts.";
+"NSMicrophoneUsageDescription" = "Aster listens only while you dictate or hold ⌥Space.";
+"NSSpeechRecognitionUsageDescription" = "Aster turns your voice into text. When the language allows it, this happens on your Mac.";
+"NSLocalNetworkUsageDescription" = "Aster connects to models on your network, such as Ollama, and to your iPhone.";
+"NSDesktopFolderUsageDescription" = "Aster opens the files on your Desktop that you point to.";
+"NSDocumentsFolderUsageDescription" = "Aster opens the files in Documents that you point to.";
+"NSDownloadsFolderUsageDescription" = "Aster opens the files in Downloads that you point to.";
