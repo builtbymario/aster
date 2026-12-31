@@ -251,7 +251,7 @@ public actor MCPManager: ToolProviding {
         let server = try await server(id)
         // What the model saw must still be what the person approved.
         guard server.enabled, catalogs[id]?.tools.first(where: { $0.name == tool.name })?.approvedFingerprint == tool.fingerprint, !server.disabledTools.contains(tool.name) else {
-            throw AsterError(.denied, LF("La herramienta «%@» ha cambiado o ya no está activa. Revísala en Ajustes › Modelos y planes.", tool.name))
+            throw AsterError(.denied, LF("La herramienta «%@» ha cambiado o ya no está activa. Revísala en Ajustes › Conectores.", tool.name))
         }
         let session = try await session(server)
         let headers = await session.usesHeaders ? MCPHeader.values(tool.schema, arguments) : [:]

@@ -74,13 +74,13 @@ final class MCPWebChannel: MCPChannel {
             case 401:
                 if let token, rejected == nil { rejected = token; continue }
                 await challenged(response.headers["www-authenticate"] ?? "")
-                throw AsterError(.unauthorized, L("Hay que iniciar sesión en este servicio. Conéctalo en Ajustes › Modelos y planes."))
+                throw AsterError(.unauthorized, L("Hay que iniciar sesión en este servicio. Conéctalo en Ajustes › Conectores."))
             case 403:
                 let challenge = response.headers["www-authenticate"] ?? ""
-                if challenge.contains("insufficient_scope") { await challenged(challenge); throw AsterError(.unauthorized, L("Falta un permiso en este servicio. Vuelve a conectarlo en Ajustes › Modelos y planes.")) }
+                if challenge.contains("insufficient_scope") { await challenged(challenge); throw AsterError(.unauthorized, L("Falta un permiso en este servicio. Vuelve a conectarlo en Ajustes › Conectores.")) }
                 throw AsterError(.denied, L("El servicio no permite esta acción con tu cuenta."))
             // Following it would hand the token to another address.
-            case 300..<400: throw AsterError(.invalidResponse, LF("El servicio ha cambiado de dirección%@. Corrígela en Ajustes › Modelos y planes.", response.headers["location"].map { ": " + $0.clipped(200) } ?? ""))
+            case 300..<400: throw AsterError(.invalidResponse, LF("El servicio ha cambiado de dirección%@. Corrígela en Ajustes › Conectores.", response.headers["location"].map { ": " + $0.clipped(200) } ?? ""))
             default: return (response, body)
             }
         }
