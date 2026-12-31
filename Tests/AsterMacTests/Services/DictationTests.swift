@@ -115,7 +115,8 @@ private final class FakeMicrophone: AudioSource {
         for _ in 0..<50 {
             let buffer = try #require(AVAudioPCMBuffer(pcmFormat: from, frameCapacity: 4_800)); buffer.frameLength = 4_800
             for channel in 0..<2 { for index in 0..<4_800 { buffer.floatChannelData?[channel][index] = sin(Float(index) * 0.1) } }
-            frames += Int(try #require(converter.convert(buffer)).frameLength)
+            let converted = converter.convert(buffer)
+            frames += Int(try #require(converted).frameLength)
         }
         #expect(abs(frames - 80_000) < 200)
     }

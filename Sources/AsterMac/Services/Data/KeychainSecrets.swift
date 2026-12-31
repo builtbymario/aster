@@ -30,6 +30,9 @@ public final class KeychainSecrets: SecretStore {
     public func setSecret(_ value: String?, for account: String) async throws {
         try await onQueue { if let value { try $0.write(value, account) } else { try $0.delete(account) } }
     }
+    /// Removes every secret of this service, from both keychains. It goes on after a failure, so as much
+    /// as possible is gone, and then reports it.
+    public func deleteEverything() async throws { try await onQueue { try $0.deleteAll() } }
     /// Whether a secret exists, without reading it, so macOS never has to ask for it.
     public func contains(_ account: String) async -> Bool {
         if cache.withLock({ $0[account] != nil }) { return true }
@@ -85,6 +88,25 @@ public final class KeychainSecrets: SecretStore {
             guard status == errSecSuccess || status == errSecItemNotFound else { throw Self.error(status) }
         }
     }
+    private func deleteAll() throws {
+        cache.withLock { $0 = [:] }
+        var failure: OSStatus?
+        for candidate in areas() {
+            let status = deleteAll(in: candidate)
+            if status == errSecMissingEntitlement, candidate == .protected { area.withLock { $0 = .login } } else if status != errSecItemNotFound { failure = status }
+        }
+        if let failure { throw Self.error(failure) }
+    }
+    /// The login keychain removes one item each time, so it asks until nothing is left. Returns
+    /// `errSecItemNotFound` when it is empty.
+    private func deleteAll(in area: KeychainArea) -> OSStatus {
+        // The limit only guards against a keychain that says yes and removes nothing.
+        for _ in 0..<10_000 {
+            let status = keychain.delete(service: service, account: nil, in: area)
+            if status != errSecSuccess { return status }
+        }
+        return errSecInternalError
+    }
     static func error(_ status: OSStatus) -> AsterError {
         switch status {
         case errSecUserCanceled, errSecAuthFailed:
@@ -106,7 +128,8 @@ protocol KeychainBackend: Sendable {
     func exists(service: String, account: String, in area: KeychainArea) -> OSStatus
     func add(_ data: Data, service: String, account: String, in area: KeychainArea) -> OSStatus
     func update(_ data: Data, service: String, account: String, in area: KeychainArea) -> OSStatus
-    func delete(service: String, account: String, in area: KeychainArea) -> OSStatus
+    /// `account` nil: any item of the service, one or all of them.
+    func delete(service: String, account: String?, in area: KeychainArea) -> OSStatus
 }
 
 struct SystemKeychain: KeychainBackend {
@@ -133,7 +156,9 @@ struct SystemKeychain: KeychainBackend {
     func update(_ data: Data, service: String, account: String, in area: KeychainArea) -> OSStatus {
         SecItemUpdate(query(service, account, area) as CFDictionary, contents(data, area) as CFDictionary)
     }
-    func delete(service: String, account: String, in area: KeychainArea) -> OSStatus {
-        SecItemDelete(query(service, account, area) as CFDictionary)
+    func delete(service: String, account: String?, in area: KeychainArea) -> OSStatus {
+        var request = query(service, account ?? "", area)
+        if account == nil { request[kSecAttrAccount] = nil }
+        return SecItemDelete(request as CFDictionary)
     }
 }

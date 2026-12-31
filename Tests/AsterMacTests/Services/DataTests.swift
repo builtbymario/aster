@@ -32,8 +32,12 @@ private final class FakeKeychain: KeychainBackend {
             state.items[key(service, account, area)] = data; return errSecSuccess
         }
     }
-    func delete(service: String, account: String, in area: KeychainArea) -> OSStatus {
-        use(area, { $0 }) { $0.items.removeValue(forKey: key(service, account, area)) == nil ? errSecItemNotFound : errSecSuccess }
+    /// Without an account it removes one item, like the login keychain.
+    func delete(service: String, account: String?, in area: KeychainArea) -> OSStatus {
+        use(area, { $0 }) { state in
+            let found = account.map { key(service, $0, area) } ?? state.items.keys.first { $0.hasPrefix(key(service, "", area)) }
+            return found.flatMap { state.items.removeValue(forKey: $0) } == nil ? errSecItemNotFound : errSecSuccess
+        }
     }
 }
 
@@ -66,6 +70,22 @@ private final class FakeKeychain: KeychainBackend {
         try await secrets.setSecret(nil, for: "a")
         #expect(fake.state.withLock { $0.items.isEmpty })
     }
+    @Test func erasingLeavesNothingOfAsterAndNothingElseIsTouched() async throws {
+        let fake = FakeKeychain(), secrets = KeychainSecrets(service: "t", keychain: fake)
+        for account in ["a", "b", "c"] { try await secrets.setSecret("x", for: account) }
+        fake.state.withLock { for key in ["login/t/viejo", "login/t/otro", "login/ajeno/a", "protected/ajeno/a"] { $0.items[key] = Data("x".utf8) } }
+        try await secrets.deleteEverything(); try await secrets.deleteEverything()
+        #expect(fake.state.withLock { $0.items.keys.sorted() } == ["login/ajeno/a", "protected/ajeno/a"])
+        #expect(try await secrets.secret("a") == nil, "Not even from memory")
+    }
+    @Test func erasingWithoutEntitlementsAndWithAFailure() async throws {
+        let fake = FakeKeychain(refusesProtected: true), secrets = KeychainSecrets(service: "t", keychain: fake)
+        for account in ["a", "b"] { try await secrets.setSecret("x", for: account) }
+        try await KeychainSecrets(service: "t", keychain: fake).deleteEverything()
+        #expect(fake.state.withLock { $0.items.isEmpty })
+        fake.state.withLock { $0.failure = errSecInteractionNotAllowed }
+        await #expect { try await secrets.deleteEverything() } throws: { ($0 as? AsterError)?.code == .storage }
+    }
     @Test func asksMacOSOnlyOncePerItem() async throws {
         let fake = FakeKeychain()
         fake.state.withLock { $0.items["protected/t/a"] = Data("x".utf8) }
@@ -89,6 +109,9 @@ private final class FakeKeychain: KeychainBackend {
         #expect(await secrets.contains("prueba"))
         try await secrets.setSecret(nil, for: "prueba")
         #expect(try await secrets.secret("prueba") == nil)
+        for account in ["uno", "dos", "tres"] { try await secrets.setSecret("x", for: account) }
+        try await secrets.deleteEverything()
+        for account in ["uno", "dos", "tres"] { #expect(await !secrets.contains(account)) }
     }
 }
 
