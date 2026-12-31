@@ -126,6 +126,20 @@ private func web(_ text: String = address, name: String = "Notas", trusted: Bool
         // The copy the model already had is of the old definition.
         await #expect { _ = try await old.run("notas_suma", [:]) } throws: { _ in true }
     }
+    @Test func aLostApprovalAsksAgain() async throws {
+        let server = FakeServer { _, message in FakeServer.result(message, message["method"] == "server/discover" ? modern : ["tools": [["name": "a"]]]) }
+        let store = MemoryWorkspace(), notes = try web(), first = makeManager(server, store: store)
+        try await first.save(notes); try await first.connect(notes.id)
+        try await store.set("roto", for: "mcp.catalog.\(notes.id.uuidString)")
+        let later = makeManager(server, store: store)
+        try await later.connect(notes.id)
+        #expect(await later.tools().contains { $0.spec.name.hasPrefix("notas_") } == false)
+        #expect(await later.status().first?.toReview.map(\.review) == [.new])
+        // A list of servers that cannot be read is not an empty one: saving must not erase it.
+        try await store.set("roto", for: "mcp.servers")
+        await #expect(throws: (any Error).self) { try await makeManager(server, store: store).save(try web("https://otro.example/", name: "Otro")) }
+        #expect(try await store.value(String.self, for: "mcp.servers") == "roto")
+    }
     @Test func companyRulesAndAddressesAreChecked() async throws {
         let server = FakeServer { _, message in FakeServer.result(message, modern) }
         await #expect { try await makeManager(server, refusal: { _, _ in "no" }).save(web()) } throws: { ($0 as? AsterError)?.code == .blockedByPolicy }

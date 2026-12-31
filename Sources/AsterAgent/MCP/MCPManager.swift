@@ -49,6 +49,7 @@ public actor MCPManager: ToolProviding {
     private var logs: [UUID: ProcessLog] = [:]
     private var due: [UUID: Date] = [:]
     private var refreshing: [UUID: Task<Void, any Error>] = [:]
+    private var lastNotice: [UUID: Date] = [:]
     private var watchers: [UUID: AsyncStream<Void>.Continuation] = [:]
     private static let serversKey = "mcp.servers"
 
@@ -59,23 +60,28 @@ public actor MCPManager: ToolProviding {
 
     // MARK: Servers
 
-    private func load() async -> [MCPServer] {
+    /// Fails rather than forget: with an empty list in memory, the next save would erase the servers.
+    private func load() async throws -> [MCPServer] {
         if let servers { return servers }
-        let saved = (try? await services.store.value([MCPServer].self, for: Self.serversKey)) ?? []
+        let saved = try await services.store.value([MCPServer].self, for: Self.serversKey) ?? []
+        var found: [UUID: Catalog] = [:]
+        for server in saved {
+            // Without what the person approved, every tool waits for them again. No catalog at all is a server never used.
+            do { found[server.id] = try await services.store.value(Catalog.self, for: Self.catalogKey(server.id)) } catch { found[server.id] = Catalog(tools: []) }
+        }
         if let servers { return servers }
-        for server in saved { if let catalog = try? await services.store.value(Catalog.self, for: Self.catalogKey(server.id)) { catalogs[server.id] = catalog } }
-        servers = servers ?? saved
-        return servers ?? []
+        servers = saved; catalogs = found
+        return saved
     }
     private static func catalogKey(_ id: UUID) -> String { "mcp.catalog.\(id.uuidString)" }
     private func server(_ id: UUID) async throws -> MCPServer {
-        guard let server = await load().first(where: { $0.id == id }) else { throw AsterError(.notFound, L("Esa conexión ya no existe.")) }
+        guard let server = try await load().first(where: { $0.id == id }) else { throw AsterError(.notFound, L("Esa conexión ya no existe.")) }
         return server
     }
 
     /// Adds or changes a server. `values` are the new values of its variables; the ones left out stay as they were.
     public func save(_ server: MCPServer, values: [String: String] = [:], clientSecret: String? = nil) async throws {
-        var all = await load()
+        var all = try await load()
         let name = server.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AsterError(.invalidInput, L("Escribe un nombre para la conexión.")) }
         guard !all.contains(where: { $0.id != server.id && $0.prefix == server.prefix }) else { throw AsterError(.invalidInput, LF("Ya hay una conexión que se llama como «%@». Usa otro nombre.", name)) }
@@ -103,7 +109,7 @@ public actor MCPManager: ToolProviding {
         changed()
     }
     public func status() async -> [MCPStatus] {
-        await load().map { MCPStatus(server: $0, state: $0.enabled ? states[$0.id] ?? .idle : .off, tools: catalogs[$0.id]?.tools ?? []) }
+        ((try? await load()) ?? []).map { MCPStatus(server: $0, state: $0.enabled ? states[$0.id] ?? .idle : .off, tools: catalogs[$0.id]?.tools ?? []) }
     }
     /// What a program wrote to its error output, to understand why it fails.
     public func log(_ id: UUID) -> String { logs[id]?.text ?? "" }
@@ -216,16 +222,18 @@ public actor MCPManager: ToolProviding {
     }
     private func remember(challenge: String, _ id: UUID) { challenges[id] = challenge }
     private func listChanged(_ id: UUID) async {
-        due[id] = nil
-        guard let server = try? await server(id) else { return }
-        refreshSoon(server)
+        let now = services.clock.now(), soon = (lastNotice[id] ?? .distantPast).addingTimeInterval(10)
+        // A server that announces changes without end gets its list read when the tools are next needed.
+        guard soon <= now else { due[id] = soon; return }
+        lastNotice[id] = now
+        if let server = try? await server(id) { refreshSoon(server) }
     }
 
     // MARK: Tools
 
     public func tools() async -> [any AgentTool] {
         var result: [any AgentTool] = [], withResources: [MCPServer] = []
-        for server in await load() where server.enabled {
+        for server in (try? await load()) ?? [] where server.enabled {
             guard await services.refusal(server.name, server.address?.absoluteString) == nil else { continue }
             if (due[server.id] ?? .distantPast) <= services.clock.now() { refreshSoon(server) }
             guard let catalog = catalogs[server.id] else { continue }
@@ -284,6 +292,8 @@ public actor MCPManager: ToolProviding {
         } catch { throw note(id, error) }
     }
     private func keep(_ catalog: Catalog, _ id: UUID) async throws {
+        // The person may have removed it while its list was on the way.
+        guard servers?.contains(where: { $0.id == id }) == true else { return }
         catalogs[id] = catalog
         try await services.store.set(catalog, for: Self.catalogKey(id))
         changed()
