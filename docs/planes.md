@@ -18,10 +18,10 @@ Aster puede responder con la cuota de una suscripción en lugar de una clave de 
 | **Google AI Pro o Ultra** | `agy` (Antigravity) | Aster abre el navegador | No. Solo conversando |
 | **SuperGrok o X Premium** | `grok` | `grok login` | No |
 | **Mistral** | `vibe-acp` | `vibe --setup` | No |
-| **Kimi** | `kimi`, o una clave de Kimi Code | `kimi login` | Con la clave, si Kimi los envía |
+| **Kimi** | `kimi`, o una clave de Kimi Code | `kimi login` | No |
 | **Alibaba Cloud** | `qwen` | `qwen` y, dentro, `/auth` | No |
 | **MiniMax M Plan** | `code-acp`, o la clave del plan | `code-acp login --region global` | Con la clave. Solo conversando |
-| **OpenCode Go** y otros | `opencode`, o la clave de OpenCode Go | `opencode auth login` | Con la clave, si OpenCode los envía |
+| **OpenCode Go** y otros | `opencode`, o la clave de OpenCode Go | `opencode auth login` | Con la clave |
 
 ## Qué planes no valen
 
