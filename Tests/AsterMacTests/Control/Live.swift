@@ -116,7 +116,8 @@ enum Live {
         let passed = (try? await check()) ?? false
         print("COMMAND \(passed ? "OK" : "FALLO") «\(text)» \(String(format: "%.1f", whole)) ms, primer paso a \(String(format: "%.1f", first ?? -1)) ms | \(outcome) | \(steps.joined(separator: " · "))")
         if !passed { if let shot = try? await desktop.snapshot(of: nil, options: .init()) { dump(shot) }; try? await shoot("fallo-orden-\(commands.withLock { $0.count })") }
-        if !cold { commands.withLock { $0.append((understood, whole, passed)) } }
+        let heard = understood
+        if !cold { commands.withLock { $0.append((heard, whole, passed)) } }
         #expect(passed, "\(text): \(outcome)")
     }
     static func reportCommands() {

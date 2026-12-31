@@ -32,8 +32,9 @@ final class RunLoopExecutor: SerialExecutor {
     deinit { CFRunLoopStop(loop.raw) }
 
     func enqueue(_ job: consuming ExecutorJob) {
-        let job = UnownedJob(job), executor = asUnownedSerialExecutor()
-        CFRunLoopPerformBlock(loop.raw, CFRunLoopMode.defaultMode.rawValue) { job.runSynchronously(on: executor) }
+        let job = UnownedJob(job)
+        // The job may drop the last reference to the actor, and with it this executor: keep it until the job ends.
+        CFRunLoopPerformBlock(loop.raw, CFRunLoopMode.defaultMode.rawValue) { job.runSynchronously(on: self.asUnownedSerialExecutor()) }
         CFRunLoopWakeUp(loop.raw)
     }
     func asUnownedSerialExecutor() -> UnownedSerialExecutor { UnownedSerialExecutor(ordinary: self) }
