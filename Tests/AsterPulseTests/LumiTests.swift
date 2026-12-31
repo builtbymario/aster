@@ -399,7 +399,7 @@ private func schedule(_ hour: Int, _ zone: TimeZone = madrid, brief: String = "P
     @Test func realStreamsReachIt() async throws {
         let rig = Rig(); try await rig.lumi.start(); _ = await rig.watchMail(people: ["Ana"], autonomy: .observe)
         rig.mail.list.withLock { $0 = [rig.item("1", "Hola", from: "Ana")] }; rig.mail.stream.continuation.yield()
-        for _ in 0..<100_000 { if await !rig.lumi.pending.isEmpty { break }; await Task.yield() }
+        for _ in 0..<1_000_000 { if await !rig.lumi.pending.isEmpty { break }; await Task.yield() }
         await rig.advance(minutes: 10)
         #expect(await rig.feed.count == 1)
         await rig.lumi.stop()

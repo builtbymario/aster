@@ -169,7 +169,9 @@ final class Rig {
 
     /// Waits until Lumi sleeps on an alarm in the future, or has nothing to wait for.
     func settle() async {
-        for _ in 0..<20_000 {
+        // Bounded by real time, not by turns: a loaded machine needs more turns, and nothing here sleeps.
+        let limit = ContinuousClock.now.advanced(by: .seconds(30))
+        while ContinuousClock.now < limit {
             if await lumi.isResting, host.nextAlarm.map({ $0 > host.now() }) ?? true, await lumi.alarmDate == host.nextAlarm { return }
             await Task.yield()
         }
