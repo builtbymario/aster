@@ -42,7 +42,7 @@ private final class FakeScripts: ScriptRunning {
 }
 
 @Suite struct MailTests {
-    private let inbox = "7\u{1F}<a@b>\u{1F}Factura\u{1F}Ana <ana@b.example>\u{1F}2026-06-10T09:30:00\u{1F}false\u{1E}8\u{1F}<c@d>\u{1F}Leído\u{1F}Luis\u{1F}2026-06-10T10:00:00\u{1F}true\u{1E}"
+    private let inbox = "7\u{1F}<a@b>\u{1F}Factura\u{1F}Ana <ana@b.example>\u{1F}2026-6-10-34200\u{1F}false\u{1E}8\u{1F}<c@d>\u{1F}Leído\u{1F}Luis\u{1F}2026-6-10-36000\u{1F}true\u{1E}"
     @Test func readsHeadersNewestFirst() async throws {
         let mail = AppleMail(scripts: FakeScripts(inbox), isRunning: { true })
         let found = try await mail.newest(limit: 5)
@@ -99,7 +99,7 @@ private final class FakeScripts: ScriptRunning {
     private func run(_ base: URL, _ command: String, timeout: Int = 20) async throws -> String {
         let own = base.appending(path: "Aster/Files", directoryHint: .isDirectory), read = base.appending(path: "lectura", directoryHint: .isDirectory)
         for folder in [own, read] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        try Data("dato".utf8).write(to: base.appending(path: "Aster/aster.sqlite")); try Data("leído".utf8).write(to: read.appending(path: "nota.txt")); try Data("CLAVE".utf8).write(to: read.appending(path: ".env"))
+        try Data("RESERVADO".utf8).write(to: base.appending(path: "Aster/aster.sqlite")); try Data("leído".utf8).write(to: read.appending(path: "nota.txt")); try Data("CLAVE".utf8).write(to: read.appending(path: ".env"))
         let protected = [base.appending(path: "Aster", directoryHint: .isDirectory)]
         let files = FileAccess(ownFolder: own, protected: protected, grants: { [FileGrant(folder: read, writable: false)] })
         return try await call(TerminalTool(files: files, protected: protected).tools, "terminal_run", ["command": .string(command), "timeout": .int(timeout)]).text
@@ -123,7 +123,7 @@ private final class FakeScripts: ScriptRunning {
         try await withHomeFolder { base in
             for command in ["echo x > ../../lectura/otra.txt", "echo x > ../../fuera.txt", "rm ../../lectura/nota.txt", "cat ../aster.sqlite", "cat ../../lectura/.env", "echo x >> ~/.zshrc-aster-test", "ls ~/Library/Mail/ && echo visto", "echo 'echo x > ../../fuera.txt' > s.sh; sh s.sh"] {
                 let output = try await run(base, command)
-                #expect(output.hasPrefix("Código de salida:") && !output.contains("dato") && !output.contains("CLAVE") && !output.contains("visto"), "\(command): \(output)")
+                #expect(output.hasPrefix("Código de salida:") && !output.contains("RESERVADO") && !output.contains("CLAVE") && !output.contains("visto"), "\(command): \(output)")
             }
             #expect(try FileManager.default.contentsOfDirectory(atPath: base.path).sorted() == ["Aster", "lectura"])
             #expect(FileManager.default.fileExists(atPath: base.appending(path: "lectura/nota.txt").path))

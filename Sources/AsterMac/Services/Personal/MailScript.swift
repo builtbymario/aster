@@ -38,13 +38,13 @@ enum MailScript {
     }
     static func search(_ text: String, in box: MailBox, days: Int, unread: Bool, limit: Int) -> String {
         let query = AppleScript.literal(text)
-        var conditions = ["date received > since"]
-        if box == .sent { conditions = ["date sent > since"] }
+        var conditions = ["date received > earliest"]
+        if box == .sent { conditions = ["date sent > earliest"] }
         if !text.isEmpty { conditions.append("(subject contains \(query) or sender contains \(query))") }
         if unread { conditions.append("read status is false") }
         return """
         set output to ""
-        set since to (current date) - \(days) * days
+        set earliest to (current date) - \(days) * days
         tell application "Mail"
             with timeout of 80 seconds
                 repeat with box in \(boxes(box))

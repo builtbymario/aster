@@ -56,7 +56,13 @@ private final class FakeMicrophone: AudioSource {
     }
     @Test func theWordsAppearAndItEndsAfterAPause() async throws {
         let (dictation, _, microphone) = parts()
-        let updates = try await collect(dictation.start(language: "es")) { microphone.play(loud: true, times: 3); microphone.play(loud: false, times: 40) }
+        var updates: [DictationUpdate] = []
+        for try await update in dictation.start(language: "es") {
+            updates.append(update)
+            if update == .listening { microphone.play(loud: true, times: 3) }
+            // The pause counts from the last word that was written.
+            if update == .text("palabra palabra palabra") { microphone.play(loud: false, times: 40) }
+        }
         #expect(updates.first == .preparing && updates.contains(.text("palabra palabra")) && updates.last == .finished("Final 3"))
         #expect(!microphone.isOn)
     }
