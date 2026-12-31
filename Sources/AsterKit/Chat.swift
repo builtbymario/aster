@@ -107,6 +107,7 @@ public enum ModelEvent: Sendable, Hashable {
     /// The model read content from outside (server-side web search): the conversation is now exposed.
     case external
     case opaque(provider: String, JSONValue)
+    /// The usage of this response so far: a later event completes or replaces an earlier one, it is never added to it.
     case usage(TokenUsage)
     case quota(QuotaSnapshot)
     /// Always the last event of a successful stream.

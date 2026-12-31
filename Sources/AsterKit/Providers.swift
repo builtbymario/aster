@@ -135,6 +135,11 @@ public protocol ModelRouting: Sendable {
     func info(for ref: ModelRef) async -> ModelInfo?
     /// The model a route resolves to now.
     func resolve(_ route: ModelRoute) async throws -> ModelRef
+    /// What kind of connection serves a model. nil when unknown, which is treated as a cloud one.
+    func kind(of ref: ModelRef) async -> ConnectionKind?
+}
+extension ModelRouting {
+    public func kind(of ref: ModelRef) async -> ConnectionKind? { nil }
 }
 
 /// Which model to use: an exact one, or the best available for a kind of work.
