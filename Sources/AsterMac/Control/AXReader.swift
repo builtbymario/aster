@@ -46,14 +46,14 @@ actor AXReader {
             let root = tree.root.node
             return remember(UISnapshot(app: ref, window: root.label, windowFrame: root.frame, url: tree.url, nodes: nodes,
                                        focused: tree.nodes.first { $0.state.contains(.focused) }?.id, truncated: !complete), session, menus: options.includeMenus)
-        } catch let fault as AXFault {
+        } catch {
             // The window closed while reading: look once more for the one now in front.
-            if fault == .gone, let window = session.window {
+            if error == .gone, let window = session.window {
                 session.drop(window)
                 return isRetry ? remember(UISnapshot(app: ref), session, menus: false) : try snapshot(of: ref, options: options, isRetry: true)
             }
-            if fault == .unresponsive, !AXIsProcessTrusted() { throw AsterFailure.noAccess }
-            throw AsterFailure.from(fault, app: ref.name)
+            if error == .unresponsive, !AXIsProcessTrusted() { throw AsterFailure.noAccess }
+            throw AsterFailure.from(error, app: ref.name)
         }
     }
 

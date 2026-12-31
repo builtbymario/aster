@@ -15,6 +15,11 @@ struct AXElement: @unchecked Sendable, Hashable {
     /// Default for every call of this process: a hung app costs at most this long.
     static func setProcessTimeout(_ seconds: Float) { AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), seconds) }
 
+    /// The process behind it: for web content, the page's own. Answered without a message.
+    var pid: pid_t { var pid: pid_t = 0; AXUIElementGetPid(raw, &pid); return pid }
+    /// Longest wait for an answer, for this handle only.
+    func limit(_ seconds: Float) { AXUIElementSetMessagingTimeout(raw, seconds) }
+
     /// One message for all the attributes.
     func read(_ list: AXAttributes) -> AXReply {
         var out: CFArray?

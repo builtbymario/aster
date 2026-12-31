@@ -20,7 +20,8 @@ final class RunLoopExecutor: SerialExecutor {
             var context = CFRunLoopSourceContext()
             let keep = CFRunLoopSourceCreate(nil, 0, &context)
             CFRunLoopAddSource(current, keep, .defaultMode)
-            box.withLock { $0 = Loop(raw: current) }
+            let running = Loop(raw: current)
+            box.withLock { $0 = running }
             ready.signal()
             CFRunLoopRun()
         }
