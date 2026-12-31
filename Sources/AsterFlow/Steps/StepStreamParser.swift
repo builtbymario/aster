@@ -127,7 +127,7 @@ enum JSONReader {
             var out: [UInt8] = []
             while let c = current {
                 index += 1
-                if c == UInt8(ascii: "\"") { return String(validating: out, as: UTF8.self) }
+                if c == UInt8(ascii: "\"") { return String(bytes: out, encoding: .utf8) }
                 guard c >= 0x20 else { return nil }
                 guard c == UInt8(ascii: "\\") else { out.append(c); continue }
                 guard let mark = current else { return nil }
