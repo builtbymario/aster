@@ -31,14 +31,15 @@ final class ChangeSignal: @unchecked Sendable {
     func wait(after seen: Int, atMost limit: Duration, clock: any FlowClock) async {
         guard limit > .zero else { return }
         let id = lock.withLock { nextWaiter += 1; return nextWaiter }
-        let timer = Task { try? await clock.sleep(for: limit); wake(id) }
+        var timer: Task<Void, Never>?
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let now = lock.withLock { if generation != seen || Task.isCancelled { return true }; waiters[id] = continuation; return false }
-                if now { continuation.resume() }
+                // The time starts once somebody is waiting, or its end could go unnoticed.
+                if now { continuation.resume() } else { timer = Task { try? await clock.sleep(for: limit); wake(id) } }
             }
         } onCancel: { wake(id) }
-        timer.cancel()
+        timer?.cancel()
     }
     private func wake(_ id: Int) { lock.withLock { waiters.removeValue(forKey: id) }?.resume() }
 }

@@ -34,6 +34,7 @@ protocol SimulatedApp: Sendable {
     mutating func submit(_ field: String)
     /// A keyboard shortcut of its own; false leaves it to the system.
     mutating func shortcut(_ chord: String) -> Bool
+    func options(in popUp: String) -> [String]
     mutating func choose(_ option: String, in popUp: String)
 }
 extension SimulatedApp {
@@ -41,6 +42,7 @@ extension SimulatedApp {
     var menus: [SimulatedMenu] { [] }
     mutating func submit(_ field: String) {}
     mutating func shortcut(_ chord: String) -> Bool { false }
+    func options(in popUp: String) -> [String] { [] }
     mutating func choose(_ option: String, in popUp: String) {}
     func field(_ key: String) -> String { text.fields[key] ?? "" }
 }
@@ -77,7 +79,8 @@ struct SimulatedCanvas {
         if frame == nil { if horizontal { x += width + 12 } else { y += 30 } }
     }
     mutating func field(_ role: UIRole, _ key: String, _ label: String, id: String = "") { add(role, key, label, value: role == .secureField ? "" : text.fields[key] ?? "", id: id, width: 260) }
-    mutating func popUp(_ key: String, _ label: String, options: [String], value: String) {
+    mutating func popUp(_ key: String, _ label: String, of app: some SimulatedApp, value: String) {
+        let options = app.options(in: key)
         add(.popUp, key, label, value: value)
         guard text.openPopUp == key else { return }
         within(.menu, key + ".menu") { ui in for option in options { ui.add(.menuItem, key + "=" + option, option) } }

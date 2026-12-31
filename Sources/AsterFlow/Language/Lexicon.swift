@@ -87,10 +87,14 @@ enum Lexicon {
     right:desplazate a la derecha,desplaza a la derecha,scroll right
     """)
     static let scrollAmounts: [String: Double] = ["": 1, "un poco": 0.4, "un poquito": 0.3, "poco": 0.4, "a bit": 0.4, "a little": 0.4, "mas": 1, "more": 1, "mucho": 3, "bastante": 2, "a lot": 3,
-                                                  "una pagina": 1, "one page": 1, "la pagina": 1, "pagina": 1, "the page": 1, "abajo": 1, "arriba": 1, "down": 1, "up": 1, "dos paginas": 2, "two pages": 2]
+                                                  "una pagina": 1, "one page": 1, "la pagina": 1, "pagina": 1, "the page": 1, "abajo": 1, "arriba": 1, "down": 1, "up": 1, "dos paginas": 2, "two pages": 2,
+                                                  "una vez": 1, "once": 1, "dos veces": 2, "twice": 2, "two times": 2, "tres veces": 3, "three times": 3, "tres paginas": 3, "three pages": 3]
 
     static let stop = set("para,parate,detente,basta,alto,stop,parar,deten,frena,quieto,halt,stop it,para ya,para todo")
     static let resume = set("sigue,continua,continuar,seguir,reanuda,continue,resume,go on,keep going,sigue tu")
+
+    /// How people start asking for something that takes a model.
+    static let requests = set("dime,dinos,cuentame,explicame,resume,resumeme,averigua,comprueba,mira,encuentra,compara,haz,hazme,prepara,organiza,reserva,calcula,traduce,tell me,find out,check if,see if,compare,summarize,summarise,explain,figure out,make,prepare,organize,book,translate,calculate")
 
     /// Said around a command without changing it. Longest first when stripping.
     static let openers = set("""

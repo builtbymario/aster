@@ -34,7 +34,7 @@ public enum ElementMatcher {
     public static func find(_ query: ElementQuery, in index: ElementIndex) -> MatchVerdict {
         // Someone may literally be reading the label: "Guardar en la nube", "Botón de ayuda".
         let literal = Search(query.literal, index).ranked()
-        if let best = literal.first, best.kind >= .synonym, best.score > 0.9, query.roles.isEmpty || query.words.isEmpty { return verdict(literal) }
+        if let best = literal.first, best.kind >= .synonym, best.score > 0.9, best.kind == .exact || query.roles.isEmpty || query.words.isEmpty { return verdict(literal) }
         if query.relation != nil {
             let placed = Search(query, index).ranked()
             return placed.isEmpty ? find(query.unplaced, in: index) : verdict(placed)

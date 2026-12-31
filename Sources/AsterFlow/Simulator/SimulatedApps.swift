@@ -49,7 +49,7 @@ struct SimulatedBrowser: SimulatedApp {
             if let contact { ui.add(.heading, "h", "Gracias, " + (contact["name"] ?? "")); return }
             ui.add(.heading, "h", "Contacto")
             for (key, label) in [("name", "Nombre"), ("email", "Correo electrónico")] { ui.within(.group, "g." + key, inline: true) { ui in ui.add(.text, "l." + key, label + ":"); ui.field(.textField, key, "") } }
-            ui.popUp("country", "País", options: ["España", "Francia", "Portugal"], value: country)
+            ui.popUp("country", "País", of: self, value: country)
             ui.add(.checkbox, "terms", "Acepto la política de privacidad", state: accepted ? .checked : [])
             ui.add(.button, "submit", "Enviar", id: "contact-submit", state: accepted ? [] : .disabled)
         case "noticias.example":
@@ -105,6 +105,7 @@ struct SimulatedBrowser: SimulatedApp {
         }
         return true
     }
+    func options(in popUp: String) -> [String] { ["España", "Francia", "Portugal"] }
     mutating func choose(_ option: String, in popUp: String) { country = option }
 }
 
@@ -256,9 +257,10 @@ struct SimulatedSettings: SimulatedApp {
     func draw(_ ui: inout SimulatedCanvas) {
         for name in ["Wi-Fi", "Bluetooth", "No molestar"] { ui.add(.toggle, name, name, state: on.contains(name) ? .checked : []) }
         ui.add(.toggle, "VPN", "VPN", state: .disabled)
-        ui.popUp("appearance", "Apariencia", options: ["Claro", "Oscuro", "Automático"], value: appearance)
+        ui.popUp("appearance", "Apariencia", of: self, value: appearance)
     }
     mutating func press(_ key: String, _ kind: ClickKind) { if on.remove(key) == nil { on.insert(key) } }
+    func options(in popUp: String) -> [String] { ["Claro", "Oscuro", "Automático"] }
     mutating func choose(_ option: String, in popUp: String) { appearance = option }
 }
 

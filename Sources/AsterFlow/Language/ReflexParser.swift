@@ -24,6 +24,8 @@ public struct ReflexResult: Sendable, Hashable {
     public var remainder = ""
     /// Seeing the window would settle a doubt ("escribe hola en Madrid": is Madrid a field?).
     public var needsScreen = false
+    /// Steps whose meaning depends on what will be on screen when their turn comes, with their clause.
+    public var doubts: [FlowStep: String] = [:]
     /// Words for Estela itself: stop or go on.
     public var control: Control?
 }
@@ -55,6 +57,7 @@ public struct ReflexParser: Sendable {
             }
             result.needsScreen = result.needsScreen || reading.needsScreen
             result.steps += read.steps
+            if reading.doubtful, let step = read.steps.first { result.doubts[step] = tokens.text(clause) }
             confidence = min(confidence, read.confidence)
             if i < clauses.count - 1 { result.closed = result.steps.count }
         }
@@ -142,6 +145,8 @@ struct Clauses {
             guard i + length < tokens.count || verb == "send" else { return !strict && verb != "create" }
             return !strict || ["press", "double", "secondary", "type", "send", "check", "uncheck", "choose", "fill", "put", "search"].contains(verb)
         }
+        // "…y dime si es gratis" is not for a reflex, but it does end the command before it.
+        if !strict, source.longest(in: Lexicon.requests, at: i, upTo: tokens.count) != nil { return true }
         return !strict && (source.longest(in: Lexicon.scroll, at: i, upTo: tokens.count) != nil || typo(at: i) != nil)
     }
 

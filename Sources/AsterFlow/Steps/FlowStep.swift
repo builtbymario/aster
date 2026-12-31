@@ -55,6 +55,10 @@ public enum FlowStep: Sendable, Hashable {
     public var isConversational: Bool {
         switch self { case .ask, .look, .say, .done: true; default: false }
     }
+    /// The control it acts on, when it names one.
+    var target: Target? {
+        switch self { case .press(let target, _), .check(let target, _), .set(let target, _, _): target; case .select(_, let list): list; case .scroll(let place, _, _): place; default: nil }
+    }
     /// The step's own text, which is never written to the audit nor to a learned recipe as it is.
     var typedText: String? {
         switch self { case .set(_, let text, _), .type(let text, _), .search(let text): text; default: nil }

@@ -39,6 +39,7 @@ public actor SimulatedDesktop: DesktopDriver {
     private var revision: UInt64 = 1
     private var cache: [String: (revision: UInt64, menus: Bool, snapshot: UISnapshot, keys: [NodeID: String])] = [:]
     private var faults: Set<Fault> = []
+    private var pending: Task<Void, Never>?
     public private(set) var performed: [DriverAction] = []
     /// When the last action arrived, for the benchmarks.
     public private(set) var lastAction = ContinuousClock.now
@@ -65,6 +66,8 @@ public actor SimulatedDesktop: DesktopDriver {
     public nonisolated func personActs() { subscribers.send(.personActed) }
     /// The person goes to a page by hand.
     public func visit(_ url: String) { browser.go(url); front = browser.ref.bundleID; running.insert(front); changed(window: true) }
+    /// Returns when every accepted action has had its effect.
+    public func settled() async { await pending?.value }
     public func showTarget() { target.visible = true; changed() }
 
     // MARK: DesktopDriver
@@ -99,7 +102,9 @@ public actor SimulatedDesktop: DesktopDriver {
         if options.latency > .zero { try await clock.sleep(for: options.latency) }
         try validate(action)
         let delay: Duration = if case .openApp(let name) = action, let ref = Places.app(name, among: Self.catalog)?.app, !running.contains(ref.bundleID) { options.launch } else { options.reaction }
-        if delay == .zero { apply(action) } else { Task { try? await self.clock.sleep(for: delay); self.apply(action) } }
+        if delay == .zero { apply(action); return }
+        // Apps handle what they receive in order, however slow they are.
+        pending = Task { [pending] in await pending?.value; try? await self.clock.sleep(for: delay); self.apply(action) }
     }
 
     // MARK: Acting
@@ -112,9 +117,10 @@ public actor SimulatedDesktop: DesktopDriver {
     private func validate(_ action: DriverAction) throws {
         switch action {
         case .press(let id), .showMenu(let id), .setValue(let id, _):
-            let (node, _) = try node(id)
+            let (node, key) = try node(id)
             if node.state.contains(.disabled) { throw AsterError(.unsupported, L("Ese control está desactivado.")) }
             if node.role == .secureField, case .setValue = action { throw AsterError(.denied, L("Aster no escribe contraseñas. Introdúcela tú.")) }
+            if node.role == .popUp, case .setValue(_, let option) = action, !app(front).options(in: key).contains(option) { throw AsterError(.notFound, L("Esa opción no está en la lista.")) }
             if faults.contains(.refuses(node.label)) { throw AsterError(.unsupported, L("El control no responde.")) }
         case .openApp(let name), .quitApp(let name): guard Places.app(name, among: Self.catalog) != nil else { throw AsterError(.notFound, L("Esa app no está instalada.")) }
         case .menu(let path): guard menuItem(path) != nil else { throw AsterError(.notFound, L("Ese menú no existe.")) }
@@ -172,7 +178,9 @@ public actor SimulatedDesktop: DesktopDriver {
         }
     }
     private func press(_ chord: KeyChord) {
-        let name = chord.description
+        let name = chord.description, drawing = drawing(of: front, menus: false).snapshot
+        // Space presses the focused button and Return follows the focused link.
+        if let node = drawing.nodes.first(where: { $0.id == drawing.focused }), node.role.isInteractive, !node.role.isEditable, name == "space" || name == "return" { press(node.id, .single, real: true); return }
         edit { app in
             if app.shortcut(name) { return }
             switch name {

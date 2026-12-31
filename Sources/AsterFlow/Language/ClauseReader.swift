@@ -9,6 +9,8 @@ struct ClauseReader {
     /// What the sentence already did: "abre Notas y crea una nota" needs no second `open`.
     let previous: [FlowStep]
     private(set) var needsScreen = false
+    /// "Escribe hola en X" when nothing on screen is called X yet: read again when its turn comes.
+    private(set) var doubtful = false
 
     init(tokens: ReflexTokens, context: ReflexContext, previous: [FlowStep]) { self.tokens = tokens; self.context = context; self.previous = previous }
 
@@ -19,7 +21,14 @@ struct ClauseReader {
         var verb: String?, start = clause.lowerBound, certainty = 1.0
         if let length = tokens.longest(in: Lexicon.verbs, at: start, upTo: clause.upperBound) { verb = Lexicon.verbs[tokens.folded(start..<start + length)]; start += length }
         else if let guess = Clauses(tokens).typo(at: start) { verb = guess; start += 1; certainty = 0.85 }
-        if let verb, let reading = read(verb, start..<clause.upperBound) { return (reading.steps, min(certainty, reading.confidence)) }
+        if let verb, let reading = read(verb, start..<clause.upperBound) {
+            // A verb that was guessed needs an object that exists: "apaña esto" is not "apaga esto".
+            if certainty < 1, let target = reading.steps.first?.target {
+                guard let screen = context.screen else { needsScreen = true; return (reading.steps, certainty) }
+                if case .missing = ElementMatcher.find(target.text, in: screen) { return nil }
+            }
+            return (reading.steps, min(certainty, reading.confidence))
+        }
         return fieldFirst(clause) ?? named(clause)
     }
 
@@ -248,11 +257,12 @@ struct ClauseReader {
         return ([.check(Target(tokens.text(object)), on: on)], 0.9)
     }
 
-    private func choose(_ object: Range<Int>) -> Reading? {
+    private mutating func choose(_ object: Range<Int>) -> Reading? {
         guard !object.isEmpty else { return nil }
         if let i = last(["en", "de", "del", "in", "from"], in: object) {
             let list = withoutArticles(i + 1..<object.upperBound)
             if case .found(let match)? = find(list, .choose), match.kind >= .synonym { return ([.select(option: tokens.text(withoutArticles(object.lowerBound..<i)), from: Target(tokens.text(list)))], 0.95) }
+            doubtful = true; needsScreen = context.screen == nil
         }
         let name = tokens.text(object)
         if ElementQuery(name).ordinal != nil { return ([.press(Target(name), .single)], 0.9) }
@@ -297,8 +307,8 @@ struct ClauseReader {
         for i in object.dropFirst().dropLast().reversed() where isWord(i, ["en", "in", "into", "on"]) {
             switch isField(i + 1..<object.upperBound) {
             case .yes: return ([.set(Target(tokens.text(i + 1..<object.upperBound)), tokens.text(object.lowerBound..<i), enter: false)], 0.95)
-            case .unknown: needsScreen = true
-            case .no: break
+            case .unknown: needsScreen = true; doubtful = true
+            case .no: doubtful = doubtful || object.upperBound - i <= 6
             }
         }
         return ([.type(tokens.text(object), enter: false)], needsScreen ? 0.8 : 0.95)
