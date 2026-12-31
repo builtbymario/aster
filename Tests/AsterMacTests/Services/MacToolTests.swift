@@ -71,7 +71,7 @@ private final class FakeScripts: ScriptRunning {
         let tools = MailTools(service: AppleMail(scripts: FakeScripts()), files: FileAccess(ownFolder: FileManager.default.temporaryDirectory)).tools
         let effects = Dictionary(uniqueKeysWithValues: tools.map { ($0.spec.name, $0.spec.effect) })
         #expect(effects["mail_send"] == .irreversible && effects["mail_draft"] == .writeExternal && effects["mail_search"] == .readExternal && effects["mail_read"] == .readExternal)
-        #expect(tools.filter { $0.spec.effect == .readExternal }.allSatisfy(\.returnsExternalContent))
+        #expect(tools.filter { $0.spec.effect == .readExternal }.allSatisfy { $0.returnsExternalContent })
     }
 }
 
@@ -83,7 +83,7 @@ private final class FakeScripts: ScriptRunning {
         }
     }
     @Test func documentsButNoPrograms() async throws {
-        try await withFolder { folder in
+        try await withFolder { folder async throws in
             for (name, mode) in [("a.txt", 0o644), ("b.command", 0o644), ("c", 0o755), ("d.webloc", 0o644)] {
                 let file = folder.appending(path: name)
                 FileManager.default.createFile(atPath: file.path, contents: Data("x".utf8), attributes: [.posixPermissions: mode])
@@ -112,7 +112,7 @@ private final class FakeScripts: ScriptRunning {
         try await body(base)
     }
     @Test func worksInItsFolderAndReportsTheResult() async throws {
-        try await withHomeFolder { base in
+        try await withHomeFolder { base async throws in
             #expect(try await run(base, "echo hola > x.txt && cat x.txt && pwd").hasPrefix("hola\n"))
             #expect(try await run(base, "echo mal >&2; exit 3") == "Código de salida: 3\nstderr:\nmal")
             #expect(try await run(base, "true") == "Terminado, sin salida.")
