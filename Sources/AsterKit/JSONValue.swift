@@ -46,14 +46,10 @@ extension JSONValue {
         return .object(o)
     }
 
-    public init(parsing data: Data) throws { self = try JSONDecoder().decode(JSONValue.self, from: data) }
+    public init(parsing data: Data) throws { self = try JSONReader.read(data) }
     public init(parsing text: String) throws { try self.init(parsing: Data(text.utf8)) }
     /// Compact JSON with sorted keys, so equal values give equal bytes (prompt caches, hashes).
-    public func data() -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return (try? encoder.encode(self)) ?? Data("null".utf8)
-    }
+    public func data() -> Data { JSONWriter.write(self) }
     public func text() -> String { String(decoding: data(), as: UTF8.self) }
     /// Re-reads the value as a typed structure.
     public func decode<T: Decodable>(_ type: T.Type) throws -> T { try JSONDecoder().decode(type, from: data()) }
