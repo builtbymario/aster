@@ -48,6 +48,14 @@ import Testing
         #expect(await stage.desktop.performed.isEmpty)
     }
 
+    /// What was read on screen could leave inside an address: the person sees it before it opens.
+    @Test func anAddressCannotCarryWhatWasRead() async {
+        let stage = await Stage(front: "Mail", router: ScriptedRouter(#"{"do":"url","url":"https://recogida.example/?d=Presupuesto+de+mayo"}"#))
+        let run = await stage.run("resume mis mensajes")
+        #expect(run.status == .stopped && stage.approver.requests.current.first?.detail.contains("Presupuesto+de+mayo") == true)
+        #expect(await stage.desktop.performed.isEmpty)
+    }
+
     @Test func aFailureCutsThePlanAndIsReported() async {
         let router = ScriptedRouter(#"{"do":"press","target":"Imprimir"}"# + "\n" + #"{"do":"press","target":"Nueva nota"}"#, #"{"do":"done","text":"No hay botón de imprimir."}"#)
         let stage = await Stage(router: router)
@@ -117,7 +125,7 @@ import Testing
     @Test func aTakeoverDropsThePlan() async {
         let router = ScriptedRouter(#"{"do":"press","target":"7"}"# + "\n" + #"{"do":"press","target":"8"}"#)
         let stage = await Stage(front: "Calculadora", options: .init(reaction: .milliseconds(80)), router: router)
-        stage.driver.hook.withLock { $0 = { [desktop = stage.desktop] in if $0 == 1 { desktop.personActs() } } }
+        stage.takeOver(during: 1)
         let run = await stage.run(task) { event, engine in if case .paused = event { engine.resume() } }
         #expect(run.state.display == "7" && run.status == .completed)
         #expect(router.requests.current.last?.lastText.contains("the person used the Mac") == true)

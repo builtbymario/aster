@@ -97,7 +97,7 @@ private func presses(_ actions: [DriverAction]) -> Int { actions.filter { if cas
     /// The hand on the mouse wins; what was going to be done waits, and what was done is not repeated.
     @Test func thePersonTakesOverAndGivesBack() async {
         let stage = await Stage(front: "Calculadora", options: .init(reaction: .milliseconds(80)))
-        stage.driver.hook.withLock { $0 = { [desktop = stage.desktop] in if $0 == 1 { desktop.personActs() } } }
+        stage.takeOver(during: 1)
         let run = await stage.run("pulsa 7, pulsa 8 y pulsa 9") { event, engine in if case .paused = event { engine.resume() } }
         #expect(run.events.contains(.paused) && run.events.contains(.resumed))
         #expect(run.status == .completed && run.state.display == "789")

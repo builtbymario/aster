@@ -87,12 +87,12 @@ final class Audit: AuditLog {
 
 /// Lets a test act at an exact moment: right after the Mac accepts the nth action.
 struct HookedDriver: DesktopDriver {
-    let base: SimulatedDesktop, count = Locked(0), hook = Locked<@Sendable (Int) -> Void>({ _ in })
+    let base: SimulatedDesktop, count = Locked(0), hook = Locked<@Sendable (Int) async -> Void>({ _ in })
     func frontmost() async -> AppRef? { await base.frontmost() }
     func apps() async -> [AppRef] { await base.apps() }
     func snapshot(of app: AppRef?, options: SnapshotOptions) async throws -> UISnapshot { try await base.snapshot(of: app, options: options) }
     func events() -> AsyncStream<DesktopEvent> { base.events() }
-    func perform(_ action: DriverAction) async throws { try await base.perform(action); hook.current(count.withLock { $0 += 1; return $0 }) }
+    func perform(_ action: DriverAction) async throws { try await base.perform(action); await hook.current(count.withLock { $0 += 1; return $0 }) }
     func screenshot(maximumSide: Int) async throws -> Blob { try await base.screenshot(maximumSide: maximumSide) }
     func recognizeText() async throws -> [UINode] { await base.recognizeText() }
 }
@@ -107,6 +107,17 @@ struct Stage {
         if let visit { await desktop.visit(visit) }
         driver = HookedDriver(base: desktop)
         engine = FlowEngine(driver: driver, gate: gate, approvals: approver, router: router, audit: audit, recipes: recipes, configuration: configuration, clock: clock)
+    }
+
+    /// The person touches the mouse during the nth action. The action does not end until Estela has
+    /// noticed, so the test does not depend on which thread runs first.
+    func takeOver(during action: Int) {
+        let events = engine.events()
+        driver.hook.withLock { $0 = { [desktop] in
+            guard $0 == action else { return }
+            desktop.personActs()
+            for await event in events where event == .paused { return }
+        } }
     }
 
     /// Runs a command to the end. `react` answers what the engine asks on the way.
