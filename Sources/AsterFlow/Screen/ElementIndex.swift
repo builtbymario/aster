@@ -45,8 +45,8 @@ public final class ElementIndex: Sendable {
         func add(_ text: String, node: Int, factor: Float) {
             let start = bytes.count
             if Fold.append(text, to: &bytes, limit: 160) == 0 {
-                guard let name = Lexicon.signs[text.trimmingCharacters(in: .whitespaces)] else { return }
-                bytes.append(contentsOf: name.utf8)
+                for name in Lexicon.signs[text.trimmingCharacters(in: .whitespaces)] ?? [] { add(name, node: node, factor: factor) }
+                return
             }
             let end = bytes.count, document = Int32(documents.count)
             var weight: Float = 0, i = start

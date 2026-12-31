@@ -37,8 +37,7 @@ public enum ElementMatcher {
         if let best = literal.first, best.kind >= .synonym, best.score > 0.9, query.roles.isEmpty || query.words.isEmpty { return verdict(literal) }
         if query.relation != nil {
             let placed = Search(query, index).ranked()
-            if !placed.isEmpty { return verdict(placed) }
-            return verdict(literal)
+            return placed.isEmpty ? find(query.unplaced, in: index) : verdict(placed)
         }
         let ranked = Search(query, index).ranked()
         return verdict(ranked.isEmpty ? literal : ranked)
@@ -231,8 +230,8 @@ public enum ElementMatcher {
             case .any: if !node.role.isInteractive { score -= 0.06 }
             case .press:
                 if editable || node.role == .popUp { score -= 0.07 } else if !node.role.isInteractive, !node.abilities.contains(.press) { score -= 0.12 }
-            case .edit: score += editable ? 0.02 : node.role == .popUp ? -0.1 : -0.4
-            case .toggle: score += [.checkbox, .radio, .toggle].contains(node.role) ? 0.02 : -0.4
+            case .edit: score += editable ? 0.02 : node.role == .popUp ? -0.1 : -0.5
+            case .toggle: score += [.checkbox, .radio, .toggle].contains(node.role) ? 0.02 : -0.5
             case .choose: score += [.popUp, .comboBox, .menuButton].contains(node.role) ? 0.02 : -0.3
             }
             if node.state.contains(.disabled) { score -= 0.25 }

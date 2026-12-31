@@ -13,18 +13,23 @@ public struct ElementQuery: Sendable, Hashable {
     var relation: Lexicon.Relation?
     var anchor: [String] = []
 
-    public init(_ description: String, purpose: Purpose = .any) {
+    public init(_ description: String, purpose: Purpose = .any) { self.init(description, purpose: purpose, placed: true) }
+
+    private init(_ description: String, purpose: Purpose, placed: Bool) {
         self.purpose = purpose
         var words = Fold.words(description)
         // "+" and "×" have no letters; people and models still name buttons by them.
-        if words.isEmpty, let sign = Lexicon.signs[description.trimmingCharacters(in: .whitespaces)] { words = [sign] }
+        if words.isEmpty, let sign = Lexicon.signs[description.trimmingCharacters(in: .whitespaces)]?.first { words = [sign] }
         while words.count > 1, let first = words.first, Lexicon.articles.contains(first) { words.removeFirst() }
         whole = words.joined(separator: " ")
         self.words = words
-        takeRelation(); takeOrdinal(); takeRole()
+        if placed { takeRelation() }
+        takeOrdinal(); takeRole()
         self.words = Self.trimmed(self.words)
         if self.words.isEmpty, roles.isEmpty, ordinal == nil, relation == nil { self.words = words }
     }
+    /// Without reading a place in it: "la política de privacidad", "el botón de guardar".
+    var unplaced: ElementQuery { ElementQuery(whole, purpose: purpose, placed: false) }
     /// The words as they were said, in case "en la nube" or "segundo" are part of the name.
     var literal: ElementQuery {
         var copy = self

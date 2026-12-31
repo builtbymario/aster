@@ -143,7 +143,7 @@ enum Lexicon {
         let lists: [(String, Relation)] = [
             ("al lado del|al lado de|junto al|junto a|next to|beside|cerca de|near", .beside), ("debajo del|debajo de|bajo|below|under|underneath", .below),
             ("encima del|encima de|sobre|above", .above), ("a la derecha del|a la derecha de|to the right of|right of", .right), ("a la izquierda del|a la izquierda de|to the left of|left of", .left),
-            ("en la seccion|de la seccion|dentro del|dentro de|en el|en la|del|de la|inside|in the|on the|of the|from the", .inside),
+            ("en la seccion|de la seccion|dentro del|dentro de|en el|en la|del|de la|de|inside|in the|on the|of the|from the", .inside),
         ]
         return lists.flatMap { list, relation in list.split(separator: "|").map { (phrase: $0.split(separator: " ").map(String.init), relation: relation) } }.sorted { $0.phrase.count > $1.phrase.count }
     }()
@@ -155,7 +155,7 @@ enum Lexicon {
     anterior,previous,atras,back|si,yes|nuevo,nueva,new|editar,edit,modificar|copiar,copy|pegar,paste|cortar,cut|compartir,share|descargar,download|subir,upload,cargar|imprimir,print|ajustes,settings,preferencias,preferences,configuracion,opciones,options
     archivo,file,fichero|edicion,edit|visualizacion,view,ver,vista|ventana,window|ayuda,help|formato,format|exportar,export|importar,import|nombre,name|apellidos,apellido,last name,surname|correo,email,mail,e mail,correo electronico
     contrasena,password,clave|telefono,phone,movil|direccion,address|ciudad,city|pais,country|asunto,subject|mensaje,message,cuerpo,body,texto|para,to,destinatario,destinatarios|fecha,date|hora,time|cantidad,quantity,importe,amount
-    responder,reply|reenviar,forward|adjuntar,attach|adjunto,attachment|pagar,pay|comprar,buy|carrito,cart,cesta,basket|anadir,add,agregar|mas,plus,more|menos,minus,less|por,multiplicar,multiply,times|entre,dividir,divide
+    responder,reply|reenviar,forward|adjuntar,attach|adjunto,attachment|pagar,pay|comprar,buy|carrito,cart,cesta,basket|anadir,add,agregar|mas,plus,more,sumar|menos,minus,less,restar,subtract|por,multiplicar,multiply,times|entre,dividir,divide
     igual,equals|coma,punto,decimal,point|borrar todo,ac,all clear,limpiar,clear|reproducir,play|pausar,pausa,pause|silenciar,mute|recargar,reload,actualizar,refresh|inicio,home|perfil,profile|cuenta,account|idioma,language|apariencia,appearance,aspecto
     oscuro,dark|claro,light|automatico,auto,automatic|wifi,wi fi|sonido,sound|pantalla,display,screen|brillo,brightness|volumen,volume|notificaciones,notifications|fecha y hora,date and time|teclado,keyboard|raton,mouse
     bandeja de entrada,inbox|enviados,sent|borradores,drafts|papelera,trash,bin|spam,correo no deseado,junk|carpeta,folder|documentos,documents|descargas,downloads|escritorio,desktop|imagenes,pictures|musica,music|peliculas,movies|aplicaciones,applications
@@ -170,8 +170,8 @@ enum Lexicon {
     }()
 
     /// Labels made only of a sign, as calculators and toolbars have.
-    static let signs: [String: String] = ["+": "mas", "＋": "mas", "-": "menos", "−": "menos", "–": "menos", "×": "por", "*": "por", "÷": "entre", "/": "entre", "=": "igual", "%": "porcentaje", ",": "coma", ".": "coma",
-                                          "✕": "cerrar", "✖": "cerrar", "‹": "anterior", "<": "anterior", "←": "atras", "›": "siguiente", ">": "siguiente", "→": "siguiente", "⚙": "ajustes", "…": "mas", "⋯": "mas", "🔍": "buscar"]
+    static let signs: [String: [String]] = ["+": ["mas", "anadir"], "＋": ["mas", "anadir"], "-": ["menos"], "−": ["menos"], "–": ["menos"], "×": ["por", "cerrar"], "*": ["por"], "÷": ["entre"], "/": ["entre"], "=": ["igual"], "%": ["porcentaje"], ",": ["coma"], ".": ["coma"],
+                                            "✕": ["cerrar"], "✖": ["cerrar"], "‹": ["anterior"], "<": ["anterior"], "←": ["atras"], "›": ["siguiente"], ">": ["siguiente"], "→": ["siguiente"], "⚙": ["ajustes"], "…": ["mas"], "⋯": ["mas"], "🔍": ["buscar"]]
 
     // MARK: Consequences
 
