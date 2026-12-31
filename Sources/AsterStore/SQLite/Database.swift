@@ -17,6 +17,8 @@ final class Database: @unchecked Sendable {
             connection = opened
             return opened
         }
+        /// After whatever it is reading.
+        func close() async { await withCheckedContinuation { continuation in queue.async { self.connection = nil; continuation.resume() } } }
     }
     /// A read that can be cancelled while it waits or while it runs.
     private final class ReadTicket: @unchecked Sendable {
@@ -42,7 +44,7 @@ final class Database: @unchecked Sendable {
     private var writer: Connection?
     private let lock = NSLock()
     private var idle: [Reader] = []
-    private var readers = 0
+    private var readers: [Reader] = []
     private var waiting: [ReadJob] = []
     private var closed = false
     private static let maximumReaders = 4
@@ -105,7 +107,7 @@ final class Database: @unchecked Sendable {
         if closed { lock.unlock(); return job(.failure(Self.closedError)) }
         let reader: Reader
         if let free = idle.popLast() { reader = free }
-        else if readers < Self.maximumReaders { readers += 1; reader = Reader() }
+        else if readers.count < Self.maximumReaders { reader = Reader(); readers.append(reader) }
         else { waiting.append(job); lock.unlock(); return }
         lock.unlock()
         start(job, on: reader, path: url.path)
@@ -121,14 +123,18 @@ final class Database: @unchecked Sendable {
         }
     }
 
-    /// Finishes pending writes and closes every connection. Later calls fail with a clear error.
+    /// Finishes what is under way and closes every connection. Later calls fail with a clear error.
+    /// The writer goes last, so it empties and removes the log.
     func close() async {
+        let (open, unserved) = lock.withLock {
+            closed = true
+            defer { readers = []; idle = []; waiting = [] }
+            return (readers, waiting)
+        }
+        for job in unserved { job(.failure(Self.closedError)) }
+        for reader in open { await reader.close() }
         await withCheckedContinuation { continuation in
-            writerQueue.async { [self] in
-                lock.withLock { closed = true; idle = [] }
-                writer = nil
-                continuation.resume()
-            }
+            writerQueue.async { [self] in writer = nil; continuation.resume() }
         }
     }
 
