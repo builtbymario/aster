@@ -50,7 +50,7 @@ struct TerminalTool: Sendable {
         if !text.isEmpty { parts.append(text) }
         if !errors.isEmpty { parts.append("stderr:\n" + errors) }
         if result.status != 0, errors.contains("Operation not permitted") || errors.contains("operation not permitted") {
-            parts.append(L("Es posible que el comando haya intentado escribir fuera de las carpetas permitidas o leer datos protegidos. La persona puede añadir carpetas en Ajustes › Archivos."))
+            parts.append(L("Es posible que el comando haya intentado escribir fuera de las carpetas permitidas o leer datos protegidos. La persona puede añadir carpetas en Ajustes › Privacidad y permisos."))
         }
         if parts.isEmpty { parts.append(L("Terminado, sin salida.")) }
         return ToolOutput(parts.joined(separator: "\n"), summary: result.timedOut ? L("Detenido por tiempo") : result.status == 0 ? L("Terminado") : LF("Terminó con código %@", "\(result.status)"))

@@ -276,7 +276,7 @@ public final class ModelRouter: ModelRouting {
         }
         guard try await ledger.reserve(estimate, limit: limit, now: time.now()) else {
             throw AsterError(.budgetExceeded, company == limit ? L("Se alcanzó el presupuesto mensual que fijó tu organización. Usa un modelo local o consulta a quien la administra.")
-                             : L("Se alcanzó tu presupuesto mensual. Súbelo en Ajustes › Uso o usa un modelo local."))
+                             : L("Se alcanzó tu presupuesto mensual. Súbelo en Ajustes › Modelos y planes o usa un modelo local."))
         }
         return estimate
     }

@@ -50,10 +50,10 @@ public struct FileAccess: Sendable {
         let inOwn = Self.inside(real, first.path)
         let matching = roots.filter { Self.inside(real, $0.path) }
         guard !matching.isEmpty, inOwn || !isProtected(real) else {
-            throw AsterError(.permissionMissing, LF("No tengo permiso para «%@». Añade su carpeta en Ajustes › Archivos o usa la carpeta de Aster.", Self.display(real)))
+            throw AsterError(.permissionMissing, LF("No tengo permiso para «%@». Añade su carpeta en Ajustes › Privacidad y permisos o usa la carpeta de Aster.", Self.display(real)))
         }
         guard use == .read || matching.contains(where: \.writable) else {
-            throw AsterError(.permissionMissing, LF("Solo puedo leer en «%@». Permite cambios en Ajustes › Archivos.", Self.display(real)))
+            throw AsterError(.permissionMissing, LF("Solo puedo leer en «%@». Permite cambios en Ajustes › Privacidad y permisos.", Self.display(real)))
         }
         return URL(fileURLWithPath: real)
     }
