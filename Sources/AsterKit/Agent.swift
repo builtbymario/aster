@@ -2,6 +2,14 @@ import Foundation
 
 // How the app, Lumi and the command line run a model with tools. AsterAgent implements it.
 
+/// The most a run may spend, when whoever starts it has a budget to keep.
+public struct RunCeiling: Sendable, Codable, Hashable {
+    /// US dollars; it only counts when the price is known.
+    public var usd: Double?
+    public var tokens: Int?
+    public init(usd: Double? = nil, tokens: Int? = nil) { self.usd = usd; self.tokens = tokens }
+}
+
 public struct AgentTurn: Sendable {
     public var conversation: UUID
     /// The person's message; nil continues after an approval, a stop or a wake-up.
@@ -19,10 +27,12 @@ public struct AgentTurn: Sendable {
     /// What the person literally asked for, when `message` was not written by the person (a mission's
     /// brief, Lumi's own prompt). nil uses the message's text. The gate recognises requested actions by it.
     public var request: String?
+    /// Lowers the engine's own limits. On reaching it the agent closes with what it has and says what is missing.
+    public var ceiling: RunCeiling?
     public init(conversation: UUID, message: ChatMessage? = nil, route: ModelRoute? = nil, effort: Effort? = nil, instructions: String = "", tools: Set<String>? = nil,
-                webSearch: Bool = false, feature: String = "chat", autonomy: Autonomy? = nil, request: String? = nil) {
+                webSearch: Bool = false, feature: String = "chat", autonomy: Autonomy? = nil, request: String? = nil, ceiling: RunCeiling? = nil) {
         self.conversation = conversation; self.message = message; self.route = route; self.effort = effort; self.instructions = instructions
-        self.tools = tools; self.webSearch = webSearch; self.feature = feature; self.autonomy = autonomy; self.request = request
+        self.tools = tools; self.webSearch = webSearch; self.feature = feature; self.autonomy = autonomy; self.request = request; self.ceiling = ceiling
     }
 }
 

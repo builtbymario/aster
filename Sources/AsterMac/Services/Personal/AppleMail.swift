@@ -21,7 +21,7 @@ struct AppleMail: MailService {
         Self.newestFirst(MailScript.headers(try await run(MailScript.search(text, in: box, days: days, unread: unread, limit: Self.mostResults)), in: box))
     }
     func read(_ id: MailID) async throws -> MailContent {
-        guard let content = MailScript.content(try await run(MailScript.read(id)), id: id) else { throw AsterError(.badResponse, L("Mail ha devuelto un mensaje que no se puede leer.")) }
+        guard let content = MailScript.content(try await run(MailScript.read(id)), id: id) else { throw AsterError(.invalidResponse, L("Mail ha devuelto un mensaje que no se puede leer.")) }
         return content
     }
     func excerpts(_ ids: [MailID], length: Int) async throws -> [MailID: String] {
