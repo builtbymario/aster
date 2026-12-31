@@ -89,6 +89,8 @@ export function createAudit({ db, secrets, now, settings, onRecord = () => {} })
         events: db.all(`${select(sql)} ORDER BY a.seq DESC LIMIT ? OFFSET ?`, ...values, limit, offset).map(present),
       };
     },
+    /** The last things people changed, without the flow of model requests. */
+    recent: limit => db.all(`${select("WHERE a.source = 'hub' AND a.action NOT IN ('model.request', 'lumi.run', 'device.refresh')")} ORDER BY a.seq DESC LIMIT ?`, limit).map(present),
     actions: () => db.all('SELECT DISTINCT action FROM audit ORDER BY action').map(row => row.action),
     /** Rows after `seq` in order, for forwarding. */
     after: (seq, limit) => db.all(`${select('WHERE a.seq > ?')} ORDER BY a.seq LIMIT ?`, seq, limit).map(present),

@@ -82,6 +82,11 @@ export function createNetwork({ privateNames = [], privateRanges = [], resolve =
 
   return {
     parse,
+    /** Whether the operator listed this host in HUB_PRIVATE_HOSTS. */
+    isInternal(host) {
+      const literal = host.replace(/^\[|\]$/g, '');
+      return nameAllowed(host) || (isIP(literal) !== 0 && permitted.check(literal, isIP(literal) === 6 ? 'ipv6' : 'ipv4'));
+    },
     /**
      * Opens a request and resolves with the response as soon as its headers arrive.
      * `internal` allows the addresses in HUB_PRIVATE_HOSTS; leave it out for anything a member can write.

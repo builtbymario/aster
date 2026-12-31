@@ -8,7 +8,7 @@ import { checkTOTP, newTOTPSecret, totpURI } from './totp.mjs';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Without 0, O, 1 and I.
 const randomCode = () => Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('')).join('-');
-const plainCode = code => code.startsWith('sso_') ? code : code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const plainCode = code => /^(?:sso|web)_/.test(code) ? code : code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const challengeOf = verifier => createHash('sha256').update(verifier).digest('base64url');
 const LONGEST_SESSION = 7 * DAY;
 
