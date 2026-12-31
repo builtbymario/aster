@@ -72,8 +72,8 @@ final class JSONRPCProcess: Sendable {
         Task { await self.run() }
     }
 
-    /// The error every call gets once the program is gone, nil while it runs.
-    var failure: AsterError? { state.withLock { $0.failure } }
+    /// How many calls have been numbered.
+    var sent: Int { state.withLock { $0.lastID } }
 
     // MARK: Sending
 

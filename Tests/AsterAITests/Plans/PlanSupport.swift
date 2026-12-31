@@ -31,3 +31,39 @@ final class FragileSecrets: SecretStore {
         base.setSecret(value, for: account)
     }
 }
+
+/// A folder for one test, with programs written in `sh`: the container has nothing else.
+final class ProgramFolder: Sendable {
+    let url: URL
+    init() throws {
+        url = FileManager.default.temporaryDirectory.appendingPathComponent("aster-plans-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("bin"), withIntermediateDirectories: true)
+    }
+    deinit { try? FileManager.default.removeItem(at: url) }
+    @discardableResult func program(_ name: String, _ script: String) throws -> String {
+        let file = url.appendingPathComponent("bin/" + name)
+        try Data(("#!/bin/sh\n" + script).utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        return file.path
+    }
+    /// What a program wrote with `echo … >> "$HOME/log"`.
+    var log: [String] { ((try? String(contentsOf: url.appendingPathComponent("log"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
+    var environment: [String: String] { ["HOME": url.path, "PATH": url.path + "/bin:/usr/bin:/bin", "SECRET_KEY": "no"] }
+
+    func configuration(clock: any Clock<Duration> = NeverClock(), openURL: @escaping @Sendable (URL) async -> Bool = { _ in true },
+                       approve: @escaping @Sendable (ApprovalRequest) async -> ApprovalDecision = { _ in .deny }) -> PlanConfiguration {
+        var configuration = PlanConfiguration(appVersion: "1.0", folder: url.appendingPathComponent("work"), environment: environment, openURL: openURL, approve: approve)
+        configuration.time.clock = clock
+        return configuration
+    }
+}
+extension ModelProvider {
+    func answer(_ request: ModelRequest) async throws -> [ModelEvent] {
+        var events: [ModelEvent] = []
+        for try await event in stream(request) { events.append(event) }
+        return events
+    }
+}
+func errorCode(_ work: () async throws -> Void) async -> AsterError.Code? {
+    do { try await work(); return nil } catch { return (error as? AsterError)?.code }
+}
