@@ -25,9 +25,12 @@ measure() {
 }
 shots() {
   mkdir -p dist/shots
-  dist/Aster.app/Contents/MacOS/Aster --shots "$PWD/dist/shots" & local pid=$!
-  ( sleep 240; kill "$pid" 2>/dev/null ) & local guard=$!
-  wait "$pid"; local code=$?; kill "$guard" 2>/dev/null
+  local language code=0
+  for language in es en; do
+    dist/Aster.app/Contents/MacOS/Aster --shots "$PWD/dist/shots" --language "$language" & local pid=$!
+    ( sleep 240; kill "$pid" 2>/dev/null ) & local guard=$!
+    wait "$pid" || code=1; kill "$guard" 2>/dev/null
+  done
   ls dist/shots/*.jpg >/dev/null 2>&1 || { echo "error: no screenshots"; return 1; }
   return $code
 }

@@ -10,23 +10,35 @@ struct SnapshotScene {
     var finish: () async -> Void = {}
 }
 
-/// `--shots DIR`: opens the real windows with the sample company and saves each screen in light and dark.
+/// `--shots DIR`: opens the real windows with the sample company and saves each screen in light, dark and
+/// the smallest window; with `--language en`, in English.
 enum Snapshots {
+    private struct Pass {
+        var name: String, appearance: Preferences.Appearance
+        var size = NSSize(width: 1024, height: 700)
+        /// nil is every scene.
+        var only: Set<String>?
+    }
+    private static var passes: [Pass] {
+        if Localization.language != "es" { return [Pass(name: Localization.language, appearance: .light)] }
+        return [Pass(name: "light", appearance: .light), Pass(name: "dark", appearance: .dark),
+                Pass(name: "narrow", appearance: .light, size: NSSize(width: 760, height: 520), only: ["today", "chat", "mission", "empty-chat", "models", "project", "palette", "responsibilities", "activity-usage"])]
+    }
     static func run(core: AppCore, folder: URL) async {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         NSApp.activate(ignoringOtherApps: true)
         try? await Task.sleep(for: .seconds(1))
         guard let main = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) else { say("no window"); exit(1) }
-        main.setFrame(NSRect(x: 0, y: 30, width: 1024, height: 700), display: true)
         main.makeKeyAndOrderFront(nil)
-        for appearance in [Preferences.Appearance.light, .dark] {
-            core.preferences.appearance = appearance
-            for scene in scenes(core) + PanelSnapshots.scenes(core) {
+        for pass in passes {
+            core.preferences.appearance = pass.appearance
+            main.setFrame(NSRect(origin: NSPoint(x: 0, y: 30), size: pass.size), display: true)
+            for scene in scenes(core) + PanelSnapshots.scenes(core) where pass.only?.contains(scene.name) ?? true {
                 await scene.prepare()
                 try? await Task.sleep(for: .milliseconds(900))
                 if let window = scene.window.map({ $0() }) ?? main {
                     if !window.isKeyWindow { window.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .milliseconds(200)) }
-                    capture(window, to: folder.appending(path: "\(scene.name)-\(appearance.rawValue).jpg"))
+                    capture(window, to: folder.appending(path: "\(scene.name)-\(pass.name).jpg"))
                 } else { say("no window for \(scene.name)") }
                 await scene.finish()
             }
