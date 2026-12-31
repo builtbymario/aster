@@ -108,11 +108,13 @@ import Observation
     /// Hides the conversation at once. `confirmDeletion` removes it for good; `undoDeletion` brings it back.
     func beginDeletion(_ id: UUID) { deleting.insert(id) }
     func undoDeletion(_ id: UUID) { deleting.remove(id) }
-    func confirmDeletion(_ id: UUID) async {
-        guard deleting.contains(id) else { return }
-        do { try await store.deleteConversation(id) } catch { deleting.remove(id); report(error); return }
+    /// Returns whether it was deleted.
+    @discardableResult func confirmDeletion(_ id: UUID) async -> Bool {
+        guard deleting.contains(id) else { return false }
+        do { try await store.deleteConversation(id) } catch { deleting.remove(id); report(error); return false }
         conversations.removeAll { $0.id == id }
         deleting.remove(id)
+        return true
     }
     private func perform(_ work: @escaping () async throws -> Void) {
         Task { do { try await work() } catch { report(error) } }

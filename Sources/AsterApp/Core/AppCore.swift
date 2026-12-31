@@ -45,6 +45,12 @@ import Observation
     @ObservationIgnored var pressEstela: (HotKeyPress) -> Void = { _ in }
     /// Lets the services finish what they are writing before the app quits. Set where they are created.
     @ObservationIgnored var shutDown: () async -> Void = {}
+    /// Global shortcuts wait until there is something to show.
+    @ObservationIgnored var activateShortcuts: () -> Void = {}
+    /// Drops what the agents keep about a conversation that was deleted.
+    @ObservationIgnored var forget: (UUID) async -> Void = { _ in }
+    /// What the real modules do while the app is open.
+    @ObservationIgnored var live: Task<Void, Never>?
     /// Runs the button of a card where Lumi can do it herself. nil, as in the demo, starts a conversation.
     @ObservationIgnored var answerCard: ((FeedCard.Action, FeedCard) async throws -> Void)?
     /// A responsibility that Lumi proposes: its editor opens with it, and nothing is saved until the person does.
@@ -170,7 +176,7 @@ import Observation
         chats[id]?.stop()
         library.beginDeletion(id)
         leave(id)
-        show(Notice(text: L("Conversación eliminada"), undo: id), for: .seconds(8)) { [library] in await library.confirmDeletion(id) }
+        show(Notice(text: L("Conversación eliminada"), undo: id), for: .seconds(8)) { [library, forget] in if await library.confirmDeletion(id) { await forget(id) } }
         undoManager?.registerUndo(withTarget: self) { $0.undoDeletion(id) }
         undoManager?.setActionName(L("Eliminar conversación"))
     }

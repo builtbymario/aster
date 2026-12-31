@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             estela = bar; overlay = EstelaOverlayController(core: core)
             core.toggleEstela = { bar.toggle() }
             core.pressEstela = { bar.handle($0) }
+            core.activateShortcuts()
             if let folder = launch.options.shots { await Snapshots.run(core: core, folder: URL(filePath: folder, directoryHint: .isDirectory)) }
         }
     }
