@@ -1,6 +1,95 @@
 import AppKit
+import AsterAI
+import AsterFlow
+import AsterKit
+import SwiftUI
 
 /// Screens of Settings, the menu bar and Estela for `--shots`.
 enum PanelSnapshots {
-    static func scenes(_ core: AppCore) -> [SnapshotScene] { [] }
+    static func scenes(_ core: AppCore) -> [SnapshotScene] {
+        sections(core) + settings(core) + sheets(core) + estela(core)
+    }
+    private static func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
+
+    private static func sections(_ core: AppCore) -> [SnapshotScene] {
+        func activity(_ tab: String) -> SnapshotScene {
+            SnapshotScene(name: "activity-\(tab)", prepare: { UserDefaults.standard.set(tab, forKey: "activityTab"); core.destination = .activity; await pause(500) }, finish: { UserDefaults.standard.removeObject(forKey: "activityTab") })
+        }
+        return [SnapshotScene(name: "responsibilities", prepare: { core.destination = .responsibilities; await pause(400) }), activity("log"), activity("usage"), activity("audit")]
+    }
+    private static func settings(_ core: AppCore) -> [SnapshotScene] {
+        SettingsPane.allCases.map { pane in
+            SnapshotScene(name: "settings-\(pane.rawValue)", prepare: { core.destination = .today; core.openSettings(pane); await pause(700) },
+                          window: { NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue.contains("Settings") == true } },
+                          finish: { if pane == SettingsPane.allCases.last { NSApp.windows.first { $0.identifier?.rawValue.contains("Settings") == true }?.close() } })
+        }
+    }
+
+    /// Sheets and the menu bar panel, each in a window of its own.
+    private static func sheets(_ core: AppCore) -> [SnapshotScene] {
+        func scene(_ name: String, @ViewBuilder _ content: @escaping () -> some View) -> SnapshotScene {
+            let shown = Holder()
+            return SnapshotScene(name: name, prepare: {
+                let window = NSWindow(contentViewController: NSHostingController(rootView: content().environment(core)))
+                window.styleMask = [.titled, .fullSizeContentView]; window.titlebarAppearsTransparent = true; window.titleVisibility = .hidden
+                window.isReleasedWhenClosed = false
+                window.setFrameOrigin(NSPoint(x: 60, y: 60)); window.makeKeyAndOrderFront(nil)
+                shown.window = window
+                await pause(500)
+            }, window: { shown.window }, finish: { shown.window?.close(); shown.window = nil })
+        }
+        let model = ResponsibilitiesModel(store: core.services.store, lumi: core.panels.lumi)
+        let ready = Responsibility(title: "Facturas sin pagar", brief: "Avísame si alguna factura lleva más de una semana sin pagar.", trigger: .schedule(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6], timeZone: "Europe/Madrid"), autonomy: .prepare)
+        var all = [
+            scene("menubar") { MenuBarPanel() },
+            scene("responsibility-new") { ResponsibilitySheet(model: model, draft: ResponsibilityDraft()) },
+            scene("responsibility-review") { ResponsibilitySheet(model: model, draft: ResponsibilityDraft(item: ready)) },
+            scene("connect") { AddConnectionSheet(managed: ManagedPolicy()) },
+            scene("connector-new") { AddConnectorSheet(known: []) },
+        ]
+        if let preset = ProviderPreset.builtIn("anthropic") { all.append(scene("connect-key") { AddConnectionSheet(managed: ManagedPolicy(), step: .key(preset, Connection(preset: preset))) }) }
+        if let plan = PlanOffer.known.first(where: { !$0.allowed }) { all.append(scene("connect-plan") { AddConnectionSheet(managed: ManagedPolicy(), step: .plan(plan)) }) }
+        for step in 0..<3 { all.append(scene("welcome-\(step + 1)") { OnboardingView(step: step) }) }
+        return all
+    }
+    private final class Holder { var window: NSWindow? }
+
+    private static func estela(_ core: AppCore) -> [SnapshotScene] {
+        let bar = core.panels.bar
+        func scene(_ name: String, _ events: [FlowEvent], then change: @escaping () -> Void = {}) -> SnapshotScene {
+            SnapshotScene(name: "estela-\(name)", prepare: {
+                core.destination = .today
+                bar.close()
+                if events.isEmpty { core.toggleEstela() } else {
+                    bar.apply(.started(run: UUID(), command: "Crea una nota con lo que hablamos"))
+                    for event in events { bar.apply(event) }
+                }
+                change()
+                await pause(300)
+            }, window: { NSApp.windows.first { $0 is EstelaPanel && $0.isVisible } }, finish: {
+                bar.apply(.finished(FlowResult(status: .stopped, message: "", record: RunRecord(feature: "flow", title: ""))))
+                bar.close()
+            })
+        }
+        func done(_ status: RunStatus, _ message: String) -> FlowEvent {
+            let steps = ["Abrir Notas", "Crear una nota", "Escribir el título"].map { RunStep(title: $0, milliseconds: 80) }
+            let start = Date()
+            return .finished(FlowResult(status: status, message: message, record: RunRecord(feature: "flow", title: "", status: status, started: start, ended: start.addingTimeInterval(1.24), steps: steps)))
+        }
+        let step = FlowEvent.stepStarted(number: 2, title: "Pulsar «Nueva nota»")
+        var ring = scene("ring", [step, .target(number: 2, name: "Nueva nota", frame: UIRect(x: 300, y: 160, width: 120, height: 28))])
+        // The whole window, to see the ring and the bar over it.
+        ring.window = nil
+        return [
+            scene("idle", []),
+            scene("acting", [step]),
+            scene("pill", [step]) { bar.collapsed = true },
+            scene("question", [.question(FlowQuestion(text: "Hay dos notas que se llaman «Reunión». ¿En cuál escribo?", options: ["Reunión, de ayer", "Reunión, del lunes", "En una nueva"]))]),
+            scene("approval", [.waitingApproval(ApprovalRequest(title: "Enviar el correo a Hotel Miramar", detail: "Asunto: Propuesta de café para 2027\n\nBuenos días, Clara:\nTe adjunto la propuesta que comentamos.", tool: "mail.send", effect: .irreversible, reason: "Sale de tu Mac y no se puede deshacer.", canRemember: false))]),
+            scene("paused", [step, .paused]),
+            scene("done", [step, done(.completed, "Nota creada en «Reuniones».")]),
+            scene("failed", [step, done(.failed, "No encuentro el botón «Nueva nota» en Notas.")]),
+            ring,
+        ]
+    }
 }

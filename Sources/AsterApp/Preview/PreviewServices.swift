@@ -61,7 +61,9 @@ actor PreviewMissions: MissionControlling {
 extension AppCore {
     /// A believable company, all in memory. `pace` is the pause between the pieces of an answer.
     static func preview(pace: Duration = .milliseconds(18), sample: PreviewData.Workspace? = nil, defaults: UserDefaults? = nil) async -> AppCore {
-        let sample = sample ?? PreviewData.company()
+        let own = sample
+        var sample = own ?? PreviewData.company()
+        if own == nil { PreviewPanels.extend(&sample) }
         let store = PreviewStore()
         await store.seed(sample)
         let approvals = ApprovalDesk()
@@ -73,7 +75,7 @@ extension AppCore {
         // A throwaway domain: the demo never reads or changes the person's own choices.
         let preferences = Preferences(defaults ?? UserDefaults(suiteName: "com.aster.demo.\(UUID().uuidString)") ?? .standard)
         preferences.welcomed = true
-        let core = AppCore(services: services, panels: .preview(), preferences: preferences, approvals: approvals)
+        let core = AppCore(services: services, panels: .preview(store: store), preferences: preferences, approvals: approvals)
         for request in sample.approvals { Task { _ = await approvals.ask(request) } }
         return core
     }
