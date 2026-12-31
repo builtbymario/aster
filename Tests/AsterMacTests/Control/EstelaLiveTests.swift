@@ -1,0 +1,265 @@
+import AppKit
+import AsterFlow
+import AsterKit
+import Foundation
+import Testing
+@testable import AsterMac
+
+/// Drives real apps on a real desktop. Only runs with ASTER_LIVE=1 (scripts/ci/mac-layer.sh), because
+/// it takes over the screen. Prints what it measured; a figure is never rounded in our favour.
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["ASTER_LIVE"] == "1"))
+struct EstelaLive {
+    let desktop = Live.desktop
+
+    // MARK: Banco, with known behaviour
+
+    @Test func controlsOfAKnownApp() async throws {
+        try await Live.launchBanco(["form"])
+        let first = try await Live.until("ventana de Banco") { let s = try await desktop.snapshot(of: nil, options: .init()); return s.app.bundleID == "com.aster.banco" && s.nodes.count > 12 ? s : nil }
+        Live.dump(first)
+        #expect(first.window == "Banco"); #expect(!first.truncated)
+        let rows = first.nodes.filter { $0.role == .row }.count
+        #expect((8...30).contains(rows), "only visible rows of 5000, got \(rows)")
+        #expect(!first.nodes.contains { $0.value.contains("no-me-leas") || $0.label.contains("no-me-leas") })
+        let secret = try #require(first.nodes.first { $0.role == .secureField })
+        #expect(secret.value.isEmpty)
+        await #expect(throws: AsterError.self) { try await desktop.perform(.setValue(secret.id, "x")) }
+
+        // An unchanged window keeps its revision and its numbers.
+        let again = try await desktop.snapshot(of: nil, options: .init())
+        #expect(again.revision == first.revision); #expect(again.nodes.map(\.id) == first.nodes.map(\.id))
+
+        func node(_ label: String, _ role: UIRole? = nil) async throws -> UINode {
+            try await Live.until(label) { try await desktop.snapshot(of: nil, options: .init()).nodes.first { ($0.label == label || $0.identifier == label) && (role == nil || $0.role == role) } }
+        }
+        try await desktop.perform(.press(node("Saludar").id))
+        _ = try await node("Hola") // Never announced by the app.
+        try await desktop.perform(.setValue(node("nombre").id, "Ana Ñúñez 👋"))
+        #expect(try await node("nombre").value == "Ana Ñúñez 👋")
+        let edits = try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.label.hasPrefix("Cambios") }
+        print("FACT delegate notified of AXSelectedText:", edits?.label ?? "-")
+        try await desktop.perform(.setValue(node("Avisarme").id, "1")); _ = try await node("Aviso sí")
+        #expect(try await node("Avisarme").state.contains(.checked))
+        let popStart = ContinuousClock.now
+        try await desktop.perform(.setValue(node("Color", .popUp).id, "azul")); _ = try await node("Color Azul")
+        print("FACT pop-up choice ms", (ContinuousClock.now - popStart).milliseconds)
+        try await desktop.perform(.setValue(node("Volumen", .slider).id, "70")); _ = try await node("Volumen 70")
+        await #expect(throws: AsterError.self) { try await desktop.perform(.press(node("Apagado").id)) }
+
+        // A modal dialog does not hold us.
+        let modal = ContinuousClock.now
+        try await desktop.perform(.press(node("Aviso modal").id)); print("FACT press opening a modal ms", (ContinuousClock.now - modal).milliseconds)
+        try await desktop.perform(.press(node("Vale").id)); _ = try await node("Aviso cerrado")
+
+        // Menus without opening them.
+        try await desktop.perform(.menu(["Herramientas", "contar"])); _ = try await node("Menú Contar…")
+        try await desktop.perform(.menu(["Herramientas", "Exportar", "Como PDF…"])); _ = try await node("Menú Como PDF…")
+        await #expect(throws: AsterError.self) { try await desktop.perform(.menu(["Herramientas", "Prohibido"])) }
+        await #expect(throws: AsterError.self) { try await desktop.perform(.menu(["Herramientas", "Conta"])) }
+        let menus = try await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(500), includeMenus: true))
+        #expect(menus.nodes.first { $0.label == "Contar…" }?.shortcut == "⌘K"); #expect(menus.nodes.first { $0.label == "Como PDF…" }?.shortcut == "⇧⌘P")
+        #expect(menus.nodes.first { $0.label == "Prohibido" }?.state.contains(.disabled) == true)
+
+        // Keys, rows and scrolling.
+        try await desktop.perform(.focus(node("nombre").id)); try await desktop.perform(.key(KeyChord("a", .command))); try await desktop.perform(.type("uno dos"))
+        _ = try await Live.until("texto escrito") { try await node("nombre").value == "uno dos" ? true : nil }
+        try await desktop.perform(.press(node("Fila 3", .row).id)); #expect(try await node("Fila 3", .row).state.contains(.selected))
+        try await desktop.perform(.scroll(node("Fila 3", .row).id, .down, amount: 100)); _ = try await node("Fila 5000", .row)
+        try await desktop.perform(.scroll(node("Fila 5000", .row).id, .up, amount: 100)); _ = try await node("Fila 1", .row)
+
+        // What only pixels show: found by recognition and clicked with the mouse.
+        try await Live.shoot("banco")
+        let words = try await desktop.recognizeText()
+        print("FACT recognised", words.map(\.label))
+        let canvas = try #require(words.first { $0.label.contains("Lienzo") })
+        try await desktop.perform(.press(canvas.id))
+        _ = try await Live.until("clic en el lienzo") { try await desktop.recognizeText().contains { $0.label.contains("pulsado 1") } ? true : nil }
+
+        // Measures with a press that the app announces and one it does not.
+        let check = try await node("Avisarme"), hello = try await node("Saludar")
+        var announced: [Double] = [], silent: [Double] = []
+        for index in 0..<20 {
+            let before = try await desktop.snapshot(of: nil, options: .init()).revision, start = ContinuousClock.now
+            try await desktop.perform(.press(check.id))
+            _ = try await Live.until("cambio") { let s = try await desktop.snapshot(of: nil, options: .init()); return s.revision != before && s.nodes.contains { $0.label.hasPrefix("Aviso ") && $0.role == .text } ? true : nil }
+            announced.append((ContinuousClock.now - start).milliseconds)
+            let second = ContinuousClock.now
+            try await desktop.perform(.press(hello.id)); _ = try await node("Hola")
+            silent.append((ContinuousClock.now - second).milliseconds)
+            if index % 5 == 4 { try await Task.sleep(for: .milliseconds(350)) }
+        }
+        Live.add(BenchmarkResult(name: "Pulsar y ver el cambio (Banco, avisa)", milliseconds: announced, note: "de la llamada a la instantánea con el cambio"))
+        Live.add(BenchmarkResult(name: "Pulsar y ver el cambio (Banco, no avisa)", milliseconds: silent, note: "la app no emite notificación"))
+
+        // A hung app costs a moment, not the task.
+        try await desktop.perform(.press(node("Colgar").id)); try await Task.sleep(for: .milliseconds(150))
+        let hung = ContinuousClock.now
+        await #expect(throws: AsterError.self) { try await desktop.perform(.press(check.id)) }
+        let waited = (ContinuousClock.now - hung).milliseconds
+        print("FACT hung app ms", waited); #expect(waited < 1700)
+        try await Task.sleep(for: .seconds(3))
+        try await desktop.perform(.quitApp("Banco"))
+    }
+
+    @Test func eventsArriveAndIgnoreOurOwn() async throws {
+        try await Live.launchBanco(["form"])
+        let log = Live.EventLog(), task = Task { for await event in desktop.events() { log.add(event) } }
+        let button = try await Live.until("Avisarme") { try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.label == "Avisarme" } }
+        try await Task.sleep(for: .milliseconds(200)); log.clear()
+        try await desktop.perform(.press(button.id)); try await desktop.perform(.click(button.frame.center, count: 1, secondary: false)); try await desktop.perform(.key(KeyChord("tab")))
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(log.events.contains { if case .contentsChanged = $0 { true } else { false } })
+        #expect(!log.events.contains(.personActed), "our own events must not count")
+        // The person: an event without our tag.
+        CGEvent(keyboardEventSource: nil, virtualKey: 48, keyDown: true)?.post(tap: .cghidEventTap); CGEvent(keyboardEventSource: nil, virtualKey: 48, keyDown: false)?.post(tap: .cghidEventTap)
+        _ = try await Live.until("la persona") { log.events.contains(.personActed) ? true : nil }
+        let stops = Live.EventLog(), watch = EscapeWatch { stops.add(.personActed) }
+        #expect(watch != nil)
+        for _ in 0..<2 { for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) }; try await Task.sleep(for: .milliseconds(120)) }
+        _ = try await Live.until("Esc Esc") { stops.events.count == 1 ? true : nil }
+        task.cancel()
+        try await desktop.perform(.quitApp("Banco"))
+    }
+
+    // MARK: Real apps
+
+    @Test func calculator() async throws {
+        let open = ContinuousClock.now
+        try await desktop.perform(.openApp("Calculadora"))
+        let shot = try await Live.until("Calculadora") { let s = try await desktop.snapshot(of: nil, options: .init()); return s.app.bundleID == "com.apple.calculator" && s.nodes.count > 15 ? s : nil }
+        print("FACT open Calculator ms", (ContinuousClock.now - open).milliseconds); Live.dump(shot)
+        try await Live.measureSnapshots("Calculadora")
+        func key(_ names: String...) throws -> NodeID { try #require(shot.nodes.first { node in node.role == .button && names.contains { $0 == node.label || $0 == node.identifier } }, "\(names)").id }
+        let seven = try key("7", "Seven"), eight = try key("8", "Eight")
+        var times: [Double] = []
+        for _ in 0..<20 {
+            let before = try await desktop.snapshot(of: nil, options: .init()).revision, start = ContinuousClock.now
+            try await desktop.perform(.press(seven))
+            _ = try await Live.until("dígito") { try await desktop.snapshot(of: nil, options: .init()).revision != before ? true : nil }
+            times.append((ContinuousClock.now - start).milliseconds)
+            if times.count % 8 == 0 { try await desktop.perform(.key(KeyChord("escape"))); try await Task.sleep(for: .milliseconds(150)) }
+        }
+        Live.add(BenchmarkResult(name: "Pulsar 7 y verlo en pantalla (Calculadora)", milliseconds: times, note: "de la llamada a la instantánea que lo contiene"))
+        for _ in 0..<2 { try await desktop.perform(.key(KeyChord("escape"))) }
+        try await Task.sleep(for: .milliseconds(200))
+        for id in [seven, try key("×", "Multiply", "multiply"), eight, try key("=", "Equals", "equals")] { try await desktop.perform(.press(id)) }
+        _ = try await Live.until("56") { try await desktop.snapshot(of: nil, options: .init()).nodes.contains { $0.label.contains("56") || $0.value.contains("56") } ? true : nil }
+        try await Live.shoot("calculadora")
+        try await desktop.perform(.quitApp("Calculadora"))
+    }
+
+    @Test func textEdit() async throws {
+        let file = Live.work.appendingPathComponent("nota.txt"); try Data("primera\n".utf8).write(to: file)
+        try await desktop.perform(.openFile(file.path))
+        let area = try await Live.until("TextEdit") { try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.role == .textArea } }
+        try await Live.measureSnapshots("TextEdit")
+        var times: [Double] = []
+        for index in 0..<20 {
+            let start = ContinuousClock.now
+            try await desktop.perform(.setValue(area.id, "Línea \(index): ¡qué rápido! ñ 👋"))
+            times.append((ContinuousClock.now - start).milliseconds)
+        }
+        Live.add(BenchmarkResult(name: "Escribir en un campo, comprobado (TextEdit)", milliseconds: times, note: "incluye leer el campo después"))
+        try await desktop.perform(.key(KeyChord("z", .command)))
+        let undone = try await Live.until("deshacer") { let v = try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.role == .textArea }?.value; return v?.contains("Línea 19") == false ? v : nil }
+        print("FACT undo after setValue:", undone.prefix(40))
+        try await desktop.perform(.setValue(area.id, "")); try await desktop.perform(.type("uno\ndos\ttres"))
+        _ = try await Live.until("texto") { try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.role == .textArea }?.value == "uno\ndos\ttres" ? true : nil }
+        // Menus of a real app, and what reading them costs.
+        let cold = ContinuousClock.now, menus = try await desktop.snapshot(of: nil, options: .init(budget: .seconds(2), includeMenus: true))
+        print("FACT TextEdit menus: \(menus.nodes.filter { $0.role == .menuItem }.count) items in ms", (ContinuousClock.now - cold).milliseconds)
+        var menu: [Double] = []
+        let edit = try #require(menus.nodes.first { $0.role == .menuBarItem && ["Edit", "Edición"].contains($0.label) }).label
+        let all = try #require(menus.nodes.first { $0.shortcut == "⌘A" }).label
+        for _ in 0..<20 { let start = ContinuousClock.now; try await desktop.perform(.menu([edit, all])); menu.append((ContinuousClock.now - start).milliseconds) }
+        Live.add(BenchmarkResult(name: "Orden de menú sin abrirlo (TextEdit)", milliseconds: menu, note: "hasta que la app acepta la acción"))
+        try await Live.shoot("textedit")
+        try await desktop.perform(.key(KeyChord("s", .command)))
+        _ = try await Live.until("guardado") { (try? String(contentsOf: file, encoding: .utf8)) == "uno\ndos\ttres" ? true : nil }
+        try await desktop.perform(.closeWindow); try await desktop.perform(.quitApp("TextEdit"))
+    }
+
+    @Test func safariForm() async throws {
+        let page = Live.work.appendingPathComponent("pagina.html")
+        _ = try await NSWorkspace.shared.open([page], withApplicationAt: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: .init())
+        let shot = try await Live.until("Safari", limit: .seconds(30)) { let s = try await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))); return s.app.bundleID == "com.apple.Safari" && s.nodes.contains { $0.label == "Atrápame" } ? s : nil }
+        Live.dump(shot)
+        #expect(shot.url?.hasSuffix("pagina.html") == true)
+        let items = shot.nodes.filter { $0.label.hasPrefix("Elemento ") }.count
+        #expect(items < 200, "only the visible part of 2000, got \(items)")
+        try await Live.measureSnapshots("Safari")
+        func node(_ test: @escaping @Sendable (UINode) -> Bool, _ name: String) async throws -> UINode { try await Live.until(name) { try await desktop.snapshot(of: nil, options: .init()).nodes.first(where: test) } }
+        let name = try await node({ $0.role.isInteractive && $0.label.contains("Nombre") }, "Nombre")
+        let start = ContinuousClock.now
+        try await desktop.perform(.setValue(name.id, "Ana Ruiz")); print("FACT Safari field ms", (ContinuousClock.now - start).milliseconds)
+        try await desktop.perform(.setValue(node({ $0.role.isInteractive && $0.label.contains("Correo") }, "Correo").id, "ana@ejemplo.es"))
+        print("FACT page heard:", try await node({ $0.label.hasPrefix("Eventos") }, "eventos").label)
+        try await desktop.perform(.setValue(node({ $0.role == .popUp }, "Talla").id, "Mediana"))
+        try await desktop.perform(.setValue(node({ $0.role == .checkbox }, "Regalo").id, "1"))
+        try await desktop.perform(.press(node({ $0.role == .button && $0.label == "Enviar pedido" }, "Enviar").id))
+        let sent = try await node({ $0.label.hasPrefix("Enviado") }, "Enviado").label
+        #expect(sent == "Enviado: Ana Ruiz, ana@ejemplo.es, Mediana, regalo")
+        try await Live.shoot("safari")
+        var times: [Double] = []
+        let button = try await node({ $0.label.hasPrefix("Atrápame") }, "Atrápame")
+        for hit in 1...20 {
+            let start = ContinuousClock.now
+            try await desktop.perform(.press(button.id)); _ = try await node({ $0.label == "Atrápame \(hit)" }, "golpe \(hit)")
+            times.append((ContinuousClock.now - start).milliseconds)
+        }
+        Live.add(BenchmarkResult(name: "Pulsar un botón de una página y ver el efecto (Safari)", milliseconds: times, note: "página local"))
+        try await desktop.perform(.quitApp("Safari"))
+    }
+
+    @Test func finderAndSettings() async throws {
+        _ = try await NSWorkspace.shared.open([URL(fileURLWithPath: "/System/Applications")], withApplicationAt: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), configuration: .init())
+        let finder = try await Live.until("Finder") { let s = try await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))); return s.app.bundleID == "com.apple.finder" && s.nodes.count > 15 ? s : nil }
+        Live.dump(finder); try await Live.measureSnapshots("Finder"); try await Live.shoot("finder")
+        try await desktop.perform(.closeWindow)
+        try await desktop.perform(.openApp("Ajustes del Sistema"))
+        let settings = try await Live.until("Ajustes") { let s = try await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))); return s.app.bundleID == "com.apple.systempreferences" && s.nodes.count > 15 ? s : nil }
+        Live.dump(settings); try await Live.measureSnapshots("Ajustes"); try await Live.shoot("ajustes")
+        var pictures: [Double] = [], texts: [Double] = []
+        for _ in 0..<15 { let start = ContinuousClock.now; _ = try await desktop.screenshot(maximumSide: 1280); pictures.append((ContinuousClock.now - start).milliseconds) }
+        for _ in 0..<8 { let start = ContinuousClock.now; _ = try await desktop.recognizeText(); texts.append((ContinuousClock.now - start).milliseconds) }
+        Live.add(BenchmarkResult(name: "Captura de la ventana en JPEG", milliseconds: pictures, note: "Ajustes, 1x"))
+        Live.add(BenchmarkResult(name: "Captura y reconocimiento de texto", milliseconds: texts, note: "Ajustes, en este Mac"))
+        try await desktop.perform(.quitApp("Ajustes del Sistema"))
+        let index = AppIndex(), start = ContinuousClock.now, count = await index.all().count
+        print("FACT app index: \(count) apps in ms", (ContinuousClock.now - start).milliseconds)
+    }
+
+    // MARK: Moving target. Two separate measures: never mix them.
+
+    @Test func movingTargetByAccessibility() async throws {
+        let output = Live.work.appendingPathComponent("diana-ax.json")
+        try await Live.launchBanco(["target", String(Live.seconds), output.path])
+        var last: UIRect?
+        let end = ContinuousClock.now + .seconds(Live.seconds + 15)
+        while !FileManager.default.fileExists(atPath: output.path), ContinuousClock.now < end {
+            guard let shot = try? await desktop.snapshot(of: nil, options: .init()), let target = shot.nodes.first(where: { $0.label == "Objetivo" }), target.frame != last else { try await Task.sleep(for: .milliseconds(1)); continue }
+            last = target.frame
+            try? await desktop.perform(.press(target.id))
+        }
+        try Live.reportTarget(output, name: "Diana móvil, por Accesibilidad", note: "lee marcos de elementos; NO comparable con Skydive")
+    }
+
+    @Test func movingTargetByPixels() async throws {
+        let output = Live.work.appendingPathComponent("diana-visual.json")
+        try await Live.launchBanco(["target", String(Live.seconds), output.path])
+        let app = try await Live.until("Diana") { await desktop.frontmost().flatMap { $0.bundleID == "com.aster.banco" ? $0 : nil } }
+        try await Task.sleep(for: .milliseconds(300))
+        let window = try #require(ScreenCapture.windowFrame(of: app.pid)), poster = EventPoster(), seen = Live.Seen()
+        let stop = try await ScreenChanges.start(pid: app.pid, framesPerSecond: 60) { _, pixels in
+            guard let spot = Live.redCentre(pixels), seen.isNew(spot) else { return }
+            let point = UIPoint(x: window.x + spot.x * window.width, y: window.y + spot.y * window.height)
+            try? poster.click(point, count: 1, secondary: false)
+        }
+        let end = ContinuousClock.now + .seconds(Live.seconds + 15)
+        while !FileManager.default.fileExists(atPath: output.path), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(200)) }
+        await stop()
+        try Live.reportTarget(output, name: "Diana móvil, solo píxeles", note: "detector de color local, sin modelo: mide la tubería, no la inteligencia")
+    }
+
+    @Test func zReport() throws { try Live.writeReport() }
+}

@@ -1,0 +1,129 @@
+import AppKit
+import AsterFlow
+import AsterKit
+import Foundation
+import os
+@testable import AsterMac
+
+/// Shared tools of the live tests.
+enum Live {
+    static let desktop = MacDesktop()
+    static var work: URL { URL(fileURLWithPath: ProcessInfo.processInfo.environment["ASTER_LIVE_WORK"] ?? NSTemporaryDirectory()) }
+    static var seconds: Int { Int(ProcessInfo.processInfo.environment["ASTER_LIVE_SECONDS"] ?? "") ?? 8 }
+    private static let results = OSAllocatedUnfairLock<[BenchmarkResult]>(initialState: [])
+
+    static func add(_ result: BenchmarkResult) {
+        results.withLock { $0.append(result) }
+        print("BENCH \(line(result))")
+    }
+    private static func line(_ r: BenchmarkResult) -> String {
+        func ms(_ v: Double) -> String { String(format: v < 10 ? "%.2f" : "%.1f", v) }
+        return "| \(r.name) | \(r.samples) | \(ms(r.medianMS)) | \(ms(r.p95MS)) | \(r.budgetMS.map(ms) ?? "—") | \(r.note) |"
+    }
+    static func writeReport() throws {
+        let rows = results.withLock { $0 }
+        try JSONEncoder().encode(rows).write(to: work.appendingPathComponent("results.json"))
+        try (["| Medida | Muestras | Mediana ms | p95 ms | Límite | Nota |", "|---|---:|---:|---:|---:|---|"] + rows.map(line)).joined(separator: "\n").write(to: work.appendingPathComponent("results.md"), atomically: true, encoding: .utf8)
+    }
+
+    struct Late: Error, CustomStringConvertible { var description: String }
+    /// Asks again until the answer comes. The pauses count in every measure that uses it.
+    static func until<T>(_ what: String, limit: Duration = .seconds(12), _ body: () async throws -> T?) async throws -> T {
+        let end = ContinuousClock.now + limit
+        var last: (any Error)?
+        while ContinuousClock.now < end {
+            do { if let value = try await body() { return value } } catch { last = error }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        if let shot = try? await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))) { dump(shot) }
+        try? await shoot("fallo-" + what.filter { $0.isASCII && $0.isLetter })
+        throw Late(description: "no llegó: \(what) \(last.map { "(\($0))" } ?? "")")
+    }
+
+    static func launchBanco(_ arguments: [String]) async throws {
+        for old in NSRunningApplication.runningApplications(withBundleIdentifier: "com.aster.banco") { old.forceTerminate() }
+        try await Task.sleep(for: .milliseconds(300))
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = arguments; configuration.activates = true; configuration.createsNewApplicationInstance = true
+        let app = try await NSWorkspace.shared.openApplication(at: work.appendingPathComponent("Banco.app"), configuration: configuration)
+        let pid = app.processIdentifier
+        _ = try await until("Banco delante") { await desktop.frontmost()?.pid == pid ? true : nil }
+    }
+
+    static func dump(_ shot: UISnapshot) {
+        print("SNAP \(shot.app.name) «\(shot.window)» \(shot.url ?? "") nodes \(shot.nodes.count) truncated \(shot.truncated)")
+        for node in shot.nodes.prefix(45) { print("  ", node.id, node.role, "«\(node.label.prefix(40))»", node.value.isEmpty ? "" : "= \(node.value.prefix(30))", node.identifier.prefix(24), "\(Int(node.frame.x)),\(Int(node.frame.y)) \(Int(node.frame.width))x\(Int(node.frame.height))", node.state.rawValue) }
+    }
+
+    static func shoot(_ name: String) async throws {
+        let folder = work.appendingPathComponent("shots")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try await desktop.screenshot(maximumSide: 900).data.write(to: folder.appendingPathComponent(name + ".jpg"))
+    }
+
+    /// Cold: a driver that has never seen the app. Known: its cache checked again after a pause.
+    /// Repeated: asked again at once, answered without messages.
+    static func measureSnapshots(_ app: String) async throws {
+        guard let ref = await desktop.frontmost() else { return }
+        var cold: [Double] = [], known: [Double] = [], repeated: [Double] = [], whole: [Double] = [], nodes = 0, messages = 0, truncated = 0
+        let clock = ContinuousClock()
+        for _ in 0..<10 {
+            let reader = AXReader(hub: EventHub())
+            var shot: UISnapshot?
+            cold.append(try await clock.measure { shot = try await reader.snapshot(of: ref, options: .init(budget: .seconds(2))) }.milliseconds)
+            nodes = shot?.nodes.count ?? 0; messages = await reader.messages(pid: ref.pid); truncated += shot?.truncated == true ? 1 : 0
+            await reader.releaseAll()
+        }
+        let reader = AXReader(hub: EventHub())
+        for _ in 0..<3 { _ = try await reader.snapshot(of: ref, options: .init(budget: .seconds(2))) }
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(330))
+            known.append(try await clock.measure { _ = try await reader.snapshot(of: ref, options: .init()) }.milliseconds)
+            repeated.append(try await clock.measure { _ = try await reader.snapshot(of: ref, options: .init()) }.milliseconds)
+        }
+        for _ in 0..<10 { whole.append(try await reader.fullPass(ref)) }
+        await reader.releaseAll()
+        add(BenchmarkResult(name: "Ventana nueva (\(app))", milliseconds: cold, note: "\(nodes) nodos, \(messages) mensajes, \(truncated) cortadas"))
+        add(BenchmarkResult(name: "Ventana conocida, releída entera (\(app))", milliseconds: whole))
+        add(BenchmarkResult(name: "Ventana conocida, incremental (\(app))", milliseconds: known, budgetMS: 15, note: "tras 330 ms sin mirar; comprueba una parte"))
+        add(BenchmarkResult(name: "Ventana conocida, sin cambios (\(app))", milliseconds: repeated, note: "respuesta de la caché"))
+    }
+
+    static func reportTarget(_ file: URL, name: String, note: String) throws {
+        guard let data = try? Data(contentsOf: file), let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Late(description: "sin resultado de la diana") }
+        let times = (result["latencies"] as? [Double]) ?? [], misses = result["misses"] as? Int ?? -1, fps = result["fps"] as? Double ?? 0
+        let mean = times.isEmpty ? 0 : times.reduce(0, +) / Double(times.count)
+        add(BenchmarkResult(name: name, milliseconds: times, note: String(format: "%d aciertos, %d fallos en %d s, media %.1f ms, pantalla a %.0f Hz; %@", times.count, misses, seconds, mean, fps, note)))
+    }
+
+    /// The middle of the red square, in fractions of the picture. A plain colour detector.
+    static func redCentre(_ pixels: CVPixelBuffer) -> (x: Double, y: Double)? {
+        CVPixelBufferLockBaseAddress(pixels, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(pixels) else { return nil }
+        let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels), stride = CVPixelBufferGetBytesPerRow(pixels)
+        var sumX = 0, sumY = 0, count = 0
+        for y in Swift.stride(from: 0, to: height, by: 4) {
+            let row = base.advanced(by: y * stride).assumingMemoryBound(to: UInt8.self)
+            for x in Swift.stride(from: 0, to: width, by: 4) where row[x * 4 + 2] > 200 && row[x * 4 + 1] < 70 && row[x * 4] < 70 { sumX += x; sumY += y; count += 1 }
+        }
+        // The window's red button is much smaller than the target.
+        guard count > 40 else { return nil }
+        return ((Double(sumX) / Double(count) + 1) / Double(width), (Double(sumY) / Double(count) + 1) / Double(height))
+    }
+
+    final class Seen: Sendable {
+        private let last = OSAllocatedUnfairLock<(x: Double, y: Double)>(initialState: (-1, -1))
+        func isNew(_ spot: (x: Double, y: Double)) -> Bool {
+            last.withLock { last in
+                guard abs(last.x - spot.x) + abs(last.y - spot.y) > 0.01 else { return false }
+                last = spot; return true
+            }
+        }
+    }
+    final class EventLog: Sendable {
+        private let stored = OSAllocatedUnfairLock<[DesktopEvent]>(initialState: [])
+        func add(_ event: DesktopEvent) { stored.withLock { $0.append(event) } }
+        func clear() { stored.withLock { $0 = [] } }
+        var events: [DesktopEvent] { stored.withLock { $0 } }
+    }
+}

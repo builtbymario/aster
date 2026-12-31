@@ -42,6 +42,12 @@ targets += [
 ]
 #endif
 
+// ASTER_SCOPE=mac builds only the Mac layer and what it needs, for its own CI job.
+if Context.environment["ASTER_SCOPE"] == "mac" {
+    products = []
+    targets.removeAll { !["AsterKit", "AsterPolicy", "AsterFlow", "AsterAgent", "AsterPulse", "AsterMac", "AsterMacTests"].contains($0.name) }
+}
+
 let package = Package(
     name: "Aster",
     defaultLocalization: "es",

@@ -1,0 +1,15 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Banco web</title>
+<style>body{font:15px system-ui;margin:16px}#mueve{position:absolute;left:20px;top:170px}#lista{margin-top:90px}li{height:22px}input,select{margin-right:8px}</style>
+<h1>Pedido</h1>
+<form id="f"><label>Nombre <input id="nombre"></label><label>Correo <input id="correo" type="email"></label>
+<label>Clave <input id="clave" type="password" value="no-me-leas"></label>
+<label>Talla <select id="talla"><option>Pequeña</option><option>Mediana</option><option>Grande</option></select></label>
+<label><input id="regalo" type="checkbox"> Regalo</label> <button>Enviar pedido</button></form>
+<p id="estado">Sin enviar</p><p id="eventos">Eventos 0</p><button id="mueve">Atrápame</button><ul id="lista"></ul>
+<script>
+const $=id=>document.getElementById(id);let n=0,golpes=0
+for(let i=1;i<=2000;i++){const l=document.createElement('li');l.textContent='Elemento '+i;$('lista').append(l)}
+$('nombre').oninput=()=>$('eventos').textContent='Eventos '+(++n)
+$('f').onsubmit=e=>{e.preventDefault();$('estado').textContent=`Enviado: ${$('nombre').value}, ${$('correo').value}, ${$('talla').value}, ${$('regalo').checked?'regalo':'normal'}`}
+$('mueve').onclick=()=>{golpes++;$('mueve').textContent='Atrápame '+golpes;$('mueve').style.left=20+Math.random()*600+'px'}
+</script></html>
