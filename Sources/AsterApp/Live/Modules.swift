@@ -21,6 +21,7 @@ nonisolated struct Modules: Sendable {
     /// The same gate for the agent and for Lumi, so the person's rules for her actions reach both.
     let gate: LumiGate
     let hub: HubClient
+    let follower: HubFollower
     let limits: PersonalLimits
 
     let connections: ConnectionStore
@@ -45,6 +46,8 @@ nonisolated struct Modules: Sendable {
 
     let host: MacPulseHost
     let lumi: Lumi
+    /// The agent for whoever writes, also from the iPhone: in her own conversation it answers as Lumi.
+    let turns: LumiTurns
     let remote: RemoteHost
 
     /// Holds the workspace: a second copy of Aster would write over the first one's work.
@@ -108,11 +111,12 @@ nonisolated struct Modules: Sendable {
 
         let lumi = Lumi(store: store, agent: agent, router: router, gate: gate, audit: audit, host: host,
                         sources: [MacSignals.calendar(events), MacSignals.reminders(events), MacSignals.mail(), MacSignals.files { [folders.files] }])
-        let remote = RemoteHost(store: store, agent: agent, approvals: approvals, secrets: secrets, folder: folders.remote, audit: audit,
+        let turns = LumiTurns(agent: agent, lumi: lumi, store: store)
+        let remote = RemoteHost(store: store, agent: turns, approvals: approvals, secrets: secrets, folder: folders.remote, audit: audit,
                                 isAllowed: { await policy.managed().allowRemote != false }, isReady: { (try? await router.resolve(.automatic(.balanced))) != nil })
-        return Modules(folders: folders, store: store, audit: audit, secrets: secrets, transport: transport, managed: managed, policy: policy, gate: gate, hub: hub, limits: limits, connections: connections, catalog: catalog, router: router,
+        return Modules(folders: folders, store: store, audit: audit, secrets: secrets, transport: transport, managed: managed, policy: policy, gate: gate, hub: hub, follower: HubFollower(hub: hub, policy: policy, audit: audit), limits: limits, connections: connections, catalog: catalog, router: router,
                        plans: plans, planDirectory: PlanDirectory(connections: connections, plans: plans), approvals: approvals, grants: grants, events: events, connectors: connectors, skills: skills, agent: agent,
-                       missions: missions, describe: { known[$0.name]?.describe($0.arguments) ?? $0.name.replacingOccurrences(of: "_", with: " ") }, desktop: desktop, recipes: recipes, flow: flow, host: host, lumi: lumi, remote: remote, instance: instance)
+                       missions: missions, describe: { known[$0.name]?.describe($0.arguments) ?? $0.name.replacingOccurrences(of: "_", with: " ") }, desktop: desktop, recipes: recipes, flow: flow, host: host, lumi: lumi, turns: turns, remote: remote, instance: instance)
     }
 
     // MARK: Life
@@ -132,22 +136,13 @@ nonisolated struct Modules: Sendable {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { for await _ in managed.changes() { policy.update(mdm: managed.read().policy) } }
             group.addTask { for await _ in host.environmentChanges() { await missions.powerChanged() } }
-            group.addTask { await followHub() }
-        }
-    }
-    private func followHub() async {
-        while !Task.isCancelled {
-            if await hub.account() != nil {
-                // Without the Hub the last signed policy goes on applying, so a failure only waits for the next round.
-                if let fresh = try? await hub.refreshPolicy() { policy.update(hub: fresh.policy) }
-                _ = try? await hub.uploadAudit(from: AuditFeed.source(audit))
-            }
-            try? await Task.sleep(for: .seconds(900), tolerance: .seconds(300))
+            group.addTask { await follower.start() }
         }
     }
     /// Quits in order: whoever works first, then the databases.
     func shutDown() async {
         await lumi.stop()
+        await follower.stop()
         flow.stop()
         await remote.halt()
         await agent.settle()

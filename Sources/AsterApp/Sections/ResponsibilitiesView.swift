@@ -115,6 +115,7 @@ struct LumiFooter: View {
                     Text(status.spending).font(Theme.caption).foregroundStyle(Theme.inkSoft).monospacedDigit()
                 }
                 Spacer(minLength: 0)
+                if core.findLumi != nil, status.phase != .blocked { IconButton(L("Hablar con Lumi"), symbol: "bubble.left") { core.talkToLumi() } }
                 switch status.phase {
                 case .paused: IconButton(L("Reanudar a Lumi"), symbol: "play") { Task { await model.setPaused(false) } }
                 case .resting, .working: IconButton(L("Pausar a Lumi"), symbol: "pause") { Task { await model.setPaused(true) } }

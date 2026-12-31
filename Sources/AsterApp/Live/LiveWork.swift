@@ -5,7 +5,7 @@ import Foundation
 
 /// Runs a conversation: a chat goes to the agent and a mission to the engine that plans and shares it out.
 nonisolated struct LiveAgent: AgentRunning {
-    let agent: AgentEngine, missions: MissionEngine, store: any WorkspaceStore, voice: LiveVoice
+    let agent: LumiTurns, missions: MissionEngine, store: any WorkspaceStore, voice: LiveVoice
 
     func run(_ turn: AgentTurn) -> AsyncThrowingStream<AgentEvent, Error> {
         guard turn.feature == "mission" else { return voice.readsReplies ? voice.reading(agent.run(turn)) : agent.run(turn) }

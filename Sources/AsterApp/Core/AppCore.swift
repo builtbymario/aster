@@ -1,6 +1,7 @@
 import AsterKit
 #if canImport(AsterMac)
 import AsterMac
+import AsterPulse
 #endif
 import Foundation
 import Observation
@@ -53,6 +54,10 @@ import Observation
     @ObservationIgnored var live: Task<Void, Never>?
     /// Runs the button of a card where Lumi can do it herself. nil, as in the demo, starts a conversation.
     @ObservationIgnored var answerCard: ((FeedCard.Action, FeedCard) async throws -> Void)?
+    /// Teaches Lumi whether a card was worth it. nil in the demo.
+    @ObservationIgnored var judgeCard: ((FeedCard, LumiFeedback) async throws -> Void)?
+    /// The one conversation with Lumi. nil in the demo.
+    @ObservationIgnored var findLumi: (() async throws -> UUID)?
     /// A responsibility that Lumi proposes: its editor opens with it, and nothing is saved until the person does.
     var reviewing: Responsibility?
     /// A company's link waiting for the person to confirm it.
@@ -143,6 +148,19 @@ import Observation
             // Never over something half written or while it is answering.
             if chat.isRunning || !chat.composer.draft.isEmpty { newChat(draft: draft, send: true) } else { chat.composer.draft = draft; chat.send() }
         }
+    }
+    func judge(_ card: FeedCard, _ opinion: LumiFeedback) {
+        guard let judgeCard else { return }
+        Task {
+            do {
+                try await judgeCard(card, opinion)
+                show(Notice(text: opinion == .useful ? L("Anotado. Te avisará de cosas así.") : L("Anotado. Te avisará menos de cosas así.")))
+            } catch { library.report(error) }
+        }
+    }
+    func talkToLumi() {
+        guard let findLumi else { return }
+        Task { do { destination = .conversation(try await findLumi()) } catch { library.report(error) } }
     }
     func stop(_ run: RunRecord) {
         guard let id = run.conversation else { return }

@@ -19,7 +19,7 @@ extension AppCore {
         let system = LiveSystem(store: store, shortcuts: (try? await store.value(LiveSystem.Shortcuts.self, for: SavedKey.shortcuts)) ?? .init())
         let privacy = LivePrivacy(store: store, limits: modules.limits, policy: modules.policy, grants: modules.grants, secrets: modules.secrets)
         let services = Services(
-            store: store, router: modules.router, policy: modules.gate, agent: LiveAgent(agent: modules.agent, missions: modules.missions, store: store, voice: voice), audit: modules.audit,
+            store: store, router: modules.router, policy: modules.gate, agent: LiveAgent(agent: modules.turns, missions: modules.missions, store: store, voice: voice), audit: modules.audit,
             secrets: modules.secrets, models: LiveModels(catalog: modules.catalog, router: modules.router), missions: LiveMissions(missions: modules.missions, folder: folders.files),
             agenda: LiveAgenda(events: modules.events), files: shelf, skills: LiveSkills(library: modules.skills), dictation: LiveDictation(voice: voice), describe: modules.describe)
         let panels = PanelServices(
@@ -27,7 +27,7 @@ extension AppCore {
             estelaSettings: LiveEstelaSettings(flow: modules.flow, limits: modules.limits, store: store, desktop: modules.desktop, recipes: modules.recipes),
             connections: LiveConnections(store: modules.connections, catalog: modules.catalog, router: modules.router, directory: modules.planDirectory), access: LiveAccess(host: modules.host), system: system, voice: voice,
             privacy: privacy, connectors: LiveConnectors(manager: modules.connectors), search: LiveSearch(store: store, secrets: modules.secrets), phone: LivePhone(host: modules.remote, store: store),
-            company: LiveCompany(hub: modules.hub, managed: modules.managed, policy: modules.policy, connections: modules.connections, catalog: modules.catalog, audit: modules.audit, version: Modules.version, openPage: openPage),
+            company: LiveCompany(hub: modules.hub, managed: modules.managed, policy: modules.policy, connections: modules.connections, catalog: modules.catalog, audit: modules.audit, follower: modules.follower, version: Modules.version, openPage: openPage),
             audit: modules.audit)
         let core = AppCore(services: services, panels: panels, preferences: preferences, approvals: desk)
         core.connect(modules, system: system)
@@ -42,9 +42,13 @@ extension AppCore {
 
     private func connect(_ modules: Modules, system: LiveSystem) {
         answerCard = { [weak self] action, card in
-            guard case .review(let draft) = try await modules.lumi.perform(action, on: card.id) else { return }
-            self?.review(draft)
+            let outcome = try await modules.lumi.perform(action, on: card.id)
+            // Acting on a card is the clearest sign that it was worth it.
+            try await modules.lumi.feedback(card.id, .useful)
+            if case .review(let draft) = outcome { self?.review(draft) }
         }
+        judgeCard = { card, opinion in try await modules.lumi.feedback(card.id, opinion) }
+        findLumi = { try await modules.lumi.homeConversation().id }
         forget = { id in
             try? await modules.agent.forget(id)
             try? await modules.missions.forget(id)

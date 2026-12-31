@@ -96,7 +96,7 @@ private struct DecisionCard: View {
                 Spacer(minLength: 0)
             }
         }
-        .card().overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line)).help(card.why ?? "")
+        .card().overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line)).help(card.why ?? "").contextMenu { CardOpinions(card: card) }
         .accessibilityElement(children: .contain).accessibilityLabel(card.title)
     }
 }
@@ -121,6 +121,18 @@ private struct RunningRow: View {
     }
 }
 
+/// What the person thinks of a card. Lumi learns from it when to speak up.
+private struct CardOpinions: View {
+    @Environment(AppCore.self) private var core
+    var card: FeedCard
+    var body: some View {
+        if core.judgeCard != nil {
+            Button(L("Me sirve"), systemImage: "hand.thumbsup") { core.judge(card, .useful) }
+            Button(L("Menos como esto"), systemImage: "hand.thumbsdown") { core.judge(card, .lessLikeThis) }
+        }
+    }
+}
+
 /// Title, a line, where it comes from and when; the actions take the place of the hour under the pointer.
 private struct NewsRow: View {
     @Environment(AppCore.self) private var core
@@ -141,11 +153,15 @@ private struct NewsRow: View {
         .overlay(alignment: .topTrailing) {
             HStack(spacing: Theme.Space.xs) {
                 ForEach(Array(card.actions.prefix(2).enumerated()), id: \.offset) { _, action in Button(action.title) { core.perform(action, of: card) }.buttonStyle(.secondary) }
+                if core.judgeCard != nil {
+                    Menu { CardOpinions(card: card) } label: { Image(systemName: "ellipsis").font(.system(size: 14)).foregroundStyle(Theme.inkSoft).frame(width: 28, height: 28).contentShape(.rect) }
+                        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(L("Qué te parece este aviso")).accessibilityLabel(L("Qué te parece este aviso"))
+                }
                 IconButton(L("Quitar de Novedades"), symbol: "xmark") { core.library.close(card, as: .dismissed) }
             }
             .padding(.leading, Theme.Space.l).background(Theme.canvas, in: .rect(cornerRadius: Theme.Radius.control)).padding(6).opacity(hovering ? 1 : 0)
         }
-        .row().onHover { hovering = $0 }.help(card.why ?? "")
+        .row().onHover { hovering = $0 }.help(card.why ?? "").contextMenu { CardOpinions(card: card) }
         .accessibilityElement(children: .contain)
     }
 }

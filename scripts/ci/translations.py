@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Checks that every text for the person has its English translation, and that both take the same values.
+
+usage: translations.py [--list MODULE]   prints as JSON the texts of a module that have no translation
+"""
+import glob, json, os, re, sys
+
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
+QUOTED = r'"(?:[^"\\\n]|\\.)*"'
+CALL = re.compile(r"(?<![\w.])LF?\(\s*")
+BLOCK = re.compile(r'"""\n(.*?)\n([ \t]*)"""', re.S)
+ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "0": "\0", "'": "'"}
+
+def plain(text): return re.sub(r"\\(u\{([0-9a-fA-F]+)\}|.)", lambda m: chr(int(m[2], 16)) if m[2] else ESCAPES[m[1]], text)
+
+def texts(source):
+    """The literals of the first argument of each L( or LF(: one, or the two of a condition."""
+    for call in CALL.finditer(source):
+        at = call.end()
+        if block := BLOCK.match(source, at):
+            yield plain("\n".join(line.removeprefix(block[2]) for line in block[1].split("\n"))); continue
+        depth, end = 0, at
+        while end < len(source):
+            if source[end] == '"':
+                end = re.compile(QUOTED).match(source, end).end() if re.compile(QUOTED).match(source, end) else end + 1
+                continue
+            if source[end] in "([{": depth += 1
+            elif source[end] in ")]}":
+                if depth == 0: break
+                depth -= 1
+            elif source[end] == "," and depth == 0: break
+            end += 1
+        first = source[at:end]
+        # In a condition only what follows ? and : is shown; the rest may be compared with other texts.
+        found = [re.fullmatch(QUOTED, first.strip())] if first.strip().startswith('"') and "?" not in re.sub(QUOTED, "", first) else re.finditer(rf"[?:]\s*({QUOTED})", first)
+        for literal in found:
+            if literal: yield plain((literal[1] if literal.re.groups else literal[0])[1:-1])
+
+def values(text): return sorted(re.findall(r"%(?:\d+\$)?[@dfs]|%(?:\d+\$)?\.\d+f", text.replace("%%", "")))
+
+english = {}
+for file in sorted(glob.glob("Sources/AsterApp/Resources/en*.json")): english |= json.load(open(file))
+missing = {}
+for file in sorted(glob.glob("Sources/**/*.swift", recursive=True)):
+    for text in texts(open(file).read()):
+        if text not in english and re.search(r"[^\W\d_]", re.sub(r"%(\d+\$)?@", "", text)): missing.setdefault(text, file)
+
+if sys.argv[1:2] == ["--list"]:
+    print(json.dumps([t for t, f in missing.items() if f.split("/")[1] == sys.argv[2]], ensure_ascii=False, indent=0)); sys.exit()
+different = [t for t, e in english.items() if len(values(t)) != len(values(e))]
+for text, file in missing.items(): print(f"{file}: error: no translation for {text!r}")
+for text in different: print(f"error: the translation takes other values: {text!r}")
+print(f"{len(english)} translations, {len(missing)} missing, {len(different)} with other values")
+sys.exit(1 if missing or different else 0)

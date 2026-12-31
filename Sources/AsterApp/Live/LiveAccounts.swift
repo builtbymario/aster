@@ -157,7 +157,7 @@ nonisolated struct LivePhone: PhonePairing {
 
 /// The company this Mac works for: its installed settings, its Hub and the models it serves.
 nonisolated struct LiveCompany: CompanyManaging {
-    let hub: HubClient, managed: ManagedPreferences, policy: PolicyEngine, connections: ConnectionStore, catalog: ModelCatalog, audit: AuditDatabase, version: String
+    let hub: HubClient, managed: ManagedPreferences, policy: PolicyEngine, connections: ConnectionStore, catalog: ModelCatalog, audit: AuditDatabase, follower: HubFollower, version: String
     let openPage: @Sendable (URL) async -> Bool
     private static let connection = "hub"
 
@@ -176,6 +176,7 @@ nonisolated struct LiveCompany: CompanyManaging {
         if try await connections.connection(Self.connection) != nil { try await connections.remove(Self.connection) }
         try await connections.add(Connection(id: Self.connection, preset: "hub", name: account.organization.name, kind: .hub, baseURL: account.hub.absoluteString, secretAccount: HubClient.tokenAccount))
         await catalog.refresh(Self.connection, force: true)
+        await follower.start()
     }
     func signIn(hub address: URL) async throws {
         guard try await hub.info(hub: address).sso else { throw AsterError(.unsupported, L("Este servidor no permite entrar con la cuenta de empresa. Pide un código a tu administrador.")) }
