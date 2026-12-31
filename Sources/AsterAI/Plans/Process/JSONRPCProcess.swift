@@ -49,6 +49,8 @@ final class JSONRPCProcess: Sendable {
     private let lines: Mailbox<Data>
     private let tail = ErrorTail()
     private let exit = Latch<Int32>()
+    /// Its error output has been read to the end.
+    private let hasSaidAll = Latch<Void>()
     private let state = Locked(State())
     /// Writing may block while the program is busy, so it never happens on Swift's shared threads.
     private let writer: DispatchQueue
@@ -57,9 +59,9 @@ final class JSONRPCProcess: Sendable {
         self.options = options; self.handlers = handlers
         lines = Mailbox(capacity: options.capacity)
         writer = DispatchQueue(label: "aster.rpc." + options.name)
-        let exit = exit, lines = lines, tail = tail
+        let exit = exit, lines = lines, tail = tail, hasSaidAll = hasSaidAll
         child = try ChildProcess(launch) { exit.resolve($0) }
-        PipeReader.start(child.errors, name: "aster.rpc.errors", receive: { tail.append($0); return true }, end: {})
+        PipeReader.start(child.errors, name: "aster.rpc.errors", receive: { tail.append($0); return true }, end: { hasSaidAll.resolve(()) })
         let splitter = Locked(LineSplitter(limit: options.lineLimit))
         PipeReader.start(child.output, name: "aster.rpc.output", receive: { bytes in
             var ready: [Data] = []
@@ -135,6 +137,13 @@ final class JSONRPCProcess: Sendable {
         // Without output there is nothing left to talk to, even if it still runs.
         stop()
         _ = await exit.wait()
+        // Its last words explain why it went, and they come through another pipe.
+        let patience = Task { [hasSaidAll, clock = options.clock, grace = options.grace] in
+            try? await clock.sleep(for: grace)
+            hasSaidAll.resolve(())
+        }
+        await hasSaidAll.wait()
+        patience.cancel()
         close()
     }
     private func receive(_ line: Data) async {

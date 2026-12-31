@@ -67,12 +67,12 @@ final class CodexLink: AgentLink {
     func models() async throws -> [ModelRecord] {
         // The list is there even without an account, but nothing on it would work.
         _ = try await account()
-        var records: [ModelRecord] = [], cursor: JSONValue?
+        var records: [ModelRecord] = [], cursor: String?
         // A cursor that never ends must not keep this going.
         for _ in 0..<20 {
-            let page = try await call("model/list", cursor.map { ["cursor": $0] } ?? [:])
+            let page = try await call("model/list", cursor.map { ["cursor": .string($0)] } ?? [:])
             records += (page["data"]?.array ?? []).compactMap(record)
-            cursor = page["nextCursor"].flatMap { $0.isNull ? nil : $0 }
+            cursor = page["nextCursor"]?.string
             if cursor == nil { break }
         }
         return records

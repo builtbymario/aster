@@ -6,6 +6,10 @@ import Testing
 @Suite struct JSONRPCProcessTests {
     private func start(_ folder: ProgramFolder, _ script: String, clock: any Clock<Duration> = NeverClock(), lineLimit: Int = 1 << 20, handlers: JSONRPCProcess.Handlers = .init()) throws -> JSONRPCProcess {
         let path = try folder.program("agent", script)
+        // `sh` reads its script while it runs, so the folder must last as long as the process.
+        var handlers = handlers
+        let closed = handlers.closed
+        handlers.closed = { withExtendedLifetime(folder) { closed() } }
         return try JSONRPCProcess(ProcessLaunch(executable: path, environment: ["HOME": folder.url.path, "PATH": "/usr/bin:/bin"], directory: folder.url.path),
                                   options: .init(name: "Prueba", lineLimit: lineLimit, clock: clock), handlers: handlers)
     }
