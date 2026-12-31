@@ -56,7 +56,7 @@ final class Database: @unchecked Sendable {
 
     /// Runs `body` in one transaction and returns when it is on disk. `committed` runs right after
     /// the commit, before the caller continues. Cancelling the caller does not undo a write.
-    func write<T: Sendable>(_ body: @escaping @Sendable (Connection) throws -> T, committed: @escaping @Sendable (T) -> Void = { _ in }) async throws -> T {
+    @discardableResult func write<T: Sendable>(_ body: @escaping @Sendable (Connection) throws -> T, committed: @escaping @Sendable (T) -> Void = { _ in }) async throws -> T {
         try await onWriter { connection in
             let result = try connection.transaction { try body(connection) }
             committed(result)

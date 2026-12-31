@@ -155,5 +155,7 @@ struct Filter {
     init() {}
     init(_ condition: String, _ value: any SQLBindable) { add(condition, value) }
     mutating func add(_ condition: String, _ value: any SQLBindable) { conditions.append(condition); values.append(value) }
+    /// For texts that begin like `prefix`, compared byte by byte: no wildcard is special.
+    mutating func add(_ column: String, beginsWith prefix: String) { conditions.append("substr(\(column), 1, length(?)) = ?"); values += [prefix, prefix] }
     var sql: String { conditions.isEmpty ? "" : " WHERE " + conditions.joined(separator: " AND ") }
 }
