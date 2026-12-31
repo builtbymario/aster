@@ -119,12 +119,21 @@ struct SettingsLogicTests {
         #expect(CommandWords.split("npx -y  \"@empresa/mi servidor\" --name ''") == ["npx", "-y", "@empresa/mi servidor", "--name", ""])
         #expect(CommandWords.split("   ").isEmpty)
     }
-    @Test func everyPlanSaysHowItConnects() {
-        for offer in PlanOffer.known {
-            #expect(!offer.how.isEmpty)
-            #expect(offer.allowed == !offer.quota.isEmpty)
-        }
-        #expect(Set(PlanOffer.known.map(\.id)).count == PlanOffer.known.count)
+    @Test func aPlanSaysWhatIsMissing() {
+        #expect(DemoConnections.sample.line == "Plan de ChatGPT · Instalado en este Mac")
+        #expect(DemoConnections.forbidden.line.hasSuffix("No se puede usar desde otras apps"))
+        #expect(!DemoConnections.forbidden.isAllowed)
+    }
+    @Test func onlyNewToolsThatReadStartOn() {
+        #expect(ToolReview.suggested(DemoConnectors.sample.toReview) == ["list_issues"])
+        #expect(ToolReview.suggested([ConnectorTool(name: "a", summary: "", effect: .readExternal, previous: "otra cosa")]).isEmpty)
+    }
+    @Test func aSearchServiceNeedsItsKeyOrAValidAddress() {
+        #expect(SearchChoice.brave.service("  ") == nil)
+        #expect(SearchChoice.tavily.service("clave") == .tavily)
+        #expect(SearchChoice.searxng.service("buscador") == nil)
+        #expect(SearchChoice(SearchChoice.searxng.service("http://192.168.1.5:8080")) == .searxng)
+        #expect(SearchChoice(nil) == .none)
     }
     @Test func theCompanysRulesAreSentences() {
         var policy = ManagedPolicy()

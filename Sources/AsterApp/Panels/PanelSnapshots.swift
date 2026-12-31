@@ -48,7 +48,8 @@ enum PanelSnapshots {
             scene("connector-new") { AddConnectorSheet(known: []) },
         ]
         if let preset = ProviderPreset.builtIn("anthropic") { all.append(scene("connect-key") { AddConnectionSheet(managed: ManagedPolicy(), step: .key(preset, Connection(preset: preset))) }) }
-        if let plan = PlanOffer.known.first(where: { !$0.allowed }) { all.append(scene("connect-plan") { AddConnectionSheet(managed: ManagedPolicy(), step: .plan(plan)) }) }
+        all += [scene("connect-plan") { AddConnectionSheet(managed: ManagedPolicy(), step: .plan(DemoConnections.sample)) }, scene("connect-forbidden") { AddConnectionSheet(managed: ManagedPolicy(), step: .plan(DemoConnections.forbidden)) }]
+        all.append(scene("connector-review") { ReviewSheet(item: DemoConnectors.sample) { _ in } })
         for step in 0..<3 { all.append(scene("welcome-\(step + 1)") { OnboardingView(step: step) }) }
         return all
     }

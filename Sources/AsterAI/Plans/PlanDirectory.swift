@@ -45,6 +45,11 @@ public struct PlanEntry: Sendable, Hashable, Identifiable {
     public var connection: String?
     /// Whether Lumi may use it while the person is away.
     public var allowsBackground = false
+    public init(id: String, name: String, plan: String, status: Status, note: String, account: String? = nil, action: Action? = nil, policy: URL? = nil, manage: URL? = nil,
+                quota: QuotaSnapshot? = nil, connection: String? = nil, allowsBackground: Bool = false) {
+        self.id = id; self.name = name; self.plan = plan; self.status = status; self.note = note; self.account = account; self.action = action
+        self.policy = policy; self.manage = manage; self.quota = quota; self.connection = connection; self.allowsBackground = allowsBackground
+    }
 }
 
 /// The plans Aster can use, those it may not, and what is missing for each.

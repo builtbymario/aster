@@ -8,6 +8,9 @@ struct PhonePane: View {
     var managed: ManagedPolicy
     @State private var phones: [PairedPhone] = []
     @State private var invitation: PairingInvitation?
+    @State private var relay: String?
+    @State private var address = ""
+    @State private var loaded = false
     @State private var problem: String?
 
     var body: some View {
@@ -20,10 +23,11 @@ struct PhonePane: View {
                         HStack(spacing: Theme.Space.m) {
                             Explained(L("Lleva Aster en el iPhone"), L("Habla con Aster, aprueba lo que te pide y mira cómo van tus encargos. Todo sigue en este Mac."))
                             Spacer()
-                            Button(L("Conectar un iPhone"), action: invite).buttonStyle(.primary)
+                            Button(L("Conectar un iPhone"), action: invite).buttonStyle(.primary).disabled(relay == nil)
                         }
                     }
                 }
+                if loaded { meeting }
             }
             if !phones.isEmpty {
                 Section(L("Conectados")) {
@@ -48,9 +52,8 @@ struct PhonePane: View {
         HStack(alignment: .top, spacing: Theme.Space.xl) {
             QRCode(text: invitation.link).frame(width: 168, height: 168)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text(L("Apunta con la cámara del iPhone")).font(Theme.heading).foregroundStyle(Theme.ink)
-                Text(L("Abre el enlace y añade Aster a la pantalla de inicio.")).foregroundStyle(Theme.inkSoft)
-                Text(LF("El código vale para un solo iPhone y caduca %@.", Format.until(invitation.expires))).foregroundStyle(Theme.inkSoft)
+                Text(L("Escanéalo con la app Aster del iPhone")).font(Theme.heading).foregroundStyle(Theme.ink)
+                Text(L("Enlaza un solo iPhone. Si nadie lo usa en 10 minutos, deja de valer.")).foregroundStyle(Theme.inkSoft).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Theme.Space.s) {
                     Button(L("Copiar enlace")) { Clipboard.copy(invitation.link) }.buttonStyle(.secondary)
                     Button(L("Cancelar")) { self.invitation = nil }.buttonStyle(.secondary)
@@ -60,7 +63,31 @@ struct PhonePane: View {
         }
         .padding(.vertical, Theme.Space.s)
     }
-    private func load() async { phones = await core.panels.phone.phones() }
+    private var meeting: some View {
+        Section {
+            LabeledContent(L("Dirección")) {
+                HStack(spacing: Theme.Space.s) {
+                    TextField(L("Dirección"), text: $address, prompt: Text(verbatim: "wss://relay.ejemplo.com")).labelsHidden().onSubmit(saveRelay)
+                    Button(L("Guardar"), action: saveRelay).buttonStyle(.secondary).disabled(cleanAddress.isEmpty || cleanAddress == relay)
+                }
+            }
+        } header: { Text(L("Punto de encuentro")) } footer: {
+            Text(L("El Mac y el iPhone se encuentran en este servidor, que solo ve datos cifrados. Pide la dirección a tu empresa o instala el tuyo.")).font(Theme.caption).foregroundStyle(Theme.inkSoft)
+        }
+    }
+    private var cleanAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func saveRelay() {
+        let new = cleanAddress
+        guard !new.isEmpty, new != relay else { return }
+        problem = nil
+        Task { do { try await core.panels.phone.setRelay(new) } catch { problem = error.localizedDescription }; await load() }
+    }
+    private func load() async {
+        phones = await core.panels.phone.phones()
+        relay = await core.panels.phone.relay()
+        if address.isEmpty { address = relay ?? "" }
+        loaded = true
+    }
     private func invite() { problem = nil; Task { do { invitation = try await core.panels.phone.invite() } catch { problem = error.localizedDescription } } }
 }
 

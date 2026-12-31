@@ -38,7 +38,7 @@ struct EstelaPane: View {
         }
         Section(L("Permisos de macOS")) { AccessRow(kind: .accessibility); AccessRow(kind: .screenRecording) }
         Section(L("Cómo trabaja")) {
-            Picker(selection: setting.binding(\.pace, or: .balanced)) { ForEach(EstelaPreferences.Pace.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Explained(L("Ritmo"), value.pace.detail) }
+            Toggle(isOn: setting.binding(\.asksFirst, or: false)) { Explained(L("Preguntar antes de cada cambio"), L("Estela propone cada paso y espera tu sí. Es más lento.")) }
         }
         Section {
             Picker(L("Puede usar"), selection: Binding { value.onlyApps != nil } set: { only in setting.update { $0.onlyApps = only ? apps.filter { !value.blockedApps.contains($0) } : nil } }) {
@@ -91,16 +91,6 @@ struct AppIcon: View {
     }
 }
 
-extension EstelaPreferences.Pace {
-    var title: String { switch self { case .fast: L("Rápido"); case .balanced: L("Equilibrado"); case .careful: L("Con cuidado") } }
-    var detail: String {
-        switch self {
-        case .fast: L("Comprueba solo los pasos que importan.")
-        case .balanced: L("Comprueba cada cambio sin hacerte esperar.")
-        case .careful: L("Espera a ver cada cambio y pregunta más.")
-        }
-    }
-}
 extension Recipe {
     var standing: String {
         let uses = successes == 1 ? L("Ha salido bien 1 vez") : LF("Ha salido bien %@ veces", "\(successes)")

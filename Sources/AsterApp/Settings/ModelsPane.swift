@@ -128,7 +128,7 @@ extension ModelConnection {
 
 /// Pick a vendor, say how to pay for it, try it, and see what it brings.
 struct AddConnectionSheet: View {
-    enum Step: Hashable { case choose, key(ProviderPreset, Connection, key: String = ""), plan(PlanOffer), done(name: String, models: Int?) }
+    enum Step: Hashable { case choose, key(ProviderPreset, Connection, key: String = ""), plan(PlanEntry), done(name: String, models: Int?) }
     @Environment(\.dismiss) private var dismiss
     var managed: ManagedPolicy
     @State var step = Step.choose
@@ -137,7 +137,7 @@ struct AddConnectionSheet: View {
             switch step {
             case .choose: ProviderList(managed: managed) { step = $0 }
             case .key(let preset, let connection, let key): KeyForm(preset: preset, connection: connection, key: key, go: { step = $0 }).id(preset.id)
-            case .plan(let offer): PlanForm(offer: offer) { step = $0 }
+            case .plan(let entry): PlanForm(entry: entry) { step = $0 }.id(entry.id)
             case .done(let name, let models): done(name, models)
             }
         }
@@ -151,7 +151,7 @@ struct AddConnectionSheet: View {
                 Text(models.map { $0 == 1 ? L("Ya puedes usar 1 modelo.") : LF("Ya puedes usar %@ modelos.", "\($0)") } ?? L("Ya puedes usar sus modelos.")).font(Theme.body).foregroundStyle(Theme.inkSoft)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            SheetFooter { Button(L("Conectar otra")) { step = .choose }.buttonStyle(.secondary) } trailing: { Button(L("Listo")) { dismiss() }.buttonStyle(.primary).keyboardShortcut(.defaultAction) }
+            SheetFooter { Button(L("Conectar otra")) { step = .choose }.buttonStyle(.secondary) } trailing: { Button(L("Cerrar")) { dismiss() }.buttonStyle(.primary).keyboardShortcut(.defaultAction) }
         }
     }
 }
@@ -171,6 +171,7 @@ private struct ProviderList: View {
     var go: (AddConnectionSheet.Step) -> Void
     @State private var query = ""
     @State private var found: [FoundProvider] = []
+    @State private var plans: [PlanEntry] = []
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -190,8 +191,8 @@ private struct ProviderList: View {
                         row(item.name, item.detail, "laptopcomputer") { open(item) }
                     }
                     if managed.allowPlans == false { StatusLabel(LF("%@ no permite usar planes personales", managed.managerName), symbol: "lock") } else {
-                        group(L("Con un plan que ya pagas"), Fuzzy.rank(PlanOffer.known, query: query) { $0.name }) { offer in
-                            row(offer.name, offer.allowed ? offer.how : L("Su fabricante no lo permite. Mira la alternativa."), offer.allowed ? "person.crop.circle.badge.checkmark" : "nosign") { go(.plan(offer)) }
+                        group(L("Con un plan que ya pagas"), Fuzzy.rank(plans, query: query) { $0.name + " " + $0.plan }) { entry in
+                            row(entry.name, entry.line, entry.symbol) { go(.plan(entry)) }
                         }
                     }
                     if managed.allowPersonalKeys == false { StatusLabel(LF("%@ no permite claves personales", managed.managerName), symbol: "lock") } else {
@@ -203,7 +204,7 @@ private struct ProviderList: View {
             SheetFooter { EmptyView() } trailing: { Button(L("Cancelar")) { dismiss() }.buttonStyle(.secondary).keyboardShortcut(.cancelAction) }
         }
         .font(Theme.body)
-        .task { focused = true; found = await core.panels.connections.discover() }
+        .task { focused = true; plans = await core.panels.connections.plans(); found = await core.panels.connections.discover() }
     }
     private var presets: [ProviderPreset] {
         let allowed = ProviderPreset.builtIn.filter { preset in
@@ -215,7 +216,7 @@ private struct ProviderList: View {
     private func open(_ item: FoundProvider) {
         switch item.way {
         case .ready(let connection): if let preset = ProviderPreset.builtIn(connection.preset) { go(.key(preset, connection)) }
-        case .plan(let id): if let offer = PlanOffer.known.first(where: { $0.id == id }) { go(.plan(offer)) }
+        case .plan(let entry): go(.plan(entry))
         }
     }
     @ViewBuilder private func group<Item: Identifiable, Row: View>(_ title: String, _ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) -> some View {
@@ -316,44 +317,6 @@ private struct KeyForm: View {
                 try await service.add(connection, key: clean.isEmpty ? nil : clean)
                 go(.done(name: preset.name, models: models))
             } catch { problem = error.localizedDescription; busy = false }
-        }
-    }
-}
-
-private struct PlanForm: View {
-    @Environment(AppCore.self) private var core
-    var offer: PlanOffer
-    var go: (AddConnectionSheet.Step) -> Void
-    @State private var work: Task<Void, Never>?
-    @State private var problem: String?
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text(offer.name).font(Theme.heading).foregroundStyle(Theme.ink)
-                if !offer.allowed { StatusLabel(L("Su fabricante no lo permite"), symbol: "nosign", tone: .warning) }
-                Text(offer.how).foregroundStyle(Theme.ink)
-                if !offer.quota.isEmpty { Text(offer.quota).foregroundStyle(Theme.inkSoft) }
-                if work != nil { HStack(spacing: Theme.Space.s) { ProgressView().controlSize(.small); Text(L("Termina de iniciar sesión en la ventana que se ha abierto.")).foregroundStyle(Theme.inkSoft) } }
-                if let problem { StatusLabel(problem, symbol: "exclamationmark.triangle", tone: .warning) }
-                Spacer()
-            }
-            .font(Theme.body).fixedSize(horizontal: false, vertical: false).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.xl)
-            SheetFooter { Button(L("Atrás")) { work?.cancel(); go(.choose) }.buttonStyle(.secondary) } trailing: {
-                switch offer.way {
-                case .signIn: Button(L("Iniciar sesión"), action: signIn).buttonStyle(.primary).keyboardShortcut(.defaultAction).disabled(work != nil)
-                case .preset(let id): Button(L("Usar una clave del plan")) { open(id) }.buttonStyle(.primary).keyboardShortcut(.defaultAction)
-                case .notAllowed(let id): Button(L("Usar una clave de API")) { open(id) }.buttonStyle(.primary).keyboardShortcut(.defaultAction)
-                }
-            }
-        }
-        .onDisappear { work?.cancel() }
-    }
-    private func open(_ id: String) { if let preset = ProviderPreset.builtIn(id) { go(.key(preset, Connection(preset: preset))) } }
-    private func signIn() {
-        problem = nil
-        work = Task {
-            do { try await core.panels.connections.signIn(plan: offer.id); if !Task.isCancelled { go(.done(name: offer.name, models: nil)) } } catch { if !Task.isCancelled { problem = error.localizedDescription } }
-            work = nil
         }
     }
 }

@@ -59,7 +59,7 @@ struct EstelaBarView: View {
             LevelBars(level: model.level)
             Text(model.text.isEmpty ? L("Te escucho…") : model.text).font(Theme.reading).foregroundStyle(model.text.isEmpty ? Theme.inkSoft : Theme.ink).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
             IconButton(L("Cancelar"), symbol: "xmark") { model.cancelListening() }
-            Button(L("Listo")) { model.endListening() }.buttonStyle(.primary)
+            Button(L("Enviar")) { model.endListening() }.buttonStyle(.primary)
         }
     }
     private func working(_ title: String, number: Int? = nil) -> some View {

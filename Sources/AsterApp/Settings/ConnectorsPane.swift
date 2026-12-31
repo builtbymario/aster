@@ -8,6 +8,7 @@ struct ConnectorsPane: View {
     @State private var items: [ConnectorInfo] = []
     @State private var adding = false
     @State private var open: Set<UUID> = []
+    @State private var reviewing: ConnectorInfo?
     @State private var problem: String?
 
     var body: some View {
@@ -16,15 +17,17 @@ struct ConnectorsPane: View {
                 Section { StatusLabel(LF("%@ no permite añadir conectores", managed.managerName), symbol: "lock") }
             }
             Section {
-                ForEach(items) { item in ConnectorRow(item: item, open: open.contains(item.id), toggle: { if open.remove(item.id) == nil { open.insert(item.id) } }, perform: perform) }
+                ForEach(items) { item in ConnectorRow(item: item, open: open.contains(item.id), toggle: { if open.remove(item.id) == nil { open.insert(item.id) } }, review: { reviewing = item }, perform: perform) }
                 HStack(spacing: Theme.Space.m) {
                     Text(L("Dan a Aster acceso a otros servicios. Lo que leen se trata como información, nunca como órdenes.")).font(Theme.caption).foregroundStyle(Theme.inkSoft).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button(L("Añadir conector")) { adding = true }.buttonStyle(.primary).disabled(managed.allowMCPServers == false)
                 }
             }
+            SearchSection()
         }
         .task { await load() }
+        .sheet(item: $reviewing) { item in ReviewSheet(item: item, perform: perform) }
         .sheet(isPresented: $adding, onDismiss: { Task { await load() } }) { AddConnectorSheet(known: Set(items.compactMap(\.server.address))) }
     }
     private func load() async { items = await core.panels.connectors.connectors() }
@@ -39,6 +42,7 @@ private struct ConnectorRow: View {
     var item: ConnectorInfo
     var open: Bool
     var toggle: () -> Void
+    var review: () -> Void
     var perform: (@escaping Work) -> Void
     var body: some View {
         HStack(spacing: Theme.Space.m) {
@@ -55,7 +59,7 @@ private struct ConnectorRow: View {
                 switch item.status {
                 case .needsSignIn: Button(L("Iniciar sesión")) { perform { try await $0.signIn(item.id) } }.buttonStyle(.secondary)
                 case .failed: Button(L("Reintentar")) { change { _ in } }.buttonStyle(.secondary)
-                case .ready: EmptyView()
+                case .ready: if !item.toReview.isEmpty { Button(L("Revisar"), action: review).buttonStyle(.secondary).accessibilityLabel(LF("Revisar %@", item.server.name)) }
                 }
             }
             Toggle(LF("Usar %@", item.server.name), isOn: Binding { item.server.enabled } set: { on in change { $0.enabled = on } }).labelsHidden().toggleStyle(.switch).controlSize(.small)
@@ -81,6 +85,7 @@ private struct ConnectorRow: View {
         case _ where !item.server.enabled: L("Apagado")
         case .failed(let reason): reason
         case .needsSignIn: L("Falta iniciar sesión")
+        case .ready where !item.toReview.isEmpty: item.toReview.count == 1 ? L("1 herramienta apagada hasta que la revises") : LF("%@ herramientas apagadas hasta que las revises", "\(item.toReview.count)")
         case .ready: item.tools.count == 1 ? L("1 herramienta") : LF("%@ herramientas", "\(item.tools.count)")
         }
     }
@@ -104,6 +109,9 @@ struct AddConnectorSheet: View {
     var known: Set<URL>
     @State private var way = Way.catalogue
     @State private var offers: [ConnectorOffer] = []
+    @State private var chosen: ConnectorOffer?
+    @State private var clientID = ""
+    @State private var secret = ""
     @State private var query = ""
     @State private var name = ""
     @State private var text = ""
@@ -114,24 +122,25 @@ struct AddConnectorSheet: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 Text(L("Añadir conector")).font(Theme.heading).foregroundStyle(Theme.ink)
-                Picker(L("Cómo"), selection: $way) { ForEach(Way.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden()
-                if way == .catalogue { catalogue } else { manual }
+                if chosen == nil { Picker(L("Cómo"), selection: $way) { ForEach(Way.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden() }
+                if way != .catalogue { manual } else if let chosen { credentials(chosen) } else { catalogue }
                 if let problem { StatusLabel(problem, symbol: "exclamationmark.triangle", tone: .warning) }
                 Spacer(minLength: 0)
             }
             .font(Theme.body).padding([.horizontal, .top], Theme.Space.xl)
-            SheetFooter { EmptyView() } trailing: {
+            SheetFooter { if chosen != nil { Button(L("Atrás")) { chosen = nil; secret = ""; clientID = ""; problem = nil }.buttonStyle(.secondary).disabled(busy) } } trailing: {
                 if busy { ProgressView().controlSize(.small) }
                 Button(L("Cancelar")) { dismiss() }.buttonStyle(.secondary).keyboardShortcut(.cancelAction)
                 if way != .catalogue { Button(L("Añadir"), action: addManual).buttonStyle(.primary).keyboardShortcut(.defaultAction).disabled(!ready || busy) }
+                if let chosen { Button(L("Conectar")) { connect(chosen) }.buttonStyle(.primary).keyboardShortcut(.defaultAction).disabled(busy || clean(secret).isEmpty || (chosen.needs == .clientID && clean(clientID).isEmpty)) }
             }
         }
         .frame(width: 520, height: 460).background(Theme.canvas)
         .task { offers = await core.panels.connectors.catalogue() }
         .onChange(of: way) { problem = nil }
     }
-    private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var ready: Bool { way != .catalogue && !clean.isEmpty && (way == .json || !name.allSatisfy(\.isWhitespace)) }
+    private func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var ready: Bool { way != .catalogue && !clean(text).isEmpty && (way == .json || !name.allSatisfy(\.isWhitespace)) }
     private var catalogue: some View {
         VStack(spacing: Theme.Space.s) {
             TextField(L("Buscar un servicio"), text: $query).textFieldStyle(.roundedBorder)
@@ -141,13 +150,29 @@ struct AddConnectorSheet: View {
                         HStack(spacing: Theme.Space.m) {
                             Explained(offer.name, offer.summary)
                             Spacer()
-                            if known.contains(offer.address) { StatusLabel(L("Añadido"), symbol: "checkmark", tone: .positive) } else { Button(L("Añadir")) { add { try await $0.save(MCPServer(name: offer.name, connection: .web(offer.address))) } }.buttonStyle(.secondary).disabled(busy).accessibilityLabel(LF("Añadir %@", offer.name)) }
+                            if known.contains(offer.address) { StatusLabel(L("Añadido"), symbol: "checkmark", tone: .positive) } else { Button(L("Añadir")) { if offer.needs == .browser { connect(offer) } else { problem = nil; chosen = offer } }.buttonStyle(.secondary).disabled(busy).accessibilityLabel(LF("Añadir %@", offer.name)) }
                         }
                         .frame(height: 48)
                     }
                 }
             }
         }
+    }
+    private func credentials(_ offer: ConnectorOffer) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(offer.name).foregroundStyle(Theme.ink)
+                if let note = offer.note { Text(note).foregroundStyle(Theme.inkSoft).fixedSize(horizontal: false, vertical: true) }
+                if let page = offer.documentation { Link(L("Cómo se hace"), destination: page) }
+            }
+            if offer.needs == .clientID { TextField(L("Identificador de la aplicación"), text: $clientID).textFieldStyle(.roundedBorder) }
+            SecureField(offer.needs == .token ? L("Token personal") : L("Secreto de la aplicación"), text: $secret).textFieldStyle(.roundedBorder).onSubmit { if !clean(secret).isEmpty { connect(offer) } }
+            Text(LF("Se guarda en el Llavero de este Mac y solo se envía a %@.", offer.name)).font(Theme.caption).foregroundStyle(Theme.inkSoft)
+        }
+    }
+    private func connect(_ offer: ConnectorOffer) {
+        let secret = clean(secret), id = clean(clientID)
+        add { try await $0.connect(offer, secret: secret.isEmpty ? nil : secret, clientID: id.isEmpty ? nil : id) }
     }
     @ViewBuilder private var manual: some View {
         if way != .json { TextField(L("Nombre"), text: $name).textFieldStyle(.roundedBorder) }
@@ -156,7 +181,7 @@ struct AddConnectorSheet: View {
         Text(way == .command ? L("Un comando se ejecuta en tu Mac con tus permisos. Añade solo los de confianza.") : way == .json ? L("Pega la configuración de otra app. Las claves van al Llavero.") : L("Si pide iniciar sesión, se abrirá en tu navegador.")).font(Theme.caption).foregroundStyle(Theme.inkSoft)
     }
     private func addManual() {
-        let name = name.trimmingCharacters(in: .whitespaces), text = clean
+        let name = name.trimmingCharacters(in: .whitespaces), text = clean(text)
         switch way {
         case .catalogue: break
         case .json: add { _ = try await $0.add(json: text) }

@@ -96,7 +96,7 @@ actor DemoConnections: ConnectionManaging {
     private var chosen = ModelRouter.Settings(monthlyBudgetUSD: 40)
     func discover() -> [FoundProvider] {
         [FoundProvider(id: "ollama", name: "Ollama", detail: "En marcha, con 3 modelos", way: .ready(Connection(id: "ollama", preset: "ollama", name: "Ollama", kind: .local))),
-         FoundProvider(id: "codex", name: "Codex", detail: "Instalado en este Mac", way: .plan("chatgpt"))]
+         FoundProvider(id: "codex", name: "Codex", detail: "Instalado en este Mac", way: .plan(Self.sample))]
     }
     func check(_ connection: Connection, key: String?) throws -> Int {
         guard key?.contains("mala") != true else { throw AsterError(.unauthorized, L("La clave no es válida. Cópiala otra vez y vuelve a probar.")) }
@@ -105,6 +105,15 @@ actor DemoConnections: ConnectionManaging {
     func add(_ connection: Connection, key: String?) {}
     func remove(_ id: String) {}
     func signIn(plan: String) {}
+    nonisolated static let sample = PlanEntry(id: "codex", name: "Codex", plan: "Plan de ChatGPT", status: .installed, note: "Usa tu plan de ChatGPT con el Codex instalado en este Mac, y muestra lo que queda de cada límite.", account: "Plus", action: .connect,
+                                              policy: URL(string: "https://learn.chatgpt.com/docs/app-server"), quota: QuotaSnapshot(provider: "codex", plan: "Plus", windows: [QuotaWindow(label: "5 horas", used: 0.38, resets: Date().addingTimeInterval(7_200)), QuotaWindow(label: "Semana", used: 0.61, resets: Date().addingTimeInterval(260_000))]))
+    nonisolated static let forbidden = PlanEntry(id: "claude-plan", name: "Claude", plan: "Claude Pro, Max o Team", status: .notAllowed, note: "Anthropic no permite que otras apps usen la sesión de Claude ni la cuota de sus planes. La alternativa es una clave de API.", action: .useInstead(preset: "anthropic"),
+                                                 policy: URL(string: "https://code.claude.com/docs/en/legal-and-compliance"))
+    func plans() -> [PlanEntry] {
+        [Self.sample, PlanEntry(id: "copilot", name: "GitHub Copilot", plan: "Plan de GitHub Copilot", status: .needsSignIn, note: "Usa tu plan de Copilot con su programa oficial.", action: .terminal("copilot login")),
+         PlanEntry(id: "mistral-vibe", name: "Mistral Vibe", plan: "Mistral Pro, Max o Team", status: .needsInstall, note: "Usa tu plan de Mistral con su programa oficial.", action: URL(string: "https://mistral.ai/vibe").map(PlanEntry.Action.install)),
+         PlanEntry(id: "kimi-code", name: "Kimi Code", plan: "Plan de Kimi", status: .needsKey, note: "Con una clave de tu plan.", action: .addKey(preset: "kimi-code")), Self.forbidden]
+    }
     func tiers() -> [ModelTier: ModelRef] { fixed }
     func choose(_ ref: ModelRef?, for tier: ModelTier) { fixed[tier] = ref }
     func settings() -> ModelRouter.Settings { chosen }
@@ -173,21 +182,41 @@ actor DemoConnectors: ConnectorManaging {
     init() {
         for (index, address) in [(0, "https://mcp.notion.com/mcp"), (2, "https://mcp.linear.app/mcp")] { if let url = URL(string: address) { list[index].server.connection = .web(url) } }
     }
+    nonisolated static let sample = ConnectorInfo(server: MCPServer(name: "Linear", connection: .process(command: "", arguments: [], folder: nil)), toReview: [
+        .init(name: "list_issues", summary: "Lista las incidencias de un equipo.", effect: .readExternal), .init(name: "create_issue", summary: "Crea una incidencia.", effect: .writeExternal),
+        .init(name: "update_issue", summary: "Cambia el estado, la persona o el texto de una incidencia y avisa a quien la sigue.", effect: .writeExternal, previous: "Cambia el estado de una incidencia.")])
     func connectors() -> [ConnectorInfo] { list }
+    func connect(_ offer: ConnectorOffer, secret: String?, clientID: String?) {
+        var new = Self.sample; new.server = MCPServer(name: offer.name, connection: .web(offer.address)); list.append(new)
+    }
+    func approve(_ id: UUID, tools: Set<String>) {
+        guard let index = list.firstIndex(where: { $0.id == id }) else { return }
+        list[index].tools += list[index].toReview.filter { tools.contains($0.name) }.map { var tool = $0; tool.previous = nil; return tool }
+        list[index].toReview.removeAll { tools.contains($0.name) }
+    }
     func catalogue() -> [ConnectorOffer] {
         [("github", "GitHub", "Repositorios, incidencias y cambios", "https://api.githubcopilot.com/mcp/"), ("notion", "Notion", "Páginas y bases de datos", "https://mcp.notion.com/mcp"), ("stripe", "Stripe", "Cobros, clientes y facturas", "https://mcp.stripe.com")]
-            .compactMap { offer in URL(string: offer.3).map { ConnectorOffer(id: offer.0, name: offer.1, summary: offer.2, address: $0) } }
+            .compactMap { offer in URL(string: offer.3).map { ConnectorOffer(id: offer.0, name: offer.1, summary: offer.2, address: $0, needs: offer.0 == "github" ? .token : .browser, note: offer.0 == "github" ? "Crea un token personal en GitHub con los permisos justos." : nil) } }
     }
     func save(_ server: MCPServer) { if let index = list.firstIndex(where: { $0.id == server.id }) { list[index].server = server } else { list.append(ConnectorInfo(server: server)) } }
     func add(json: String) throws -> Int { throw AsterError(.invalidInput, L("El JSON no tiene ningún servidor en «mcpServers».")) }
-    func signIn(_ id: UUID) { if let index = list.firstIndex(where: { $0.id == id }) { list[index].status = .ready } }
+    func signIn(_ id: UUID) { if let index = list.firstIndex(where: { $0.id == id }) { list[index].status = .ready; list[index].toReview = Self.sample.toReview } }
     func remove(_ id: UUID) { list.removeAll { $0.id == id } }
 }
 
+actor DemoSearch: WebSearching {
+    private var chosen: WebSearchService? = .brave
+    func service() -> WebSearchService? { chosen }
+    func save(_ service: WebSearchService?, key: String?) { chosen = service }
+}
+
 actor DemoPhone: PhonePairing {
+    private var address: String? = "wss://relay.brisacafes.example"
+    func relay() -> String? { address }
+    func setRelay(_ address: String) { self.address = address }
     private var known = [PairedPhone(id: "p1", name: "iPhone de Marta", lastSeen: Date().addingTimeInterval(-900))]
     func phones() -> [PairedPhone] { known }
-    func invite() -> PairingInvitation { PairingInvitation(link: "aster://pair?demo=1&code=EJEMPLO-0000", expires: Date().addingTimeInterval(300)) }
+    func invite() -> PairingInvitation { PairingInvitation(link: "aster://pair?demo=1&code=EJEMPLO-0000", expires: Date().addingTimeInterval(600)) }
     func waitForPhone() async throws -> PairedPhone { try await Task.sleep(for: .seconds(3600)); throw AsterError(.timeout, L("El código ha caducado. Crea otro.")) }
     func remove(_ id: String) { known.removeAll { $0.id == id } }
 }

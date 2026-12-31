@@ -129,7 +129,7 @@ private struct ConnectStep: View {
     }
     private func use(_ item: FoundProvider) {
         switch item.way {
-        case .plan(let id): if let offer = PlanOffer.known.first(where: { $0.id == id }) { sheet = Opening(step: .plan(offer)) }
+        case .plan(let entry): sheet = Opening(step: .plan(entry))
         case .ready(let connection):
             busy = item.id; problem = nil
             Task {

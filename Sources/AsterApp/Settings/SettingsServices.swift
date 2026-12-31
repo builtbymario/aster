@@ -37,8 +37,8 @@ nonisolated struct FoundProvider: Identifiable, Hashable, Sendable {
     enum Way: Hashable, Sendable {
         /// A server that answers now; it connects as it is.
         case ready(Connection)
-        /// A plan of `PlanOffer.known`.
-        case plan(String)
+        /// The app of a plan the person may already have.
+        case plan(PlanEntry)
     }
     var id: String
     var name: String
@@ -51,6 +51,8 @@ nonisolated protocol ConnectionManaging: Sendable {
     func check(_ connection: Connection, key: String?) async throws -> Int
     func add(_ connection: Connection, key: String?) async throws
     func remove(_ id: String) async throws
+    /// Every plan people ask about, with what is missing for each. The ones a vendor forbids say why.
+    func plans() async -> [PlanEntry]
     /// Signs in through the vendor's own page or app; returns when it is connected.
     func signIn(plan: String) async throws
     /// The model the person fixed for each automatic choice; a missing one lets Aster choose.
@@ -79,10 +81,9 @@ nonisolated protocol EstelaRunning: Sendable {
 extension FlowEngine: EstelaRunning {}
 
 nonisolated struct EstelaPreferences: Codable, Hashable, Sendable {
-    /// How much it checks: `careful` waits for each change and asks more; `fast` checks what matters.
-    enum Pace: String, Codable, CaseIterable, Sendable { case fast, balanced, careful }
     var enabled = true
-    var pace = Pace.balanced
+    /// Asks before every step that changes something.
+    var asksFirst = false
     /// nil: every app except the blocked ones.
     var onlyApps: [AppRef]?
     var blockedApps: [AppRef] = []
@@ -170,18 +171,48 @@ nonisolated protocol PrivacyManaging: Sendable {
 
 // MARK: Connectors
 
-nonisolated struct ConnectorTool: Identifiable, Hashable, Sendable { var name: String, summary: String, effect: ToolEffect; var id: String { name } }
+nonisolated struct ConnectorTool: Identifiable, Hashable, Sendable {
+    var name: String, summary: String, effect: ToolEffect
+    /// What it said when the person accepted it, if it says something else now.
+    var previous: String?
+    var id: String { name }
+}
 nonisolated struct ConnectorInfo: Identifiable, Hashable, Sendable {
     enum Status: Hashable, Sendable { case ready, needsSignIn, failed(String) }
     var server: MCPServer
     var status = Status.ready
+    /// The accepted ones, on or off.
     var tools: [ConnectorTool] = []
+    /// New or changed: they do nothing until the person has seen them.
+    var toReview: [ConnectorTool] = []
     var id: UUID { server.id }
 }
-nonisolated struct ConnectorOffer: Identifiable, Hashable, Sendable { var id: String; var name: String; var summary: String; var address: URL }
+nonisolated struct ConnectorOffer: Identifiable, Hashable, Sendable {
+    enum Need: Hashable, Sendable {
+        /// Nothing: the browser opens to sign in.
+        case browser
+        /// A personal token made in the service.
+        case token
+        /// The identifier and the secret of an application made in the service.
+        case clientID
+    }
+    var id: String
+    var name: String
+    var summary: String
+    var address: URL
+    var needs = Need.browser
+    /// What to prepare before connecting.
+    var note: String?
+    /// The vendor's page that explains it.
+    var documentation: URL?
+}
 nonisolated protocol ConnectorManaging: Sendable {
     func connectors() async -> [ConnectorInfo]
     func catalogue() async -> [ConnectorOffer]
+    /// Adds it and signs in. `secret` is the token or the application's secret; `clientID`, the application's identifier.
+    func connect(_ offer: ConnectorOffer, secret: String?, clientID: String?) async throws
+    /// The person has seen these tools as they are now.
+    func approve(_ id: UUID, tools: Set<String>) async throws
     /// Inserts or replaces it, and connects again.
     func save(_ server: MCPServer) async throws
     /// Reads the `mcpServers` object other apps use and returns how many it added. Its secrets go to the keychain.
@@ -190,11 +221,22 @@ nonisolated protocol ConnectorManaging: Sendable {
     func remove(_ id: UUID) async throws
 }
 
+/// The search of the models that have none of their own.
+nonisolated protocol WebSearching: Sendable {
+    /// nil while none is chosen.
+    func service() async -> WebSearchService?
+    /// `key` nil keeps the saved one.
+    func save(_ service: WebSearchService?, key: String?) async throws
+}
+
 // MARK: iPhone
 
 nonisolated struct PairedPhone: Identifiable, Hashable, Sendable { var id: String; var name: String; var lastSeen: Date? }
 nonisolated struct PairingInvitation: Hashable, Sendable { var link: String; var expires: Date }
 nonisolated protocol PhonePairing: Sendable {
+    /// The address both devices meet at; it only sees encrypted data. nil until there is one.
+    func relay() async -> String?
+    func setRelay(_ address: String) async throws
     func phones() async -> [PairedPhone]
     /// A new single-use code; the previous one stops working.
     func invite() async throws -> PairingInvitation

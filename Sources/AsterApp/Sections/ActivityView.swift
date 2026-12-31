@@ -211,7 +211,7 @@ private struct UsageView: View {
         if !known.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionTitle(L("Lo que queda de tus planes"))
-                ForEach(known) { QuotaView(connection: $0) }
+                ForEach(known) { connection in if let quota = connection.quota { QuotaView(name: connection.name, quota: quota) } }
             }
         }
     }
@@ -219,27 +219,26 @@ private struct UsageView: View {
 
 /// The windows of a plan and when they start again, as the vendor reports them.
 struct QuotaView: View {
-    var connection: ModelConnection
+    var name: String
+    var quota: QuotaSnapshot
     var body: some View {
-        if let quota = connection.quota {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                HStack {
-                    Text([connection.name, quota.plan].compactMap(\.self).joined(separator: " ")).foregroundStyle(Theme.ink)
-                    Spacer()
-                    if let balance = quota.balance { Text(LF("Saldo: %@", Format.money(balance))).foregroundStyle(Theme.inkSoft).monospacedDigit() }
-                }
-                ForEach(quota.windows, id: \.label) { window in
-                    HStack(spacing: Theme.Space.m) {
-                        Text(window.label).foregroundStyle(Theme.inkSoft).frame(width: 90, alignment: .leading)
-                        Meter(value: window.used).accessibilityHidden(true)
-                        Text(LF("Queda %@", PanelFormat.percent(max(0, 1 - window.used)))).foregroundStyle(Theme.ink).monospacedDigit().frame(width: 84, alignment: .trailing)
-                        Text(window.resets.map { LF("vuelve %@", PanelFormat.moment($0)) } ?? "").foregroundStyle(Theme.inkSoft).frame(width: 170, alignment: .leading).lineLimit(1)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            HStack {
+                Text([name, quota.plan].compactMap(\.self).joined(separator: " ")).foregroundStyle(Theme.ink)
+                Spacer()
+                if let balance = quota.balance { Text(LF("Saldo: %@", Format.money(balance))).foregroundStyle(Theme.inkSoft).monospacedDigit() }
             }
-            .font(Theme.body).card()
+            ForEach(quota.windows, id: \.label) { window in
+                HStack(spacing: Theme.Space.m) {
+                    Text(window.label).foregroundStyle(Theme.inkSoft).frame(width: 90, alignment: .leading)
+                    Meter(value: window.used).accessibilityHidden(true)
+                    Text(LF("Queda %@", PanelFormat.percent(max(0, 1 - window.used)))).foregroundStyle(Theme.ink).monospacedDigit().frame(width: 84, alignment: .trailing)
+                    Text(window.resets.map { LF("vuelve %@", PanelFormat.moment($0)) } ?? "").foregroundStyle(Theme.inkSoft).frame(width: 150, alignment: .leading).lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
+        .font(Theme.body).card()
     }
 }
 

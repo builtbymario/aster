@@ -12,6 +12,7 @@ struct PanelServices {
     var voice: any VoiceControlling
     var privacy: any PrivacyManaging
     var connectors: any ConnectorManaging
+    var search: any WebSearching
     var phone: any PhonePairing
     var company: any CompanyManaging
     var audit: any AuditReading
@@ -20,14 +21,14 @@ struct PanelServices {
 
     /// `watchEscape` listens for Esc twice in any app while its result lives; nil when macOS does not allow it.
     init(lumi: any LumiControlling, estela: any EstelaRunning, estelaSettings: any EstelaConfiguring, connections: any ConnectionManaging, access: any SystemAccess, system: any SystemIntegration,
-         voice: any VoiceControlling, privacy: any PrivacyManaging, connectors: any ConnectorManaging, phone: any PhonePairing, company: any CompanyManaging, audit: any AuditReading,
+         voice: any VoiceControlling, privacy: any PrivacyManaging, connectors: any ConnectorManaging, search: any WebSearching, phone: any PhonePairing, company: any CompanyManaging, audit: any AuditReading,
          watchEscape: @escaping (@escaping @Sendable () -> Void) -> AnyObject? = { EscapeWatch($0) }) {
         self.lumi = lumi; self.estela = estela; self.estelaSettings = estelaSettings; self.connections = connections; self.access = access; self.system = system; self.voice = voice
-        self.privacy = privacy; self.connectors = connectors; self.phone = phone; self.company = company; self.audit = audit
+        self.privacy = privacy; self.connectors = connectors; self.search = search; self.phone = phone; self.company = company; self.audit = audit
         bar = EstelaModel(engine: estela, voice: voice, allowed: { await access.state(.accessibility) == .granted }, watchEscape: watchEscape)
     }
     static func preview(store: any WorkspaceStore) -> PanelServices {
         PanelServices(lumi: DemoLumi(store: store), estela: DemoEstela(), estelaSettings: DemoEstelaSettings(), connections: DemoConnections(), access: DemoAccess(), system: DemoSystem(), voice: DemoVoice(),
-                      privacy: DemoPrivacy(), connectors: DemoConnectors(), phone: DemoPhone(), company: DemoCompany(), audit: DemoAudit(), watchEscape: { _ in nil })
+                      privacy: DemoPrivacy(), connectors: DemoConnectors(), search: DemoSearch(), phone: DemoPhone(), company: DemoCompany(), audit: DemoAudit(), watchEscape: { _ in nil })
     }
 }
