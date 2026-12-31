@@ -18,7 +18,18 @@ public struct ModelRecord: Sendable, Codable, Hashable, Identifiable {
     /// Where the price comes from and when it was checked; nil when the provider itself reports it.
     public var priceSource: String?
     public var priceDate: String?
+    /// Some models cost more once the prompt passes a size.
+    public var longPricing: LongPricing?
+    public struct LongPricing: Sendable, Codable, Hashable {
+        public var above: Int
+        public var pricing: ModelPricing
+    }
     public var id: String { info.id }
+    /// US dollars; nil when the price is unknown.
+    public func cost(_ usage: TokenUsage) -> Double? {
+        if let longPricing, usage.input > longPricing.above { return usage.cost(longPricing.pricing) }
+        return info.pricing.map(usage.cost)
+    }
     public init(_ info: ModelInfo, wireEfforts: [String] = [], isChat: Bool = true, vendor: String? = nil, deprecated: Bool = false, isDescribed: Bool = true, traits: Set<String> = [], priceSource: String? = nil, priceDate: String? = nil) {
         self.info = info; self.wireEfforts = wireEfforts; self.isChat = isChat; self.vendor = vendor; self.deprecated = deprecated
         self.isDescribed = isDescribed; self.traits = traits

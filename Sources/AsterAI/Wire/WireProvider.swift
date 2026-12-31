@@ -19,9 +19,10 @@ struct WireProvider: ModelProvider, ModelListing {
     private let endpoint: Endpoint
 
     init(_ context: ProviderFactory.Context) throws {
-        id = context.connection.id; kind = context.connection.kind
+        id = context.connection.id
         self.context = context
         endpoint = try Endpoint(context)
+        kind = endpoint.kind
     }
 
     func models() async throws -> [ModelInfo] { try await list(etag: nil).records?.map(\.info) ?? [] }

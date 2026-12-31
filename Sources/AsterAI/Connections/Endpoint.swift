@@ -13,6 +13,12 @@ struct Endpoint: Sendable {
         _ = try Self.check(base, name: context.connection.name)
     }
     var name: String { context.connection.name }
+    /// A "local" connection that points outside the local network is a cloud one, whatever its preset says.
+    var kind: ConnectionKind {
+        let kind = context.connection.kind
+        guard kind == .local, let host = URL(string: base)?.host else { return kind }
+        return LocalNetwork.contains(host) ? .local : .apiKey
+    }
 
     /// `path` is relative to the base; "root:/…" to the server; a full URL stays as it is.
     func url(_ path: String) throws -> URL {

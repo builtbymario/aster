@@ -228,6 +228,7 @@ struct ThinkTags: Sendable {
     var isOver: Bool { state == .outside }
 
     mutating func read(_ text: String) -> [Piece] {
+        if isOver { return text.isEmpty ? [] : [.answer(text)] }
         held += text
         if state == .start {
             let trimmed = held.drop(while: \.isWhitespace)

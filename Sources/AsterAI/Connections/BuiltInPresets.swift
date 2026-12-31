@@ -93,7 +93,7 @@ extension ProviderPreset {
 
     private static let planKeys: [ProviderPreset] = [
         .init("kimi-code", "Kimi Code", kind: .plan, wire: .chat(.init { $0.reasoning = .content }), baseURL: "https://api.kimi.ai/coding/v1",
-              keyURL: "https://www.kimi.ai/code/console", docsURL: "https://www.kimi.com/code/docs/en/", models: .catalog, note: "Gasta tu plan Kimi Code con una clave del plan."),
+              keyURL: "https://www.kimi.ai/code/console", docsURL: "https://www.kimi.com/code/docs/en/", models: .catalog, note: "Gasta tu plan Kimi Code con una clave del plan.", catalog: "kimi-code-plan-global"),
         .init("minimax-plan", "MiniMax M Plan", kind: .plan, wire: .anthropic(.init { $0.native = false; $0.files = false }), baseURL: "https://api.minimax.io/anthropic",
               keyURL: "https://platform.minimax.io/console/plan", docsURL: "https://platform.minimax.io/docs/m-plan/intro", models: .get("https://api.minimax.io/v1/models", .openAI),
               quota: .miniMax, note: "Gasta tu M Plan. MiniMax lo permite para uso personal e interactivo.", catalog: "minimax"),
