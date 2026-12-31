@@ -1,4 +1,5 @@
 import AsterKit
+import AsterPolicy
 import Foundation
 @testable import AsterAgent
 
@@ -122,7 +123,11 @@ final class ScriptedPolicy: PolicyGate {
     let remembered = Locked<[ApprovalRequest]>([])
     let decide: @Sendable (ToolSpec, ActionState) -> Verdict?
     let hides: [String: String]
-    init(hides: [String: String] = [:], decide: @escaping @Sendable (ToolSpec, ActionState) -> Verdict? = { _, _ in nil }) { self.decide = decide; self.hides = hides }
+    /// Hides with the app's own redactor instead of `hides`.
+    let real: AsterPolicy.Redactor?
+    init(hides: [String: String] = [:], real: AsterPolicy.Redactor? = nil, decide: @escaping @Sendable (ToolSpec, ActionState) -> Verdict? = { _, _ in nil }) {
+        self.decide = decide; self.hides = hides; self.real = real
+    }
 
     func managed() async -> ManagedPolicy { ManagedPolicy() }
     func review(_ tool: ToolSpec, arguments: JSONValue, state: ActionState) async -> Verdict {
@@ -141,6 +146,7 @@ final class ScriptedPolicy: PolicyGate {
     func refusal(model: ModelRef, vendor: String, kind: ConnectionKind) async -> String? { nil }
     /// The same value always gets the same placeholder, as the real gate promises.
     func redact(_ text: String) async -> Redaction {
+        if let real { return real.redact(text) }
         var redaction = Redaction(text: text)
         for (index, item) in hides.sorted(by: { $0.key < $1.key }).enumerated() where text.contains(item.key) {
             let key = "[\(item.value)_\(index + 1)]"
