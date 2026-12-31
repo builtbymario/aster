@@ -41,8 +41,11 @@ public actor SimulatedDesktop: DesktopDriver {
     private var faults: Set<Fault> = []
     private var pending: Task<Void, Never>?
     public private(set) var performed: [DriverAction] = []
-    /// When the last action arrived, for the benchmarks.
-    public private(set) var lastAction = ContinuousClock.now
+    /// When each action arrived, for the benchmarks.
+    private var arrivals: [ContinuousClock.Instant] = []
+    private var jumps = 0, shown: ContinuousClock.Instant?
+    /// From each new place of the jumping target to the press on it.
+    public private(set) var reactions: [Duration] = []
     private let options: Options, clock: any FlowClock
     private nonisolated let subscribers = Subscribers()
 
@@ -69,6 +72,9 @@ public actor SimulatedDesktop: DesktopDriver {
     /// Returns when every accepted action has had its effect.
     public func settled() async { await pending?.value }
     public func showTarget() { target.visible = true; changed() }
+    /// The target appears somewhere else as soon as it is hit, this many times.
+    public func jump(times: Int) { jumps = times }
+    public func firstAction(after start: ContinuousClock.Instant) -> Duration? { arrivals.first { $0 >= start }.map { start.duration(to: $0) } }
 
     // MARK: DesktopDriver
 
@@ -97,7 +103,8 @@ public actor SimulatedDesktop: DesktopDriver {
     }
 
     public func perform(_ action: DriverAction) async throws {
-        lastAction = .now
+        arrivals.append(.now)
+        if let shown { reactions.append(shown.duration(to: arrivals[arrivals.count - 1])); self.shown = nil }
         performed.append(action)
         if options.latency > .zero { try await clock.sleep(for: options.latency) }
         try validate(action)
@@ -156,6 +163,7 @@ public actor SimulatedDesktop: DesktopDriver {
         case .closeWindow: running.remove(front); front = "com.apple.finder"
         }
         if case .key(let chord) = action, chord.description == "cmd+c" { return }
+        if !target.visible, jumps > 0 { jumps -= 1; target.visible = true; shown = .now }
         changed(window: app(front).window != title, activated: front != before)
     }
     private func press(_ id: NodeID, _ kind: ClickKind, real: Bool) {

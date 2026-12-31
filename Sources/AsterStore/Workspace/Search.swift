@@ -7,11 +7,12 @@ enum SearchQuery {
     private static let maximumWords = 12
     private static let maximumLength = 64
 
-    /// Every word must appear. The last one, and any of four letters or more, also matches as a beginning.
+    /// Every word must appear. The last one, and any of four letters or more, also matches as a beginning;
+    /// a single letter does not, because it would match nearly everything.
     static func allOf(_ text: String) -> String? {
         let words = words(in: text)
         guard !words.isEmpty else { return nil }
-        return words.enumerated().map { quoted($1, prefix: $0 == words.count - 1 || $1.count >= 4) }.joined(separator: " AND ")
+        return words.enumerated().map { quoted($1, prefix: $1.count >= ($0 == words.count - 1 ? 2 : 4)) }.joined(separator: " AND ")
     }
     /// Any of the words that carry meaning, longest first; nil when there are none.
     static func anyOf(_ text: String) -> String? {
@@ -78,18 +79,26 @@ extension WorkspaceQueries {
         return all.sorted { $0.score > $1.score }.prefix(limit).map(\.hit)
     }
     private func messageHits(_ query: String, limit: Int, now: Date) throws -> [Scored] {
-        // First rank by relevance and date, then cut the extracts of the winners only.
         let best = try db.all("""
-            SELECT f.row, m.id, c.id, c.title, m.date, f.score * (1.0 + 1.0 / (1.0 + max(0.0, ? - m.date) / \(Self.month))) AS score
+            SELECT m.text, m.id, c.id, c.title, m.date, f.score * (1.0 + 1.0 / (1.0 + max(0.0, ? - m.date) / \(Self.month))) AS score
             FROM (SELECT rowid AS row, bm25(messages_fts) AS score FROM messages_fts WHERE messages_fts MATCH ? ORDER BY rowid DESC LIMIT \(Self.candidates)) f
             JOIN messages m ON m.n = f.row JOIN conversations c ON c.n = m.conversation ORDER BY score LIMIT ?
-            """, now, query, limit) { r in (r.int(0), r.uuid(1), r.uuid(2), r.text(3), r.date(4), r.double(5)) }
-        let top = best.first?.5 ?? 0
-        return try best.compactMap { row, id, conversation, title, date, score in
-            guard let id else { return nil }
-            let extract = try snippet("messages", query, row)
-            return Scored(hit: SearchHit(kind: .message, id: id, conversation: conversation, title: title, snippet: extract, date: date), score: Self.relative(score, top))
+            """, now, query, limit) { r in (r.text(0), r.uuid(1), r.uuid(2), r.text(3), r.date(4), r.double(5)) }
+        let top = best.first?.5 ?? 0, extracts = try Self.extracts(best.map(\.0), query)
+        return best.enumerated().compactMap { index, found in
+            found.1.map { Scored(hit: SearchHit(kind: .message, id: $0, conversation: found.2, title: found.3, snippet: extracts[index], date: found.4), score: Self.relative(found.5, top)) }
         }
+    }
+    /// The extract of each text. Asking the big index would repeat the whole query for every result, so
+    /// the winners go through a tiny index of their own, with the same rules for words.
+    private static func extracts(_ texts: [String], _ query: String) throws -> [String] {
+        var result = texts.map { String($0.prefix(80)) }
+        guard !texts.isEmpty else { return result }
+        let small = try Connection(path: ":memory:")
+        try small.execute("CREATE VIRTUAL TABLE t USING fts5(text, tokenize='\(WorkspaceSchema.tokenizer)'); BEGIN")
+        for (index, text) in texts.enumerated() { try small.run("INSERT INTO t(rowid, text) VALUES (?, ?)", index, text.utf8.count > 100_000 ? String(text.prefix(100_000)) : text) }
+        try small.each("SELECT rowid, snippet(t, 0, '«', '»', '…', 14) FROM t WHERE t MATCH ?", [query]) { result[$0.int(0)] = $0.text(1) }
+        return result
     }
     /// `select` gives the title, the date and the conversation to open.
     private func hits(_ query: String, _ kind: SearchHit.Kind, table: String, select: String, weights: String, boost: Double, limit: Int, now: Date) throws -> [Scored] {

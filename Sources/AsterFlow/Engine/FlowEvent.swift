@@ -33,6 +33,9 @@ public struct StepReport: Sendable, Hashable {
     public var title: String
     public var outcome: StepOutcome
     public var timing: StepTiming
+    public init(number: Int, step: FlowStep, title: String, outcome: StepOutcome, timing: StepTiming) {
+        self.number = number; self.step = step; self.title = title; self.outcome = outcome; self.timing = timing
+    }
 }
 
 /// Something only the person can settle.
@@ -40,6 +43,7 @@ public struct FlowQuestion: Sendable, Hashable, Identifiable {
     public var id = UUID()
     public var text: String
     public var options: [String]
+    public init(id: UUID = UUID(), text: String, options: [String]) { self.id = id; self.text = text; self.options = options }
 }
 public enum FlowAnswer: Sendable, Hashable {
     case option(Int)
@@ -54,6 +58,7 @@ public struct FlowResult: Sendable, Hashable {
     /// For the person, in one line.
     public var message: String
     public var record: RunRecord
+    public init(status: RunStatus, message: String, record: RunRecord) { self.status = status; self.message = message; self.record = record }
 }
 
 public enum FlowEvent: Sendable, Hashable {

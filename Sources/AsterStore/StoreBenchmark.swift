@@ -22,8 +22,8 @@ public enum StoreBenchmark {
         results.append(try await Benchmark.measure("Abrir una conversación de \(min(5000, messages)) mensajes", count: samples, budgetMS: 100, note: "Los 60 últimos, uno de cada cinco con llamadas a herramientas. No incluye pintarlos.") {
             guard try await store.messages(in: long.id, limit: 60, before: nil).count == min(60, messages) else { throw AsterError(.internalError, L("La medida no ha encontrado sus datos.")) }
         })
-        // Rare, common, several words, a beginning and the word that is almost everywhere.
-        for (name, query) in [("palabra rara", "palabra4999"), ("varias palabras", "palabra12 palabra40"), ("principio de palabra", "palabra1"), ("palabra muy común", "de")] {
+        let word = Generator.word
+        for (name, query) in [("palabra rara", word(4990)), ("dos palabras", word(12) + " " + word(40)), ("dos letras", String(word(3).prefix(2))), ("cuatro letras", String(word(3).prefix(4))), ("palabra muy común", "de")] {
             results.append(try await Benchmark.measure("Buscar: \(name)", count: max(20, samples / 4), budgetMS: 50, note: "Los 30 mejores con extracto. \(size).") { _ = try await store.search(query, limit: 30) })
         }
         results.append(try await Benchmark.measure("Listar 200 conversaciones", count: samples, note: size + ".") { _ = try await store.conversations(kind: nil, project: nil, archived: false, limit: 200, before: nil) })
@@ -65,6 +65,16 @@ public enum StoreBenchmark {
     private struct Generator {
         private var state: UInt64
         private static let common = ["de", "la", "que", "el", "en", "y", "a", "los", "se", "del", "las", "un", "por", "con", "no", "una", "su", "para", "es", "al"]
+        private static let syllables = ["ca", "me", "to", "ri", "pre", "su", "lo", "na", "ción", "vi", "des", "par", "te", "ga", "fo", "mun", "der", "li", "sa", "bro", "que", "ñe", "ma", "ti", "ro", "con", "pu", "ja", "cen", "do"]
+        /// The n-th most used word of an invented vocabulary of 5,000.
+        static func word(_ rank: Int) -> String {
+            var word = ""
+            for (position, step) in [7, 11, 17, 23].prefix(2 + rank % 3).enumerated() {
+                let index: Int = rank * step + rank / 30 + position
+                word += syllables[index % syllables.count]
+            }
+            return word
+        }
         init(seed: UInt64) { state = seed }
         private mutating func next() -> Double {
             state = state &* 6364136223846793005 &+ 1442695040888963407
@@ -77,7 +87,7 @@ public enum StoreBenchmark {
                 let value = next()
                 if value < 0.45 { text += Self.common[Int(value / 0.45 * 20)] } else {
                     let rank = next()
-                    text += "palabra\(Int(rank * rank * rank * 5000))"
+                    text += Self.word(Int(rank * rank * rank * 5000))
                 }
             }
             return text

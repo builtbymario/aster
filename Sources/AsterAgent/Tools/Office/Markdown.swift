@@ -1,16 +1,21 @@
 import Foundation
 
 /// The Markdown models write, as blocks a document writer can use.
-enum Markdown {
-    struct Run: Equatable { var text: String; var bold = false; var italic = false; var strike = false; var code = false; var link: String? }
-    enum Block: Equatable {
+public enum Markdown {
+    public struct Run: Sendable, Hashable {
+        public var text: String
+        public var bold = false, italic = false, strike = false, code = false
+        /// Only http, https and mailto targets.
+        public var link: String?
+    }
+    public enum Block: Sendable, Hashable {
         case heading(Int, [Run]), paragraph([Run]), quote([Run]), code(String), rule
         /// `list` tells one numbered list from the next; `start` is its first number.
         case item(level: Int, ordered: Bool, list: Int, start: Int, [Run])
         case table([[Run]], [[[Run]]])
     }
 
-    static func blocks(_ text: String) -> [Block] {
+    public static func blocks(_ text: String) -> [Block] {
         var result: [Block] = [], paragraph: [String] = [], indents: [Int] = [], list = 0, item: (level: Int, ordered: Bool, start: Int, text: [String])?, inList = false
         let lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).map { $0.replacingOccurrences(of: "\t", with: "    ") }
         func trim(_ line: String) -> String { line.trimmingCharacters(in: .whitespaces) }

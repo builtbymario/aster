@@ -76,13 +76,16 @@ extension WorkspaceDatabase {
     /// Moves the log into the main file, for example before copying it.
     public func checkpoint() async throws { try await database.onWriter { try $0.execute("PRAGMA wal_checkpoint(TRUNCATE)") } }
 
-    /// Reads the whole file and returns the problems found; empty when it is sound.
+    /// Reads the whole file and returns the problems found; empty when it is sound. With problems, the
+    /// next `open` repairs the file or sets it aside.
     public func verifyIntegrity() async throws -> [String] {
-        try await database.onWriter { db in
+        let url = database.url
+        return try await database.onWriter { db in
             var problems = try DatabaseFile.problems(db)
             for table in try DatabaseFile.searchTables(db) {
                 do { try db.execute("INSERT INTO \(table)(\(table), rank) VALUES('integrity-check', 1)") } catch { problems.append("\(table): \(error)") }
             }
+            if let url, !problems.isEmpty { DatabaseFile.requestCheck(url) }
             return problems
         }
     }

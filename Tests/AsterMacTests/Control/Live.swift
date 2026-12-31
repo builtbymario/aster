@@ -1,8 +1,10 @@
 import AppKit
 import AsterFlow
 import AsterKit
+import AsterPolicy
 import Foundation
 import os
+import Testing
 @testable import AsterMac
 
 /// Shared tools of the live tests.
@@ -87,6 +89,39 @@ enum Live {
         add(BenchmarkResult(name: "Ventana conocida, releída entera (\(app))", milliseconds: whole))
         add(BenchmarkResult(name: "Ventana conocida, incremental (\(app))", milliseconds: known, budgetMS: 15, note: "tras 330 ms sin mirar; comprueba una parte"))
         add(BenchmarkResult(name: "Ventana conocida, sin cambios (\(app))", milliseconds: repeated, note: "respuesta de la caché"))
+    }
+
+    /// Says yes to what the policy asks: here the test is the person.
+    private struct Yes: ApprovalCenter { func ask(_ request: ApprovalRequest) async -> ApprovalDecision { .allowOnce } }
+    private static let engine = FlowEngine(driver: desktop, gate: PolicyEngine(), approvals: Yes())
+    private static let commands = OSAllocatedUnfairLock<[(understand: Double, whole: Double, passed: Bool)]>(initialState: [])
+
+    /// Runs one command and checks the final state by itself, without trusting what the engine reports.
+    static func command(_ text: String, cold: Bool = false, _ check: @escaping () async throws -> Bool) async {
+        let start = ContinuousClock.now
+        var first: Double?, understood = 0.0, outcome = "sin final", steps: [String] = []
+        for await event in engine.run(text) {
+            switch event {
+            case .understood(let source, let ms): understood = ms; steps.append("\(source.rawValue) \(String(format: "%.2f", ms)) ms")
+            case .stepStarted: if first == nil { first = (ContinuousClock.now - start).milliseconds }
+            case .stepFinished(let report): steps.append("\(report.title): \(report.outcome) [mirar \(Int(report.timing.find)) actuar \(Int(report.timing.act)) comprobar \(Int(report.timing.verify))]")
+            case .question(let question): steps.append("pregunta: \(question.text)"); engine.answer(.cancel)
+            case .handOff(let reason): steps.append("cede: \(reason)"); engine.stop()
+            case .paused: steps.append("en pausa"); engine.resume()
+            case .finished(let result): outcome = "\(result.status.rawValue): \(result.message)"
+            default: break
+            }
+        }
+        let whole = (ContinuousClock.now - start).milliseconds
+        let passed = (try? await check()) ?? false
+        print("COMMAND \(passed ? "OK" : "FALLO") «\(text)» \(String(format: "%.1f", whole)) ms, primer paso a \(String(format: "%.1f", first ?? -1)) ms | \(outcome) | \(steps.joined(separator: " · "))")
+        if !passed { if let shot = try? await desktop.snapshot(of: nil, options: .init()) { dump(shot) }; try? await shoot("fallo-orden-\(commands.withLock { $0.count })") }
+        if !cold { commands.withLock { $0.append((understood, whole, passed)) } }
+        #expect(passed, "\(text): \(outcome)")
+    }
+    static func reportCommands() {
+        let all = commands.withLock { $0 }
+        add(BenchmarkResult(name: "Orden entera sin modelo, del texto al resultado comprobado", milliseconds: all.map(\.whole), note: "\(all.filter(\.passed).count) de \(all.count) correctas; órdenes distintas, una vez cada una; sin contar abrir una app cerrada"))
     }
 
     static func reportTarget(_ file: URL, name: String, note: String) throws {

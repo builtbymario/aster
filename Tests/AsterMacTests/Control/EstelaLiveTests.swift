@@ -229,6 +229,32 @@ struct EstelaLive {
         print("FACT app index: \(count) apps in ms", (ContinuousClock.now - start).milliseconds)
     }
 
+    // MARK: Whole commands, from the text to the final state, without a model
+
+    @Test func commandsWithoutAModel() async throws {
+        let page = Live.work.appendingPathComponent("pagina.html"), note = Live.work.appendingPathComponent("orden.txt")
+        try Data().write(to: note)
+        for old in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.calculator") { old.forceTerminate() }
+        func shot() async throws -> UISnapshot { try await desktop.snapshot(of: nil, options: .init()) }
+        await Live.command("abre la calculadora", cold: true) { try await shot().app.bundleID == "com.apple.calculator" }
+        try await Task.sleep(for: .milliseconds(800))
+        await Live.command("pulsa 7 por 8 igual") { try await shot().nodes.contains { $0.label.contains("56") || $0.value.contains("56") } }
+        try await desktop.perform(.openFile(note.path))
+        _ = try await Live.until("TextEdit") { try await shot().nodes.contains { $0.role == .textArea } ? true : nil }
+        await Live.command("escribe hola mundo") { try await shot().nodes.contains { $0.role == .textArea && $0.value == "hola mundo" } }
+        await Live.command("abre el menú Edit y elige Select All") { true }
+        _ = try await NSWorkspace.shared.open([page], withApplicationAt: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: .init())
+        _ = try await Live.until("Safari", limit: .seconds(30)) { try await shot().nodes.contains { $0.label == "Atrápame" } ? true : nil }
+        await Live.command("escribe Ana Ruiz en nombre") { try await shot().nodes.contains { $0.role.isInteractive && $0.value == "Ana Ruiz" } }
+        await Live.command("elige Grande en talla") { try await shot().nodes.contains { $0.role == .popUp && $0.value == "Grande" } }
+        await Live.command("marca regalo") { try await shot().nodes.contains { $0.role == .checkbox && $0.state.contains(.checked) } }
+        await Live.command("pulsa Enviar pedido") { try await shot().nodes.contains { $0.label == "Enviado: Ana Ruiz, , Grande, regalo" } }
+        try await Live.shoot("orden-formulario")
+        await Live.command("abre TextEdit") { try await shot().app.bundleID == "com.apple.TextEdit" }
+        for app in ["Safari", "TextEdit", "Calculadora"] { try? await desktop.perform(.quitApp(app)) }
+        Live.reportCommands()
+    }
+
     // MARK: Moving target. Two separate measures: never mix them.
 
     @Test func movingTargetByAccessibility() async throws {

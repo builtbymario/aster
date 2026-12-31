@@ -2,10 +2,10 @@ import Foundation
 
 /// The readable part of a web page as Markdown. Scripts, menus and text the person would not see are left out:
 /// hidden text is where pages put instructions meant for a model.
-struct HTMLReader {
-    struct Page { var title = ""; var published: String?; var markdown = "" }
+public struct HTMLReader {
+    public struct Page: Sendable { public var title = ""; public var published: String?; public var markdown = "" }
 
-    static func read(_ html: String, base: URL) -> Page {
+    public static func read(_ html: String, base: URL) -> Page {
         // The main part when the page marks one and it is not a stub; otherwise the whole body.
         for scope in ["main", "article"] {
             var reader = HTMLReader(base: base, scope: scope)
@@ -126,7 +126,7 @@ struct HTMLReader {
     private mutating func close(_ name: String) {
         switch name {
         case "h1", "h2", "h3", "h4", "h5", "h6": breakBlock(); heading = 0
-        case "ul", "ol": breakBlock(); marker = nil; _ = lists.popLast()
+        case "ul", "ol": breakBlock(); marker = nil; _ = lists.popLast(); if lists.isEmpty { lastWasItem = false }
         case "li": breakBlock(); marker = nil
         case "blockquote": breakBlock(); quote = max(0, quote - 1)
         case "pre":

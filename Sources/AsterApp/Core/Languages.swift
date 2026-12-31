@@ -18,8 +18,12 @@ nonisolated enum Languages {
         let language = resolve(chosen)
         Localization.use(language: language, table: language == "es" ? [:] : table(language))
     }
+    /// The texts of the main screens, of the panels and settings, and of the modules below, each in its own file.
+    static let files = ["", "-panels", "-core"]
     static func table(_ language: String) -> [String: String] {
-        guard let url = ResourceLocator.url(language + ".json", in: "AsterApp"), let data = try? Data(contentsOf: url) else { return [:] }
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        files.reduce(into: [:]) { table, suffix in
+            guard let url = ResourceLocator.url(language + suffix + ".json", in: "AsterApp"), let data = try? Data(contentsOf: url) else { return }
+            table.merge((try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]) { first, _ in first }
+        }
     }
 }

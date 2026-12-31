@@ -24,8 +24,9 @@ public struct StoreRecovery: Sendable, Hashable {
 
 /// Opens, checks, migrates and repairs a database file.
 enum DatabaseFile {
-    /// Larger files are only checked after an error: a full check would delay every start.
-    private static let automaticCheckLimit = 128 << 20
+    /// After an abrupt end, larger files are not checked while opening: it would delay the start. An
+    /// error while using them, or `verifyIntegrity`, asks for a check at the next one.
+    private static let automaticCheckLimit = 16 << 20
 
     static func open(_ url: URL, schema: Schema, now: Date) throws -> (Connection, StoreRecovery?) {
         do {

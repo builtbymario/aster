@@ -20,6 +20,9 @@ enum WorkspaceSchema {
         }
     }
 
+    /// Words by Unicode rules, without accents: "reunion" finds "reunión".
+    static let tokenizer = "unicode61 remove_diacritics 2"
+
     /// An FTS5 index that reads its text from `table`, kept in step by triggers.
     static func searchIndex(_ table: String, _ columns: [String]) -> String {
         let list = columns.joined(separator: ", "), index = table + "_fts"
@@ -28,7 +31,7 @@ enum WorkspaceSchema {
         let add = "INSERT INTO \(index)(rowid, \(list)) VALUES (NEW.n, \(new));"
         let remove = "INSERT INTO \(index)(\(index), rowid, \(list)) VALUES ('delete', OLD.n, \(old));"
         return """
-        CREATE VIRTUAL TABLE \(index) USING fts5(\(list), content='\(table)', content_rowid='n', tokenize='unicode61 remove_diacritics 2', prefix='2 3');
+        CREATE VIRTUAL TABLE \(index) USING fts5(\(list), content='\(table)', content_rowid='n', tokenize='\(tokenizer)', prefix='2 3');
         CREATE TRIGGER \(table)_search_insert AFTER INSERT ON \(table) BEGIN \(add) END;
         CREATE TRIGGER \(table)_search_delete AFTER DELETE ON \(table) BEGIN \(remove) END;
         CREATE TRIGGER \(table)_search_update AFTER UPDATE OF \(list) ON \(table) WHEN \(changed) BEGIN \(remove) \(add) END;

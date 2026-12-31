@@ -132,7 +132,7 @@ import Testing
     }
     @Test func theBenchmarkMeasuresEverything() async throws {
         let folder = try TemporaryFolder(), results = try await StoreBenchmark.run(messages: 400, samples: 20, in: folder.url)
-        #expect(results.count == 8 && results.allSatisfy { $0.samples > 0 })
+        #expect(results.count == 9 && results.allSatisfy { $0.samples > 0 })
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path).isEmpty)
     }
 }

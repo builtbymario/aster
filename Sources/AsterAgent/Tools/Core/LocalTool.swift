@@ -6,13 +6,15 @@ import Foundation
 struct LocalTool: AgentTool {
     typealias Work = @Sendable (Arguments, ToolContext) async throws -> ToolOutput
     let spec: ToolSpec
+    let returnsExternalContent: Bool
     private let title: @Sendable (Arguments) -> String
     private let exactEffect: (@Sendable (Arguments) -> ToolEffect)?
     private let work: Work
 
     init(_ name: String, _ description: String, effect: ToolEffect, _ fields: [Field] = [],
-         exactEffect: (@Sendable (Arguments) -> ToolEffect)? = nil, title: @escaping @Sendable (Arguments) -> String, work: @escaping Work) {
+         external: Bool? = nil, exactEffect: (@Sendable (Arguments) -> ToolEffect)? = nil, title: @escaping @Sendable (Arguments) -> String, work: @escaping Work) {
         spec = ToolSpec(name: name, description: description, parameters: Schema.object(fields), effect: effect)
+        returnsExternalContent = external ?? (effect == .readExternal)
         self.title = title; self.exactEffect = exactEffect; self.work = work
     }
     func describe(_ arguments: JSONValue) -> String { title(Arguments(arguments)) }

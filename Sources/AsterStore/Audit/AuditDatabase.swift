@@ -156,6 +156,8 @@ extension AuditFilter {
 extension AuditEvent {
     /// The log records what happened, not contents: an oversized field is cut.
     fileprivate var trimmed: AuditEvent {
+        let sizes = [action, actor, target, outcome].map(\.utf8.count) + detail.values.map(\.utf8.count)
+        if detail.count <= 64, sizes.allSatisfy({ $0 <= 200 }) { return self }
         func cut(_ text: String, _ limit: Int) -> String { text.utf8.count <= limit ? text : String(text.prefix(limit)) + "…" }
         var event = self
         event.action = cut(action, 200); event.actor = cut(actor, 200); event.target = cut(target, 2000); event.outcome = cut(outcome, 500)

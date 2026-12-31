@@ -156,19 +156,26 @@ enum DocumentWriter {
     }()
 }
 
+/// Turns Markdown and a title into the bytes of one format. AsterMac adds PDF.
+public typealias DocumentExporter = @Sendable (_ markdown: String, _ title: String) async throws -> Data
+
 struct DocumentTools: Sendable {
     let access: FileAccess
+    var exporters: [String: DocumentExporter] = [:]
     var tools: [any AgentTool] {
-        [LocalTool("write_document", "Crea un documento Word (.docx), una página web (.html) o un .md a partir de Markdown: títulos, listas, tablas, negrita, código, citas y enlaces.", effect: .writeLocal,
+        [LocalTool("write_document", "Crea un documento Word (.docx), una página web (.html)\(exporters.keys.sorted().map { ", .\($0)" }.joined()) o un .md a partir de Markdown: títulos, listas, tablas, negrita, código, citas y enlaces.", effect: .writeLocal,
                    [.text("path", "Dónde guardarlo; la extensión decide el formato"), .text("markdown", "Contenido en Markdown", max: 1_000_000), Field.text("title", "Título del documento", max: 200).optional, Field.flag("overwrite", "Sustituir el archivo si existe").optional],
                    exactEffect: { access.isOwn($0.text("path")) ? .writeLocal : .writeExternal }, title: { LF("Crear el documento %@", $0.text("path")) }) { arguments, _ in
             let path = try arguments.required("path"), markdown = try arguments.required("markdown"), name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
             let title = arguments.optional("title") ?? name, data: Data
-            switch (path as NSString).pathExtension.lowercased() {
+            let kind = (path as NSString).pathExtension.lowercased()
+            switch kind {
             case "docx": data = DocumentWriter.docx(markdown, title: title)
             case "html", "htm": data = Data(DocumentWriter.html(markdown, title: title).utf8)
             case "md", "markdown": data = Data((markdown + "\n").utf8)
-            default: throw AsterError(.invalidInput, L("La ruta debe terminar en .docx, .html o .md."))
+            default:
+                guard let export = exporters[kind] else { throw AsterError(.invalidInput, LF("La ruta debe terminar en %@.", (["docx", "html", "md"] + exporters.keys.sorted()).map { "." + $0 }.joined(separator: ", "))) }
+                data = try await export(markdown, title)
             }
             let url = try await access.write(data, to: path, overwrite: arguments.flag("overwrite"))
             return ToolOutput(LF("Guardado en %@", FileAccess.display(url.path)), summary: url.lastPathComponent)

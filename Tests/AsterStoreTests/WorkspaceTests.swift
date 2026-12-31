@@ -1,4 +1,5 @@
 import AsterKit
+import CSQLite
 import Foundation
 import Testing
 @testable import AsterStore
@@ -273,8 +274,20 @@ import Testing
             try await store.save([ChatMessage(role: .user, text: "pimiento")], in: c)
             await store.close()
         }
-        try await WorkspaceDatabase.open(at: url).rebuildSearch()
+        do {
+            // A plain connection, without the protections of the store's own.
+            var raw: OpaquePointer?
+            #expect(sqlite3_open(url.path, &raw) == SQLITE_OK)
+            #expect(sqlite3_exec(raw, "UPDATE messages_fts_data SET block = x'FFFFFFFF' WHERE id > 10", nil, nil, nil) == SQLITE_OK)
+            sqlite3_close(raw)
+        }
+        do {
+            let damaged = try await WorkspaceDatabase.open(at: url)
+            #expect(try await !damaged.verifyIntegrity().isEmpty)
+            await damaged.close()
+        }
         let store = try await WorkspaceDatabase.open(at: url)
+        #expect(store.recovery == nil, "The messages were never in danger")
         #expect(try await store.search("pimiento", limit: 1).count == 1)
         #expect(try await store.verifyIntegrity().isEmpty)
     }

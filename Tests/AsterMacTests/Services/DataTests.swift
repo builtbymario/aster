@@ -93,23 +93,27 @@ private final class FakeKeychain: KeychainBackend {
 }
 
 @Suite struct ManagedPreferencesTests {
-    @Test func readsForcedValuesOneByOne() {
-        let values: [String: JSONValue] = ["organization": "Acme", "allowedProviders": ["hub"], "allowLumi": false, "maximumAutonomy": "ask", "monthlyBudgetUSD": 20, "blockedModels": "no es una lista", "retentionDays": "treinta"]
-        let reading = ManagedPreferences.reading { values[$0] }
-        #expect(reading.invalidKeys == ["blockedModels", "retentionDays"])
-        #expect(reading.policy?.organization == "Acme" && reading.policy?.allowedProviders == ["hub"] && reading.policy?.allowLumi == false)
-        #expect(reading.policy?.maximumAutonomy == .ask && reading.policy?.monthlyBudgetUSD == 20 && reading.policy?.blockedModels == nil)
-        #expect(ManagedPreferences.reading { _ in nil } == .init())
-        #expect(ManagedPreferences.reading { $0 == "allowLumi" ? "sí" : nil } == .init(policy: nil, invalidKeys: ["allowLumi"]))
+    @Test func aMistakeNeverRemovesALimit() {
+        let reading = ManagedPreferences.reading(["organization": "Acme", "allowedProviders": ["hub"], "allowLumi": "quizás", "allowMacControl": Date(), "localOnly": Data(), "blockedApps": [1, 2],
+                                                  "allowedWebHosts": 3, "maximumAutonomy": "todo", "monthlyBudgetUSD": "mucho", "retentionDays": "treinta"])
+        #expect(reading.policy?.organization == "Acme" && reading.policy?.allowedProviders == ["hub"])
+        #expect(reading.policy?.allowLumi == false && reading.policy?.allowMacControl == false && reading.policy?.localOnly == true)
+        #expect(reading.policy?.blockedApps == ["*"] && reading.policy?.allowedWebHosts == [] && reading.policy?.maximumAutonomy == .observe && reading.policy?.monthlyBudgetUSD == 0)
+        #expect(reading.policy?.retentionDays == nil, "A mistake here would erase conversations")
+        #expect(Set(reading.problems.keys) == ["allowLumi", "allowMacControl", "localOnly", "blockedApps", "allowedWebHosts", "maximumAutonomy", "monthlyBudgetUSD", "retentionDays"])
     }
-    @Test func everyFieldOfThePolicyIsRead() throws {
-        var fields: [String: JSONValue] = [:]
-        for child in Mirror(reflecting: ManagedPolicy()).children { fields[child.label ?? ""] = .null }
-        #expect(Set(ManagedPreferences.keys) == Set(fields.keys))
+    @Test func onlyOneSettingAndItIsWrong() {
+        let reading = ManagedPreferences.reading(["allowRemote": "quizás"])
+        #expect(reading.policy?.allowRemote == false && Set(reading.problems.keys) == ["allowRemote"])
     }
-    @Test func convertsPropertyListValues() {
-        #expect(ManagedPreferences.json(["a": true, "b": 3, "c": 2.5, "d": ["x"], "e": Date()] as [String: Any]) == ["a": true, "b": 3, "c": 2.5, "d": ["x"], "e": nil])
-        #expect(ManagedPreferences.json(NSNumber(value: false)) == false && ManagedPreferences.json(NSNumber(value: 0)) == 0)
+    @Test func namesInAnyCaseAndMisspelledOnes() {
+        let reading = ManagedPreferences.reading(["AllowLumi": 0, "alowRemote": false, "PayloadUUID": "x"])
+        #expect(reading.policy?.allowLumi == false && Set(reading.problems.keys) == ["alowRemote"])
+        #expect(ManagedPreferences.reading(["alowRemote": false]).policy == nil)
+        #expect(ManagedPreferences.reading([:]) == .init())
+    }
+    @Test func everyFieldOfThePolicyIsKnown() {
+        #expect(Set(ManagedPreferences.keys) == Set(Mirror(reflecting: ManagedPolicy()).children.compactMap(\.label)))
     }
     @Test func aMacWithoutProfilesHasNoPolicy() { #expect(ManagedPreferences(domain: "com.aster.tests.none").read() == .init()) }
 }
