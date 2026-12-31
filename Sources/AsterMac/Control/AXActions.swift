@@ -20,7 +20,7 @@ extension AXReader {
     func press(_ id: NodeID) async throws -> Leftover {
         if let picture = picture(id) { return .click(picture.frame.center, secondary: false) }
         let target = try target(id)
-        defer { touched(target.session) }
+        defer { touched(target.session, target.element) }
         guard !target.node.state.contains(.disabled) else { throw AsterFailure.disabled(target.node.label) }
         switch target.node.role {
         case .row, .cell: if select(target) { return .done }
@@ -33,14 +33,14 @@ extension AXReader {
     func showMenu(_ id: NodeID) async throws -> Leftover {
         if let picture = picture(id) { return .click(picture.frame.center, secondary: true) }
         let target = try target(id)
-        defer { touched(target.session) }
+        defer { touched(target.session, target.element) }
         return try await perform("AXShowMenu", on: target) ? .done : .click(try visiblePoint(target), secondary: true)
     }
 
     func focus(_ id: NodeID) throws -> Leftover {
         if let picture = picture(id) { return .click(picture.frame.center, secondary: false) }
         let target = try target(id)
-        defer { touched(target.session) }
+        defer { touched(target.session, target.element) }
         return hold(target) ? .done : .click(try visiblePoint(target), secondary: false)
     }
 
@@ -108,7 +108,7 @@ extension AXReader {
 
     func setValue(_ id: NodeID, _ text: String) async throws -> Leftover {
         let target = try target(id)
-        defer { touched(target.session) }
+        defer { touched(target.session, target.element) }
         let name = target.node.label
         guard target.node.role != .secureField else { throw AsterFailure.password }
         guard !target.node.state.contains(.disabled) else { throw AsterFailure.disabled(name) }

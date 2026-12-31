@@ -42,6 +42,14 @@ enum Live {
         throw Late(description: "no llegó: \(what) \(last.map { "(\($0))" } ?? "")")
     }
 
+    /// Quits politely and waits until the app is gone, so that the next launch is a real one.
+    static func close(_ name: String, _ bundleID: String) async throws {
+        try? await desktop.perform(.quitApp(name))
+        let end = ContinuousClock.now + .seconds(10)
+        while !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .milliseconds(500))
+    }
+
     static func launchBanco(_ arguments: [String]) async throws {
         for old in NSRunningApplication.runningApplications(withBundleIdentifier: "com.aster.banco") { old.forceTerminate() }
         try await Task.sleep(for: .milliseconds(300))
@@ -78,17 +86,25 @@ enum Live {
         }
         let reader = AXReader(hub: EventHub())
         for _ in 0..<3 { _ = try await reader.snapshot(of: ref, options: .init(budget: .seconds(2))) }
+        var sent = 0
         for _ in 0..<20 {
             try await Task.sleep(for: .milliseconds(330))
+            let before = await reader.messages(pid: ref.pid)
             known.append(try await clock.measure { _ = try await reader.snapshot(of: ref, options: .init()) }.milliseconds)
-            repeated.append(try await clock.measure { _ = try await reader.snapshot(of: ref, options: .init()) }.milliseconds)
+            sent += await reader.messages(pid: ref.pid) - before
         }
-        for _ in 0..<10 { whole.append(try await reader.fullPass(ref)) }
+        var silent = 0
+        for _ in 0..<10 {
+            whole.append(try await reader.fullPass(ref))
+            let before = await reader.messages(pid: ref.pid)
+            repeated.append(try await clock.measure { _ = try await reader.snapshot(of: ref, options: .init()) }.milliseconds)
+            if await reader.messages(pid: ref.pid) == before { silent += 1 }
+        }
         await reader.releaseAll()
         add(BenchmarkResult(name: "Ventana nueva (\(app))", milliseconds: cold, note: "\(nodes) nodos, \(messages) mensajes, \(truncated) cortadas"))
         add(BenchmarkResult(name: "Ventana conocida, releída entera (\(app))", milliseconds: whole))
-        add(BenchmarkResult(name: "Ventana conocida, incremental (\(app))", milliseconds: known, budgetMS: 15, note: "tras 330 ms sin mirar; comprueba una parte"))
-        add(BenchmarkResult(name: "Ventana conocida, sin cambios (\(app))", milliseconds: repeated, note: "respuesta de la caché"))
+        add(BenchmarkResult(name: "Ventana conocida, incremental (\(app))", milliseconds: known, budgetMS: 15, note: "tras 330 ms sin mirar; relee solo una parte: \(sent / 20) mensajes de media, tope de 6 ms"))
+        add(BenchmarkResult(name: "Ventana recién leída, pedida otra vez (\(app))", milliseconds: repeated, note: "\(silent) de 10 sin ningún mensaje a la app"))
     }
 
     /// Says yes to what the policy asks: here the test is the person.
@@ -113,7 +129,8 @@ enum Live {
             }
         }
         let whole = (ContinuousClock.now - start).milliseconds
-        let passed = (try? await check()) ?? false
+        // Both must hold: the engine says that it worked, and the screen agrees.
+        let isDone = outcome.hasPrefix("completed"), passed = ((try? await check()) ?? false) && isDone
         print("COMMAND \(passed ? "OK" : "FALLO") «\(text)» \(String(format: "%.1f", whole)) ms, primer paso a \(String(format: "%.1f", first ?? -1)) ms | \(outcome) | \(steps.joined(separator: " · "))")
         if !passed { if let shot = try? await desktop.snapshot(of: nil, options: .init()) { dump(shot) }; try? await shoot("fallo-orden-\(commands.withLock { $0.count })") }
         let heard = understood

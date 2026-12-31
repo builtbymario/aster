@@ -149,6 +149,7 @@ public final class MacDesktop: DesktopDriver {
         guard let path else { throw AsterFailure.appMissing(name) }
         let id = try await launch(URL(fileURLWithPath: path))
         guard await FrontWait.wait(for: id, limit: .seconds(10)) else { throw AsterFailure.hung(installed?.name ?? name) }
+        await reader.follow(FrontApp.current())
     }
     private func launch(_ url: URL) async throws -> String {
         let configuration = NSWorkspace.OpenConfiguration()
@@ -201,6 +202,7 @@ public final class MacDesktop: DesktopDriver {
             }
         }
         if let id { _ = await FrontWait.wait(for: id, limit: .seconds(5)) }
+        await reader.follow(FrontApp.current())
     }
 
     /// Asks the app to quit, so it can offer to save. It may stay open with that question.
@@ -214,7 +216,7 @@ public final class MacDesktop: DesktopDriver {
     }
 }
 
-/// Waits for an app to come to the front, told by the system instead of asking again and again.
+/// Waits for an app to come to the front.
 private enum FrontWait {
     static func wait(for bundleID: String, limit: Duration) async -> Bool {
         let shot = OneShot<Bool>(), center = NSWorkspace.shared.notificationCenter
@@ -223,9 +225,15 @@ private enum FrontWait {
             if app?.bundleIdentifier == bundleID { shot.resolve(true) }
         })
         defer { center.removeObserver(token.raw) }
-        if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID { return true }
-        if await shot.wait(limit, else: false) { return true }
-        return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
+        // The notification can come late or not at all while the Mac is busy opening an app.
+        let looking = Task {
+            while !Task.isCancelled {
+                if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID { return shot.resolve(true) }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        defer { looking.cancel() }
+        return await shot.wait(limit, else: false)
     }
 }
 /// An observer token: an opaque object that is only given back to its notification center.
@@ -246,7 +254,7 @@ private final class Watch: Sendable {
     /// Brings what runs in line with whether somebody listens.
     func update() {
         let hub = hub, reader = reader
-        state.withLock { state in
+        let isStarting = state.withLock { state -> Bool in
             if hub.isActive, state.tokens.isEmpty {
                 let center = NSWorkspace.shared.notificationCenter
                 state.tokens = [Token(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: nil) { note in
@@ -254,12 +262,19 @@ private final class Watch: Sendable {
                     hub.send(.appActivated(ref))
                     Task { await reader.follow(ref) }
                 })]
-                state.person = PersonWatch { hub.send(.personActed) }
+                return true
             } else if !hub.isActive, !state.tokens.isEmpty {
                 state.tokens.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0.raw) }
                 state = State()
             }
+            return false
         }
         Task { await reader.follow(FrontApp.current()) }
+        guard isStarting else { return }
+        // Asking the system for the tap may take a while: the other events do not wait for it.
+        DispatchQueue.global(qos: .userInitiated).async { [state] in
+            let person = PersonWatch { hub.send(.personActed) }
+            state.withLock { if !$0.tokens.isEmpty { $0.person = person } }
+        }
     }
 }

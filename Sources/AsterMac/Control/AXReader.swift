@@ -15,46 +15,71 @@ actor AXReader {
     /// The app whose changes subscribers of `events()` receive.
     private var followed: pid_t?
     private var lastDelivery = ContinuousClock.now
+    /// What the subscribers already know. A look by somebody else may find the change first.
+    private var announced: (revision: UInt64?, window: AXElement?) = (nil, nil)
+    private var lookout: Task<Void, Never>?
     private var releaser: Task<Void, Never>?
     /// Text found by recognition: where to click for each number.
     private var pictures: [NodeID: UINode] = [:]
     /// How a refresh of a known window divides its time.
     static let slice = Duration.milliseconds(6), freshness = Duration.milliseconds(300)
+    /// An app may be busy for a moment, above all while it opens. Past this, it is hung.
+    static let patience = Duration.seconds(1)
 
     init(hub: EventHub) { self.hub = hub; AXElement.setProcessTimeout(0.25) }
 
     // MARK: Snapshot
 
-    func snapshot(of ref: AppRef, options: SnapshotOptions) throws -> UISnapshot { try snapshot(of: ref, options: options, isRetry: false) }
-
-    private func snapshot(of ref: AppRef, options: SnapshotOptions, isRetry: Bool) throws -> UISnapshot {
-        let clock = ContinuousClock(), deadline = clock.now + options.budget
+    func snapshot(of ref: AppRef, options: SnapshotOptions) throws -> UISnapshot {
         let session = try open(ref)
-        sortMail()
-        do {
-            try locate(session)
-            guard let window = session.window else { return remember(UISnapshot(app: ref, revision: 0), session, menus: false) }
-            let tree = session.tree(for: window, visibleOnly: options.visibleOnly, registry: &registry)
-            let isFresh = session.isWatched && tree.isSettled && tree.checked.map { clock.now - $0 < Self.freshness } ?? false
-            if !isFresh { _ = try tree.refresh(until: deadline, slice: Self.slice, limit: options.maximumNodes, focused: session.focused, registry: &registry) }
-            var nodes = tree.nodes, complete = !tree.isTruncated
-            for open in session.openMenus { nodes += open.nodes }
-            if options.includeMenus {
-                let menus = try session.menus.nodes(until: deadline, registry: &registry)
-                nodes += menus.nodes; complete = complete && menus.complete
-            }
-            let root = tree.root.node
-            return remember(UISnapshot(app: ref, window: root.label, windowFrame: root.frame, url: tree.url, nodes: nodes,
-                                       focused: tree.nodes.first { $0.state.contains(.focused) }?.id, truncated: !complete), session, menus: options.includeMenus)
-        } catch {
-            // The window closed while reading: look once more for the one now in front.
-            if error == .gone, let window = session.window {
+        var isSecondLook = false
+        return try patiently(session) { () throws(AXFault) -> UISnapshot in
+            do { return try look(session, options) } catch {
+                guard error == .gone, let window = session.window else { throw error }
+                // The window closed while reading: look once more for the one now in front.
                 session.drop(window)
-                return isRetry ? remember(UISnapshot(app: ref), session, menus: false) : try snapshot(of: ref, options: options, isRetry: true)
+                if isSecondLook { return remember(UISnapshot(app: ref), session, menus: false) }
+                isSecondLook = true
+                return try look(session, options)
             }
-            if error == .unresponsive, !AXIsProcessTrusted() { throw AsterFailure.noAccess }
-            throw AsterFailure.from(error, app: ref.name)
         }
+    }
+
+    /// Asks again while the app is only busy. An app that used up its patience gets one try each time
+    /// until it answers.
+    private func patiently<Value>(_ session: AXSession, _ body: () throws(AXFault) -> Value) throws -> Value {
+        let end = ContinuousClock.now + Self.patience
+        while true {
+            do { let value = try body(); session.isStalled = false; return value } catch {
+                guard error == .unresponsive else { throw AsterFailure.from(error, app: session.ref.name) }
+                guard AXIsProcessTrusted() else { throw AsterFailure.noAccess }
+                guard !session.isStalled, ContinuousClock.now < end else { session.isStalled = true; throw AsterFailure.hung(session.ref.name) }
+                // An app that is still opening refuses at once instead of running out of time.
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+        }
+    }
+
+    private func look(_ session: AXSession, _ options: SnapshotOptions) throws(AXFault) -> UISnapshot {
+        let clock = ContinuousClock(), start = clock.now, deadline = start + options.budget
+        sortMail()
+        try locate(session)
+        guard let window = session.window else { return remember(UISnapshot(app: session.ref, revision: 0), session, menus: false) }
+        let tree = session.tree(for: window, visibleOnly: options.visibleOnly, registry: &registry)
+        // Right after an action the last look may be older than its effect, however recent it is.
+        let isCalm = session.lastAction.map { start - $0 > .seconds(1) } ?? true
+        let isFresh = isCalm && session.isWatched && tree.isSettled && tree.checked.map { start - $0 < Self.freshness } ?? false
+        if !isFresh { _ = try tree.refresh(until: deadline, slice: Self.slice, limit: options.maximumNodes, focused: session.focused, registry: &registry) }
+        var nodes = tree.nodes, complete = !tree.isTruncated
+        for open in session.openMenus { nodes += open.nodes }
+        if options.includeMenus {
+            // Asked for by name and then kept for a while: cut short, a command would seem not to exist.
+            let menus = try session.menus.nodes(until: max(deadline, clock.now + .milliseconds(1500)), registry: &registry)
+            nodes += menus.nodes; complete = complete && menus.complete
+        }
+        let root = tree.root.node
+        return remember(UISnapshot(app: session.ref, window: root.label, windowFrame: root.frame, url: tree.url, nodes: nodes,
+                                   focused: tree.nodes.first { $0.state.contains(.focused) }?.id, truncated: !complete), session, menus: options.includeMenus)
     }
 
     /// Gives the answer a revision: the same one while its contents are the same.
@@ -133,7 +158,7 @@ actor AXReader {
         return holds
     }
     /// Leaves every app as it was. Call it before quitting.
-    func releaseAll() { for session in sessions.values { session.stopWatching(); session.restWebContent() }; sessions = [:] }
+    func releaseAll() { lookout?.cancel(); for session in sessions.values { session.stopWatching(); session.restWebContent() }; sessions = [:] }
 
     // MARK: Notifications
 
@@ -182,14 +207,16 @@ actor AXReader {
 
     /// Starts or stops sending the front app's changes to the subscribers.
     func follow(_ ref: AppRef?) {
+        guard let ref, hub.isActive else { followed = nil; lookout?.cancel(); mailbox.onMail(nil); return }
+        guard followed != ref.pid else { return }
         followed = nil
-        guard let ref, hub.isActive else { mailbox.onMail(nil); return }
         mailbox.onMail { [weak self] in
             guard let self else { return }
             Task(priority: .userInitiated) { await self.deliver() }
         }
         followed = ref.pid
-        _ = try? open(ref)
+        let session = try? open(ref)
+        announced = (session?.latest[false]?.revision, session?.window)
     }
 
     /// Reads what the notifications announced and tells the subscribers, at most about 40 times a second.
@@ -198,14 +225,29 @@ actor AXReader {
         if pause > .zero { try? await Task.sleep(for: pause) }
         lastDelivery = .now
         guard let pid = followed, let session = sessions[pid] else { _ = mailbox.take(); return }
-        let window = session.window, known = session.latest[false]?.revision
-        sortMail()
-        try? locate(session)
-        if session.window != window { hub.send(.windowChanged(session.ref)) }
-        // Without a snapshot to compare with, a notification is itself the change.
-        guard known != nil else { revision += 1; hub.send(.contentsChanged(session.ref, revision: revision)); return }
-        guard let snapshot = try? snapshot(of: session.ref, options: SnapshotOptions(budget: .milliseconds(40))) else { return }
-        if snapshot.revision != known { hub.send(.contentsChanged(session.ref, revision: snapshot.revision)) }
+        // A busy app is looked at again with its next notification.
+        guard let snapshot = try? look(session, SnapshotOptions(budget: .milliseconds(40))) else { return }
+        if session.window != announced.window {
+            if announced.window != nil { hub.send(.windowChanged(session.ref)) }
+            announced.window = session.window
+        }
+        if snapshot.revision != announced.revision {
+            announced.revision = snapshot.revision
+            hub.send(.contentsChanged(session.ref, revision: snapshot.revision))
+        }
+    }
+
+    /// Many apps change without a notification. For a moment after an action the driver looks by
+    /// itself, so that whoever waits for an event does not wait for nothing.
+    private func lookAround() {
+        lookout?.cancel()
+        lookout = Task(priority: .userInitiated) { [weak self] in
+            for pause in [10, 25, 25, 40, 60, 90, 140, 200, 300] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                guard !Task.isCancelled else { return }
+                await self?.deliver()
+            }
+        }
     }
 
     // MARK: Lookup
@@ -217,10 +259,11 @@ actor AXReader {
         guard let element = registry.element(id), let session = sessions[element.pid] ?? sessions.values.first(where: { $0.tree?.entry(element) != nil || $0.openMenus.contains { $0.nodes.contains { $0.id == id } } })
         else { throw AsterFailure.gone }
         session.lastUse = .now; session.startWatching(mailbox); scheduleRelease()
-        let reply = element.read(AXRoles.core)
-        if let fault = AXFault(reply.error) {
+        let reply = try patiently(session) { () throws(AXFault) -> AXReply in
+            let reply = element.read(AXRoles.core)
+            guard let fault = AXFault(reply.error) else { return reply }
             if fault == .gone { session.allTrees.forEach { _ = $0.mark(element, .removed) }; registry.forget(element) }
-            throw AsterFailure.from(fault, app: session.ref.name)
+            throw fault
         }
         var node = UINode(id: id, role: AXRoles.role(reply.string("AXRole"), reply.string("AXSubrole")))
         if node.role == .textField, reply.isUnknown("AXSubrole") { node.role = .secureField }
@@ -232,8 +275,15 @@ actor AXReader {
     }
     func session(of ref: AppRef) throws -> AXSession { try open(ref) }
 
-    /// The app was operated: read the whole window again next time, whatever it announces.
-    func touched(_ session: AXSession) { session.tree?.needsFullPass = true; session.isLocated = false }
+    /// The app was operated: read the whole window again, whatever it announces, and the control first.
+    func touched(_ session: AXSession, _ element: AXElement? = nil) {
+        session.lastAction = .now; session.isLocated = false
+        session.tree?.needsFullPass = true
+        if let element { session.tree?.watchClosely(element) }
+        guard hub.isActive else { return }
+        follow(session.ref)
+        lookAround()
+    }
 
     func remember(pictures nodes: [UINode]) -> [UINode] {
         // The same text in the same place keeps its number.

@@ -120,12 +120,15 @@ app.setActivationPolicy(.regular)
 let form = Form(), grid = Grid()
 let isTarget = CommandLine.arguments.dropFirst().first == "target" && CommandLine.arguments.count > 3
 app.delegate = isTarget ? grid : form
-let bar = NSMenu(), first = NSMenuItem(), tools = NSMenuItem(), menu = NSMenu(title: "Herramientas"), sub = NSMenu(title: "Exportar")
+let bar = NSMenu(), first = NSMenuItem(), edit = NSMenuItem(), tools = NSMenuItem(), menu = NSMenu(title: "Herramientas"), sub = NSMenu(title: "Exportar")
 first.submenu = NSMenu(title: "Banco"); first.submenu?.addItem(withTitle: "Salir de Banco", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+edit.submenu = NSMenu(title: "Edición")
+edit.submenu?.addItem(withTitle: "Deshacer", action: Selector(("undo:")), keyEquivalent: "z")
+edit.submenu?.addItem(withTitle: "Seleccionar todo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
 menu.autoenablesItems = false
 menu.addItem(withTitle: "Contar…", action: #selector(Form.command), keyEquivalent: "k").target = form
 menu.addItem(withTitle: "Prohibido", action: nil, keyEquivalent: "").isEnabled = false
 let export = menu.addItem(withTitle: "Exportar", action: nil, keyEquivalent: ""); export.submenu = sub
 sub.addItem(withTitle: "Como PDF…", action: #selector(Form.command), keyEquivalent: "P").target = form
-tools.submenu = menu; bar.addItem(first); bar.addItem(tools); app.mainMenu = bar
+tools.submenu = menu; bar.addItem(first); bar.addItem(edit); bar.addItem(tools); app.mainMenu = bar
 app.run()

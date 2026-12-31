@@ -68,6 +68,9 @@ final class WindowTree {
     var isSettled: Bool { urgent.isEmpty && unread.isEmpty && !needsFullPass && !changed }
     func entry(_ element: AXElement) -> Entry? { entries[element] }
 
+    /// Reads this control first in the next refreshes: it was just operated.
+    func watchClosely(_ element: AXElement) { entries[element]?.restless = 40 }
+
     func mark(_ element: AXElement, _ change: Change) -> Bool {
         guard let entry = entries[element] else { return false }
         switch change {

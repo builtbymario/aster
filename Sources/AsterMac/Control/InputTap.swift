@@ -10,6 +10,8 @@ final class InputTap: Sendable {
         struct Running { let port: CFMachPort, loop: CFRunLoop }
         let handler: Handler
         let running = OSAllocatedUnfairLock<Running?>(uncheckedState: nil)
+        /// Nobody waits for the tap any more.
+        let isAbandoned = OSAllocatedUnfairLock(initialState: false)
         init(_ handler: @escaping Handler) { self.handler = handler }
     }
     private let context: Context
@@ -32,12 +34,17 @@ final class InputTap: Sendable {
             CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, port, 0), .defaultMode)
             context.running.withLockUnchecked { $0 = .init(port: port, loop: loop) }
             ready.signal()
+            guard !context.isAbandoned.withLock({ $0 }) else { CFMachPortInvalidate(port); return }
             CFRunLoopRun()
             CFMachPortInvalidate(port)
         }
         thread.name = "aster.input"; thread.qualityOfService = .userInteractive
-        thread.start(); ready.wait()
-        guard context.running.withLockUnchecked({ $0 != nil }) else { return nil }
+        thread.start()
+        // The system may hold the request while it decides about the permission.
+        guard ready.wait(timeout: .now() + 2) == .success, context.running.withLockUnchecked({ $0 != nil }) else {
+            context.isAbandoned.withLock { $0 = true }
+            return nil
+        }
         self.context = context
     }
     deinit { context.running.withLockUnchecked { if let running = $0 { CFRunLoopStop(running.loop) } } }

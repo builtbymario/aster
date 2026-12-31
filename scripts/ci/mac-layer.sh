@@ -9,7 +9,7 @@ export ASTER_SCOPE=mac NSUnbufferedIO=YES
 limited() {
   local seconds=$1 command guard status=0; shift
   "$@" & command=$!
-  ( sleep "$seconds"; echo "error: still running after $seconds s: $*"
+  ( sleep "$seconds" || exit 0; echo "error: still running after $seconds s: $*"
     for process in $(pgrep -f 'swiftpm-testing-helper|xctest'); do sample "$process" 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | grep -E 'Thread_|Aster' | cut -c1-200 | head -120; done
     pkill -f 'swiftpm-testing-helper|xctest'; kill "$command" ) 2>/dev/null & guard=$!
   wait "$command" || status=$?

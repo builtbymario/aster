@@ -15,6 +15,9 @@ final class AXSession {
     /// Menus open right now, with their items.
     var openMenus: [(menu: AXElement, nodes: [UINode])] = []
     var lastUse = ContinuousClock.now
+    var lastAction: ContinuousClock.Instant?
+    /// It ran out of patience and has not answered since.
+    var isStalled = false
     /// The last answers, returned again while nothing changes.
     var latest: [Bool: UISnapshot] = [:]
     private var switchedOn: String?

@@ -15,7 +15,7 @@ struct EstelaLive {
 
     @Test func controlsOfAKnownApp() async throws {
         try await Live.launchBanco(["form"])
-        let first = try await Live.until("ventana de Banco") { let s = try await desktop.snapshot(of: nil, options: .init()); return s.app.bundleID == "com.aster.banco" && s.nodes.count > 12 ? s : nil }
+        let first = try await Live.until("ventana de Banco") { let s = try await desktop.snapshot(of: nil, options: .init(budget: .seconds(1))); return s.app.bundleID == "com.aster.banco" && s.nodes.count > 12 ? s : nil }
         Live.dump(first)
         #expect(first.window == "Banco"); #expect(!first.truncated)
         let rows = first.nodes.filter { $0.role == .row }.count
@@ -103,21 +103,30 @@ struct EstelaLive {
 
     @Test func eventsArriveAndIgnoreOurOwn() async throws {
         try await Live.launchBanco(["form"])
-        let log = Live.EventLog(), task = Task { for await event in desktop.events() { log.add(event) } }
+        print("FACT may listen \(CGPreflightListenEventAccess()), may post \(CGPreflightPostEventAccess()), screen \(CGPreflightScreenCaptureAccess())")
+        let direct = Live.EventLog(), tapStart = ContinuousClock.now, tap = InputTap([.keyDown]) { _, _ in direct.add(.personActed) }
+        print("FACT own tap \(tap == nil ? "refused" : "ready") in ms", (ContinuousClock.now - tapStart).milliseconds)
+        let log = Live.EventLog(), streamStart = ContinuousClock.now, events = desktop.events()
+        print("FACT events() returned in ms", (ContinuousClock.now - streamStart).milliseconds)
+        let task = Task { for await event in events { log.add(event) } }
         let button = try await Live.until("Avisarme") { try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.label == "Avisarme" } }
         try await Task.sleep(for: .milliseconds(200)); log.clear()
         try await desktop.perform(.press(button.id)); try await desktop.perform(.click(button.frame.center, count: 1, secondary: false)); try await desktop.perform(.key(KeyChord("tab")))
         try await Task.sleep(for: .milliseconds(500))
+        print("FACT events after press, click and Tab:", log.events)
         #expect(log.events.contains { if case .contentsChanged = $0 { true } else { false } })
         #expect(!log.events.contains(.personActed), "our own events must not count")
         // The person: an event without our tag.
         CGEvent(keyboardEventSource: nil, virtualKey: 48, keyDown: true)?.post(tap: .cghidEventTap); CGEvent(keyboardEventSource: nil, virtualKey: 48, keyDown: false)?.post(tap: .cghidEventTap)
-        _ = try await Live.until("la persona") { log.events.contains(.personActed) ? true : nil }
+        try await Task.sleep(for: .milliseconds(400))
+        print("FACT direct tap heard \(direct.events.count) keys; person \(log.events.contains(.personActed))")
+        #expect(log.events.contains(.personActed))
         let stops = Live.EventLog(), watch = EscapeWatch { stops.add(.personActed) }
         #expect(watch != nil)
         for _ in 0..<2 { for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) }; try await Task.sleep(for: .milliseconds(120)) }
-        _ = try await Live.until("Esc Esc") { stops.events.count == 1 ? true : nil }
-        task.cancel()
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(stops.events.count == 1)
+        withExtendedLifetime(tap) {}; task.cancel()
         try await desktop.perform(.quitApp("Banco"))
     }
 
@@ -127,7 +136,7 @@ struct EstelaLive {
         let open = ContinuousClock.now
         try await desktop.perform(.openApp("Calculadora"))
         let shot = try await Live.until("Calculadora") { let s = try await desktop.snapshot(of: nil, options: .init()); return s.app.bundleID == "com.apple.calculator" && s.nodes.count > 15 ? s : nil }
-        print("FACT open Calculator ms", (ContinuousClock.now - open).milliseconds); Live.dump(shot)
+        print("FACT open Calculator, first time on this machine, ms", (ContinuousClock.now - open).milliseconds); Live.dump(shot)
         try await Live.measureSnapshots("Calculadora")
         func key(_ names: String...) throws -> NodeID { try #require(shot.nodes.first { node in node.role == .button && names.contains { $0 == node.label || $0 == node.identifier } }, "\(names)").id }
         let seven = try key("7", "Seven"), eight = try key("8", "Eight")
@@ -145,7 +154,21 @@ struct EstelaLive {
         for id in [seven, try key("×", "Multiply", "multiply"), eight, try key("=", "Equals", "equals")] { try await desktop.perform(.press(id)) }
         _ = try await Live.until("56") { try await desktop.snapshot(of: nil, options: .init()).nodes.contains { $0.label.contains("56") || $0.value.contains("56") } ? true : nil }
         try await Live.shoot("calculadora")
-        try await desktop.perform(.quitApp("Calculadora"))
+        // What the system alone needs to open it, next to what the driver needs.
+        var system: [Double] = [], ours: [Double] = []
+        for _ in 0..<4 {
+            try await Live.close("Calculadora", "com.apple.calculator")
+            let raw = ContinuousClock.now
+            _ = try await NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Calculator.app"), configuration: .init())
+            _ = try await Live.until("Calculadora delante") { await desktop.frontmost()?.bundleID == "com.apple.calculator" ? true : nil }
+            system.append((ContinuousClock.now - raw).milliseconds)
+            try await Live.close("Calculadora", "com.apple.calculator")
+            let start = ContinuousClock.now
+            try await desktop.perform(.openApp("Calculadora")); ours.append((ContinuousClock.now - start).milliseconds)
+        }
+        Live.add(BenchmarkResult(name: "Abrir la Calculadora cerrada: solo macOS", milliseconds: system, note: "hasta que está delante"))
+        Live.add(BenchmarkResult(name: "Abrir la Calculadora cerrada: con el controlador", milliseconds: ours, note: "hasta que está delante"))
+        try await Live.close("Calculadora", "com.apple.calculator")
     }
 
     @Test func textEdit() async throws {
@@ -191,7 +214,21 @@ struct EstelaLive {
         func node(_ test: @escaping @Sendable (UINode) -> Bool, _ name: String) async throws -> UINode { try await Live.until(name) { try await desktop.snapshot(of: nil, options: .init()).nodes.first(where: test) } }
         let name = try await node({ $0.role.isInteractive && $0.label.contains("Nombre") }, "Nombre")
         let start = ContinuousClock.now
-        try await desktop.perform(.setValue(name.id, "Ana Ruiz")); print("FACT Safari field ms", (ContinuousClock.now - start).milliseconds)
+        try await desktop.perform(.setValue(name.id, "Ana Ruiz")); print("FACT Safari field, first time, ms", (ContinuousClock.now - start).milliseconds)
+        var fields: [Double] = [], focuses: [Double] = [], picks: [Double] = []
+        let talla = try await node({ $0.role == .popUp }, "Talla"), correo = try await node({ $0.role.isInteractive && $0.label.contains("Correo") }, "Correo")
+        for index in 0..<10 {
+            var from = ContinuousClock.now
+            try await desktop.perform(.focus(index % 2 == 0 ? correo.id : name.id)); focuses.append((ContinuousClock.now - from).milliseconds)
+            from = .now
+            try await desktop.perform(.setValue(index % 2 == 0 ? correo.id : name.id, index % 2 == 0 ? "x\(index)@ejemplo.es" : "Ana Ruiz\(index == 9 ? "" : " \(index)")")); fields.append((ContinuousClock.now - from).milliseconds)
+            from = .now
+            let size = index % 2 == 0 ? "Grande" : "Pequeña"
+            try await desktop.perform(.setValue(talla.id, size)); _ = try await node({ $0.role == .popUp && $0.value == size }, size); picks.append((ContinuousClock.now - from).milliseconds)
+        }
+        Live.add(BenchmarkResult(name: "Poner el cursor en un campo de una página (Safari)", milliseconds: focuses))
+        Live.add(BenchmarkResult(name: "Escribir en un campo de una página, comprobado (Safari)", milliseconds: fields, note: "con el teclado, unas 12 letras"))
+        Live.add(BenchmarkResult(name: "Elegir en un desplegable de una página y verlo (Safari)", milliseconds: picks, note: "abre el menú y pulsa la opción"))
         try await desktop.perform(.setValue(node({ $0.role.isInteractive && $0.label.contains("Correo") }, "Correo").id, "ana@ejemplo.es"))
         print("FACT page heard:", try await node({ $0.label.hasPrefix("Eventos") }, "eventos").label)
         try await desktop.perform(.setValue(node({ $0.role == .popUp }, "Talla").id, "Mediana"))
@@ -234,7 +271,7 @@ struct EstelaLive {
     @Test func commandsWithoutAModel() async throws {
         let page = Live.work.appendingPathComponent("pagina.html"), note = Live.work.appendingPathComponent("orden.txt")
         try Data().write(to: note)
-        for old in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.calculator") { old.forceTerminate() }
+        try await Live.close("Calculadora", "com.apple.calculator")
         func shot() async throws -> UISnapshot { try await desktop.snapshot(of: nil, options: .init()) }
         await Live.command("abre la calculadora", cold: true) { try await shot().app.bundleID == "com.apple.calculator" }
         try await Task.sleep(for: .milliseconds(800))
@@ -242,7 +279,11 @@ struct EstelaLive {
         try await desktop.perform(.openFile(note.path))
         _ = try await Live.until("TextEdit") { try await shot().nodes.contains { $0.role == .textArea } ? true : nil }
         await Live.command("escribe hola mundo") { try await shot().nodes.contains { $0.role == .textArea && $0.value == "hola mundo" } }
-        await Live.command("abre el menú Edit y elige Select All") { true }
+        await Live.command("abre el menú Edit y elige Select All") {
+            // Read from the app itself: a selection does not show in a snapshot.
+            guard let front = await desktop.frontmost() else { return false }
+            return AXElement.application(front.pid).read("AXFocusedUIElement").element("AXFocusedUIElement")?.read("AXSelectedText").string("AXSelectedText") == "hola mundo"
+        }
         _ = try await NSWorkspace.shared.open([page], withApplicationAt: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: .init())
         _ = try await Live.until("Safari", limit: .seconds(30)) { try await shot().nodes.contains { $0.label == "Atrápame" } ? true : nil }
         await Live.command("escribe Ana Ruiz en nombre") { try await shot().nodes.contains { $0.role.isInteractive && $0.value == "Ana Ruiz" } }
