@@ -11,7 +11,7 @@ struct TurnResult: Sendable {
 }
 
 /// What one run finds on its way down the funnel.
-private struct Gathered {
+struct Gathered {
     var items: [SignalItem] = []
     var news: [NewItem] = []
     /// Items that give orders to an assistant: told by their sender, never read by a model.
@@ -122,7 +122,7 @@ extension Lumi {
             if let price, let usage { ledger.spent += usage.cost(price) }
             let verdicts = try Triage.parse(redaction.restore(answer), items: picked, now: now, zone: zone)
             record.steps.append(RunStep(date: host.now(), title: verdicts.subjects.isEmpty ? L("Nada merece tu atención") : LF("Eligió %@ asuntos", String(verdicts.subjects.count)), milliseconds: host.now().timeIntervalSince(now) * 1000))
-            if let notes = verdicts.notes { items[r.id]?.notes = notes }
+            if let notes = verdicts.notes { active[r.id]?.notes = notes }
             var kept = found; kept.news = picked
             if verdicts.subjects.contains(where: { $0.need != .tell }), autonomy(r) >= .prepare { return await work(r, &state, record, kept, verdicts, manual: manual) }
             return await tell(r, &state, record, kept, verdicts, manual: manual)
@@ -165,7 +165,7 @@ extension Lumi {
             active[r.id]?.conversation = conversation.id
             let needed = jobs.flatMap(\.items).sorted(), index = Dictionary(uniqueKeysWithValues: needed.enumerated().map { ($1, $0) })
             let local = jobs.map { job in var job = job; job.items = job.items.compactMap { index[$0] }; return job }
-            let prompt = Work.prompt(items[r.id] ?? r, items: needed.map { found.news[$0] }, subjects: local, now: now, zone: zone)
+            let prompt = Work.prompt(r, notes: active[r.id]?.notes ?? r.notes, items: needed.map { found.news[$0] }, subjects: local, now: now, zone: zone)
             let turn = AgentTurn(conversation: conversation.id, message: ChatMessage(role: .user, parts: [.note(prompt)], date: now), route: route,
                                  instructions: Work.instructions(preferences, autonomy: level, language: Localization.language), webSearch: preferences.signals.contains(.web),
                                  feature: "lumi", autonomy: level, request: r.brief, ceiling: preferences.dailyBudget.map { RunCeiling(usd: max(0.01, $0 - ledger.spent)) })
@@ -185,7 +185,7 @@ extension Lumi {
                 record.conversation = conversation.id
                 return await fail(r, &state, record, result.error ?? AsterError(.internalError, L("El trabajo se ha cortado antes de terminar.")), status: result.status, manual: manual, told: !told.isEmpty)
             }
-            if let notes = report.notes { items[r.id]?.notes = notes }
+            if let notes = report.notes { active[r.id]?.notes = notes }
             record.summary = visible.isEmpty ? (made.first?.0.title ?? L("Hecho, sin nada que contarte")) : visible.line(300)
             let all = told + made
             return await finish(r, &state, record, outcome: all.isEmpty ? .minor : .news, dates: all.compactMap(\.2) + found.news.compactMap(\.item.date), hint: report.nextCheck)
@@ -272,20 +272,20 @@ extension Lumi {
         let attempts = (ledger.inFlight[r.id]?.run == record.id ? ledger.inFlight[r.id]?.attempts : ledger.inFlight[r.id].map { $0.attempts + 1 }) ?? 1
         ledger.inFlight[r.id] = InFlight(run: record.id, started: record.started, stage: stage, attempts: attempts, items: items)
         try await saveLedger()
-        if stage == .triage || self.items[r.id]?.lastRun != record.started { try await advance(r.id, ran: record.started, adaptive: nil) }
+        if active[r.id]?.claimed != true { try await advance(r.id, ran: record.started, adaptive: nil); active[r.id]?.claimed = true }
         try await store.save(record)
         publish(.started(record))
     }
 
     /// Moves a responsibility past the run that started at `ran`, over whatever the person edited meanwhile.
     private func advance(_ id: UUID, ran: Date, adaptive: TimeInterval?) async throws {
-        guard let mine = items[id], var r = try await store.responsibilities().first(where: { $0.id == id }) else { return }
-        let planned = max(ran, mine.lastRun == ran ? ran : mine.nextRun ?? ran)
-        if r.notes == mine.notes || mine.notes.isEmpty == false { r.notes = mine.notes }
+        guard var r = try await store.responsibilities().first(where: { $0.id == id }) else { return }
+        let planned = active[id]?.planned ?? ran
+        if let notes = active[id]?.notes { r.notes = notes }
         r.lastRun = ran
         if case .signal = r.trigger { r.nextRun = nil } else {
-            let anchor = mine.lastRun == ran ? mine.nextRun ?? ran : mine.nextRun ?? r.created
-            r.nextRun = mine.lastRun == ran && adaptive == nil ? mine.nextRun : Cadence.next(r, after: adaptive == nil ? planned : ran, anchor: anchor, adaptive: adaptive, zone: planner.zone)
+            // Missed times are behind `ran`, so however many there were they become this one run.
+            r.nextRun = Cadence.next(r, after: adaptive == nil ? max(ran, planned) : host.now(), anchor: planned, adaptive: adaptive, zone: planner.zone)
             if r.nextRun == nil { r.enabled = false }
         }
         items[id] = r
@@ -317,8 +317,9 @@ extension Lumi {
         var record = record
         let now = host.now()
         record.status = status; record.ended = now; record.summary = error.message
-        ledger.inFlight[r.id] = nil
-        state.failures += 1
+        // Cut by quitting: the claim stays, and the next start decides like after a crash.
+        if started || status == .completed { ledger.inFlight[r.id] = nil }
+        if status == .failed { state.failures += 1 }
         try? await store.set(state, for: WatchState.key(r.id))
         try? await advance(r.id, ran: record.started, adaptive: nil)
         // Try again soon at first, then less and less; a signal waits in line the same way.
@@ -384,6 +385,10 @@ extension Lumi {
         record.status = .stopped; record.ended = now; record.summary = budgetText
         budgetStop = today
         if case .signal = r.trigger { pending[r.id] = PendingSignal(first: now, last: now) }
+        else if let run = active[r.id], run.claimed, var again = items[r.id] {
+            again.nextRun = run.planned; again.enabled = true; items[r.id] = again
+            try? await store.save(again)
+        }
         ledger.inFlight[r.id] = nil
         if ledger.budgetNotice != today {
             ledger.budgetNotice = today

@@ -91,8 +91,18 @@ extension Lumi {
         wakes += await briefs(now)
         wakes += await reconsider(now, everything: back)
         if budgetStop == today { wakes.append(Wake(date: civil.startOfDay(now, adding: 1), tolerance: 300)); return }
+        await retire(now)
         await proposeHabit(now)
         wakes += startDue(now)
+    }
+
+    /// The timed ones end with their last run; one that waits for signals ends by its date.
+    private func retire(_ now: Date) async {
+        for var r in items.values where r.enabled && r.ends.map({ $0 < now }) ?? false {
+            guard case .signal = r.trigger else { continue }
+            r.enabled = false; items[r.id] = r; pending[r.id] = nil
+            try? await store.save(r)
+        }
     }
 
     /// Starts the first responsibility that is due. The next one starts when it ends: one at a time keeps
@@ -144,7 +154,8 @@ extension Lumi {
     @discardableResult func begin(_ id: UUID, manual: Bool) -> Task<RunRecord, Never> {
         if let task = active[id]?.task { return task }
         let run = UUID()
-        active[id] = Active(run: run, background: !manual, limit: host.now().addingTimeInterval(Double(preferences.maximumRunMinutes) * 60))
+        let now = host.now()
+        active[id] = Active(run: run, planned: items[id]?.nextRun ?? now, background: !manual, limit: now.addingTimeInterval(Double(preferences.maximumRunMinutes) * 60))
         pending[id] = nil
         let task = Task { let record = await self.execute(id, run: run, manual: manual); await self.ended(id, record); return record }
         active[id]?.task = task

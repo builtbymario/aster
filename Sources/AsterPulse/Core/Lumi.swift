@@ -31,6 +31,10 @@ public struct LumiStatus: Sendable, Hashable {
     public var interruptionsToday: Int
     /// Who limits it, when a company does.
     public var organization: String?
+    public init(phase: Phase, pausedUntil: Date? = nil, nextWake: Date? = nil, running: [UUID] = [], spentToday: Double = 0, dailyBudget: Double? = nil, interruptionsToday: Int = 0, organization: String? = nil) {
+        self.phase = phase; self.pausedUntil = pausedUntil; self.nextWake = nextWake; self.running = running
+        self.spentToday = spentToday; self.dailyBudget = dailyBudget; self.interruptionsToday = interruptionsToday; self.organization = organization
+    }
 }
 
 public enum LumiOutcome: Sendable, Hashable {
@@ -52,12 +56,18 @@ public actor Lumi {
 
     struct Active {
         var run: UUID
+        /// The wake-up this run answers; the next one is counted from it.
+        var planned: Date
         var conversation: UUID?
         var background: Bool
         var limit: Date
         /// Time left when it stopped to wait for the person.
         var held: TimeInterval?
         var timedOut = false
+        /// The run and the next wake-up are on disk.
+        var claimed = false
+        /// Notes rewritten in this run.
+        var notes: String?
         var task: Task<RunRecord, Never>?
         var consumer: Task<TurnResult, Never>?
     }

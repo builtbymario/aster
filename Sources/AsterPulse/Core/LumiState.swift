@@ -44,7 +44,7 @@ struct HeldCard: Sendable, Codable, Hashable {
     var ready: Bool
 }
 
-enum BriefKind: String, Sendable, Codable, Hashable { case morning, evening }
+public enum BriefKind: String, Sendable, Codable, Hashable { case morning, evening }
 
 /// Lumi's own memory between launches, small and in one place.
 struct Ledger: Sendable, Codable {

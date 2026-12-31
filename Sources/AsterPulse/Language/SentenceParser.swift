@@ -81,7 +81,8 @@ struct SentenceParser {
             let word = words.plain(i)
             if ["sobre", "about", "regarding", "asunto", "subject"].contains(word) { return }
             if ["de", "del", "from", "by"].contains(word) || Vocabulary.writesToMe.contains(word) { open = true; i += 1; continue }
-            if Vocabulary.writesToMe.contains(words.plain(i + 1)) || (words.plain(i + 1) == "me" && Vocabulary.writesToMe.contains(words.plain(i + 2))) { open = true }
+            // "Ana Smith writes", "Ana me escriba"
+            if isName(i), let verb = (i + 1..<clause.upperBound).first(where: { !isName($0) }), Vocabulary.writesToMe.contains(words.plain(words.match("me", at: verb) ?? verb)) { open = true }
             if open, isName(i) {
                 var j = i + 1
                 while j < clause.upperBound, words.tokens[j].capital, isName(j) { j += 1 }
@@ -142,7 +143,7 @@ struct SentenceParser {
                 weekdays = [weekday]; monthDays = n > 0 ? Set((n - 1) * 7 + 1...n * 7) : Set(-7 ... -1); return end
             }
         }
-        let bare = words.match("cada mes|todos? los? meses?", at: i) ?? words.match(any: ["cada mes", "todos los meses", "mensualmente|monthly", "every|each month", "una vez al mes", "once a month"], at: i)
+        let bare = words.match(any: ["cada mes", "todos los meses", "mensualmente|monthly", "every|each month", "una vez al mes", "once a month"], at: i)
         if let bare {
             let list = dayList(words.match("el|los|on? the?", at: bare) ?? bare, needsWord: true)
             if monthDays.isEmpty { monthDays = list.map { Set($0.days) } ?? [1] }
@@ -286,6 +287,8 @@ struct SentenceParser {
         let work = Self.isOnlyNotice(rest) || rest.isEmpty ? (isSignal ? signalTitle : words.source) : rest
         var r = Responsibility(title: Self.title(isSignal && Self.isOnlyNotice(rest) ? signalTitle : work), brief: isSignal || rest.count < 4 || !signals.isEmpty ? words.source : rest.capitalizedFirst,
                                trigger: trigger, autonomy: min(autonomy, maximum), created: now, ends: last, scope: scope.isEmpty ? nil : scope)
+        // Something to keep an eye on is looked at as soon as it is saved.
+        if case .adaptive = trigger, starts == nil { return r }
         r.nextRun = first ?? Cadence.next(r, after: starts.map { max(now, $0.addingTimeInterval(-1)) } ?? now, anchor: base, zone: zone)
         // A rule that can never run is a sentence that was not understood.
         if r.nextRun == nil, !isSignal { return nil }
