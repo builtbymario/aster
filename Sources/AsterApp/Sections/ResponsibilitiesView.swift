@@ -146,12 +146,12 @@ private struct FirstResponsibility: View {
     var body: some View {
         VStack(spacing: Theme.Space.xl) {
             EmptyState(symbol: "eye", title: L("Lumi cuida lo que le encargues"), message: L("Vigila tu correo, tu calendario o una web y te avisa solo cuando importa."), action: (L("Encargo nuevo"), { open(ResponsibilityDraft()) })).fixedSize(horizontal: false, vertical: true)
-            SuggestionList(items: model.suggestions) { open(ResponsibilityDraft(item: $0)) }.frame(maxWidth: 440)
+            ResponsibilitySuggestions(items: model.suggestions) { open(ResponsibilityDraft(item: $0)) }.frame(maxWidth: 440)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
-struct SuggestionList: View {
+struct ResponsibilitySuggestions: View {
     var items: [Responsibility]
     var pick: (Responsibility) -> Void
     var body: some View {
@@ -396,7 +396,7 @@ struct ResponsibilitySheet: View {
             if !model.suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     Text(L("Sugerencias")).font(Theme.caption).foregroundStyle(Theme.inkSoft)
-                    SuggestionList(items: model.suggestions) { item = $0 }.padding(.horizontal, -Theme.Space.m)
+                    ResponsibilitySuggestions(items: model.suggestions) { item = $0 }.padding(.horizontal, -Theme.Space.m)
                 }
             }
             HStack(spacing: Theme.Space.s) {

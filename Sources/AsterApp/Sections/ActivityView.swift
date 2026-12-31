@@ -248,7 +248,7 @@ struct QuotaView: View {
 private struct AuditView: View {
     @Environment(AppCore.self) private var core
     @State private var model: AuditModel?
-    @State private var saving: AuditFormat?
+    @State private var saving: AuditExportFormat?
     var body: some View {
         ActivityPage {
             if let model {
