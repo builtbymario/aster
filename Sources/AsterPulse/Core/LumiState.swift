@@ -4,6 +4,8 @@ import Foundation
 /// What Lumi remembers about one responsibility besides the responsibility itself.
 struct WatchState: Sendable, Codable {
     var seen = SeenSet()
+    /// When it last read every source and dealt with what it found: the next reading starts there.
+    var looked: Date?
     /// The first look only takes note of what was already there.
     var started = false
     var interval: TimeInterval?
@@ -21,6 +23,12 @@ struct WatchState: Sendable, Codable {
     /// Signals of a run that was cut, to look at them again.
     var pending: [SignalItem] = []
     struct Upcoming: Sendable, Codable, Hashable { var title: String; var date: Date }
+
+    /// These are dealt with.
+    mutating func settle(_ found: Gathered, now: Date) {
+        seen.insert(found.items, now: now); pending = []
+        if found.complete, !found.kinds.isEmpty { looked = now }
+    }
 
     static func key(_ id: UUID) -> String { "lumi.watch." + id.uuidString }
 }

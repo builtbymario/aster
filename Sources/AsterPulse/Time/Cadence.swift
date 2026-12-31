@@ -38,9 +38,11 @@ enum Cadence {
     static func start(_ low: TimeInterval, _ high: TimeInterval) -> TimeInterval { let b = bounds(low, high); return (b.lowerBound * b.upperBound).squareRoot() }
 
     /// Quiet results lengthen the interval, news shortens it, and a date that gets close shortens it more.
+    /// A look that found nothing worth telling cost a model call, so it lengthens too: in a steady stream of mail
+    /// the interval settles where about four looks in ten are useful, instead of falling to the minimum.
     static func adapt(_ current: TimeInterval?, low: TimeInterval, high: TimeInterval, outcome: Outcome, hint: TimeInterval? = nil, nearest: Date? = nil, now: Date, saving: Bool = false) -> TimeInterval {
         let b = bounds(low, high)
-        var next = (current ?? start(low, high)) * (outcome == .quiet ? 1.5 : outcome == .minor ? 1.1 : 0.5)
+        var next = (current ?? start(low, high)) * (outcome == .quiet ? 1.5 : outcome == .minor ? 1.3 : 0.7)
         if let hint, hint > 0, hint.isFinite { next = hint }
         if saving { next *= 1.5 }
         if let left = nearest?.timeIntervalSince(now), left > 0 { next = min(next, left / 4) }

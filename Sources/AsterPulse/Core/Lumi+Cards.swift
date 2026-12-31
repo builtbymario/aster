@@ -62,29 +62,36 @@ extension Lumi {
     }
     func affinity(_ item: SignalItem, _ r: Responsibility) -> Double { item.from.map { ledger.feedback.value("from:" + $0.plain.line(100), now: host.now()) } ?? 0 }
 
-    private func decide(_ card: FeedCard, topics: [String], deadline: Date?, duplicate: Bool = false, requested: Bool = false, now: Date) async -> AttentionDecision {
+    private func decide(_ card: FeedCard, topics: [String], deadline: Date?, requested: Bool = false, now: Date) async -> AttentionDecision {
         let presence = await host.presence()
         return Attention.decide(AttentionInput(importance: card.importance, kind: card.kind, deadline: deadline, now: now, presence: presence, quietUntil: preferences.quietHours?.end(at: now, zone: planner.zone),
                                                allowUrgentInQuiet: preferences.quietHours?.allowUrgent ?? true, level: preferences.notifications, ceiling: preferences.ceiling, interruptions: ledger.interruptions,
-                                               affinity: ledger.feedback.affinity(topics, now: now), duplicate: duplicate, requested: requested))
+                                               affinity: ledger.feedback.affinity(topics, now: now), requested: requested))
     }
 
-    /// Saves a card and decides whether it interrupts. News about an open matter updates its card.
-    func deliver(_ card: FeedCard, topics: [String], deadline: Date? = nil, requested: Bool = false) async {
-        var card = card, duplicate = false
-        let now = host.now()
-        if let same = ((try? await store.feed(state: .open, limit: 300)) ?? []).first(where: { $0.fingerprint == card.fingerprint && $0.id != card.id }) {
-            duplicate = same.title == card.title && same.body == card.body; card.id = same.id
+    /// Saves the cards of one run and decides together whether they interrupt. News about an open matter updates its card.
+    func deliver(_ cards: [(card: FeedCard, topics: [String], deadline: Date?)], requested: Bool = false) async {
+        guard !cards.isEmpty else { return }
+        let now = host.now(), open = (try? await store.feed(state: .open, limit: 300)) ?? []
+        var decided: [(FeedCard, AttentionDecision, Date?)] = []
+        for (new, topics, deadline) in cards {
+            var card = new
+            if let same = open.first(where: { $0.fingerprint == card.fingerprint && $0.id != card.id }) {
+                if same.title == card.title && same.body == card.body { continue }
+                card.id = same.id
+            }
+            // The store refuses a card the person closed less than a day ago.
+            guard (try? await store.save(card)) == true else { continue }
+            ledger.remember(card.id, topics: topics)
+            decided.append((card, await decide(card, topics: topics, deadline: deadline, requested: requested, now: now), deadline))
         }
-        let decision = await decide(card, topics: topics, deadline: deadline, duplicate: duplicate, requested: requested, now: now)
-        // The store refuses a card the person closed less than a day ago.
-        guard !duplicate, (try? await store.save(card)) == true else { return }
-        ledger.remember(card.id, topics: topics)
-        await settle([(card, decision, deadline)], now: now)
+        await settle(decided, now: now)
     }
+    func deliver(_ card: FeedCard, topics: [String], requested: Bool = false) async { await deliver([(card, topics, nil)], requested: requested) }
 
     /// Carries out decisions; several interruptions at once become one that counts the others.
     private func settle(_ decided: [(card: FeedCard, decision: AttentionDecision, deadline: Date?)], now: Date) async {
+        guard !decided.isEmpty else { return }
         var loud: [(card: FeedCard, sound: Bool)] = []
         for (card, decision, deadline) in decided {
             ledger.held.removeAll { $0.card == card.id }

@@ -79,7 +79,8 @@ import Testing
         var interval = Cadence.start(low, high), quiet: [Double] = []
         for _ in 0..<12 { interval = Cadence.adapt(interval, low: low, high: high, outcome: .quiet, now: now); quiet.append(interval) }
         #expect(quiet == quiet.sorted() && quiet.last == high)
-        #expect(Cadence.adapt(7200, low: low, high: high, outcome: .news, now: now) == 3600)
+        #expect((low..<7200).contains(Cadence.adapt(7200, low: low, high: high, outcome: .news, now: now)))
+        #expect((7200.1..<10_800).contains(Cadence.adapt(7200, low: low, high: high, outcome: .minor, now: now)))
         #expect(Cadence.adapt(7200, low: low, high: high, outcome: .quiet, nearest: now.addingTimeInterval(7200), now: now) == 1800)
         #expect(Cadence.adapt(7200, low: low, high: high, outcome: .quiet, nearest: now.addingTimeInterval(60), now: now) == low)
         #expect(Cadence.adapt(7200, low: low, high: high, outcome: .quiet, hint: 1e12, now: now) == high)

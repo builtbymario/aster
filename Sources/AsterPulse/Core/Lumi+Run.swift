@@ -17,6 +17,8 @@ struct Gathered {
     /// Items that give orders to an assistant: told by their sender, never read by a model.
     var hostile: [NewItem] = []
     var kinds: [SignalKind] = []
+    /// Every source answered.
+    var complete = true
     var error: AsterError?
     var isEmpty: Bool { news.isEmpty && hostile.isEmpty }
 }
@@ -43,7 +45,7 @@ extension Lumi {
         if let error = found.error { return await fail(r, &state, record, error, manual: manual) }
         guard !found.isEmpty else {
             // The usual end: nothing new, no model, nothing to show.
-            state.seen.insert(found.items, now: now)
+            state.settle(found, now: now)
             ledger.quietChecks += 1
             record.summary = L("Sin novedades")
             return await finish(r, &state, record, outcome: .quiet, quiet: !manual)
@@ -58,7 +60,8 @@ extension Lumi {
     private func gather(_ r: Responsibility, _ kinds: [SignalKind], _ state: inout WatchState, _ now: Date) async -> Gathered {
         var result = Gathered(kinds: kinds), failure: AsterError?, worked = 0
         let firstLook = !state.started, waits = if case .signal = r.trigger { true } else { false }
-        let since = r.lastRun.map { $0.addingTimeInterval(-3600) } ?? (waits ? r.created : now.addingTimeInterval(-86_400))
+        // The last good look, not the last run: a run that failed left its signals for the next one.
+        let since = state.looked.map { $0.addingTimeInterval(-3600) } ?? (waits ? r.created : now.addingTimeInterval(-86_400))
         for source in sources where kinds.contains(source.kind) {
             do {
                 var items = Array(try await source.items(since: since).prefix(SeenSet.limit * 5 / 6))
@@ -67,6 +70,7 @@ extension Lumi {
             } catch { failure = Self.readable(error) }
         }
         if worked == 0, let failure { result.error = failure; return result }
+        result.complete = failure == nil
         var news = state.seen.news(in: result.items)
         if firstLook, waits {
             // It was asked to tell about changes, so what was already there is not news.
@@ -138,12 +142,12 @@ extension Lumi {
 
     private func tell(_ r: Responsibility, _ state: inout WatchState, _ record: RunRecord, _ found: Gathered, _ verdicts: Verdicts, manual: Bool) async -> RunRecord {
         var record = record
-        state.seen.insert(found.items, now: host.now()); state.pending = []
+        state.settle(found, now: host.now())
         state.exposed = state.exposed || Self.isExternal(found.news)
         let cards = self.cards(r, verdicts.subjects, found)
-        for (card, topics, deadline) in cards { await deliver(card, topics: topics, deadline: deadline, requested: manual) }
+        await deliver(cards, requested: manual)
         record.summary = cards.isEmpty ? L("Nada merecía tu atención") : cards.map(\.0.title).joined(separator: "; ").line(300)
-        return await finish(r, &state, record, outcome: cards.isEmpty ? .minor : .news, dates: cards.compactMap(\.2) + found.news.compactMap(\.item.date))
+        return await finish(r, &state, record, outcome: cards.isEmpty ? .minor : .news, dates: cards.compactMap(\.2))
     }
 
     // MARK: The full turn
@@ -156,7 +160,7 @@ extension Lumi {
         let route = r.route ?? .automatic(tier)
         guard await affordable(await estimate(state, route)) else { return await outOfBudget(r, record, manual: manual) }
         do {
-            state.seen.insert(found.items, now: now); state.pending = []
+            state.settle(found, now: now)
             state.exposed = state.exposed || Self.isExternal(found.news)
             let conversation = try await conversation(for: r, &state)
             try await store.set(state, for: WatchState.key(r.id))
@@ -180,7 +184,7 @@ extension Lumi {
             // What the fast model had already found is not lost when the work fails.
             let told = cards(r, finished ? subjects.filter { $0.need == .tell } : subjects, found)
             let made = finished ? report.cards.map { card(from: $0, r, conversation.id, result.citations, found) } : []
-            for (card, topics, deadline) in told + made { await deliver(card, topics: topics, deadline: deadline, requested: manual) }
+            await deliver(told + made, requested: manual)
             guard finished else {
                 record.conversation = conversation.id
                 return await fail(r, &state, record, result.error ?? AsterError(.internalError, L("El trabajo se ha cortado antes de terminar.")), status: result.status, manual: manual, told: !told.isEmpty)
@@ -188,7 +192,7 @@ extension Lumi {
             if let notes = report.notes { active[r.id]?.notes = notes }
             record.summary = visible.isEmpty ? (made.first?.0.title ?? L("Hecho, sin nada que contarte")) : visible.line(300)
             let all = told + made
-            return await finish(r, &state, record, outcome: all.isEmpty ? .minor : .news, dates: all.compactMap(\.2) + found.news.compactMap(\.item.date), hint: report.nextCheck)
+            return await finish(r, &state, record, outcome: all.isEmpty ? .minor : .news, dates: all.compactMap(\.2), hint: report.nextCheck)
         } catch { return await fail(r, &state, record, Self.readable(error), manual: manual) }
     }
 
@@ -297,6 +301,7 @@ extension Lumi {
         let now = host.now()
         record.status = .completed; record.ended = now
         state.failures = 0
+        // Only the dates of what deserved a card: with every meeting of the day it would look each quarter of an hour.
         state.nearest = (dates + [state.nearest].compactMap { $0 }).filter { $0 > now }.min()
         if case .adaptive(let low, let high) = r.trigger {
             state.interval = Cadence.adapt(state.interval, low: low, high: high, outcome: outcome, hint: hint, nearest: state.nearest, now: now, saving: planner.power.onBattery)

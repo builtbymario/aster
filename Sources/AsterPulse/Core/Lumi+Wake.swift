@@ -110,7 +110,11 @@ extension Lumi {
     private func startDue(_ now: Date) -> [Wake] {
         var wakes: [Wake] = [], due: [(id: UUID, date: Date)] = [], near: [(id: UUID, date: Date)] = []
         for r in items.values where active[r.id] == nil {
-            guard let wake = planner.wake(r, pending: pending[r.id]) else { continue }
+            guard var wake = planner.wake(r, pending: pending[r.id]) else { continue }
+            // Yesterday's nine o'clock is not worth running at half past eight.
+            if case .schedule = r.trigger, now.timeIntervalSince(wake.date) > 3600, let next = Cadence.next(r, after: now, zone: planner.zone), next.timeIntervalSince(now) < 3600 {
+                items[r.id]?.nextRun = next; wake.date = next
+            }
             if wake.date <= now { due.append((r.id, wake.date)) }
             else if wake.flexible, r.lastRun != nil, wake.date.addingTimeInterval(-min(wake.tolerance, 600)) <= now { near.append((r.id, wake.date)); wakes.append(wake) }
             else { wakes.append(wake) }

@@ -78,16 +78,16 @@ enum Relevance {
         // Mail has a sender; for the rest the name is in the text.
         let who = item.kind == .mail && !from.isEmpty ? from : from + " " + text
         guard scope.people.isEmpty || scope.people.contains(where: { mentions($0, in: who) }) else { return false }
-        return scope.words.isEmpty || scope.words.contains { mentions($0, in: from + " " + text) }
+        return scope.words.isEmpty || scope.words.contains { mentions($0, in: from + " " + text, prefix: true) }
     }
-    /// Whole words: "Ana" is not in "Banana".
-    static func mentions(_ needle: String, in plainText: String) -> Bool {
+    /// Whole words: "Ana" is not in "Banana". With `prefix`, "factura" is in "facturas".
+    static func mentions(_ needle: String, in plainText: String, prefix: Bool = false) -> Bool {
         let needle = needle.plain.trimmed
         guard !needle.isEmpty else { return false }
         var start = plainText.startIndex
         while let range = plainText.range(of: needle, range: start..<plainText.endIndex) {
             let before = range.lowerBound == plainText.startIndex || !plainText[plainText.index(before: range.lowerBound)].isLetter
-            let after = range.upperBound == plainText.endIndex || !plainText[range.upperBound].isLetter
+            let after = prefix || range.upperBound == plainText.endIndex || !plainText[range.upperBound].isLetter
             if before && after { return true }
             start = range.upperBound
         }
