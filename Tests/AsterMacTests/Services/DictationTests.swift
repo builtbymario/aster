@@ -105,6 +105,10 @@ private final class FakeMicrophone: AudioSource {
         #expect(Dictation.locale(for: "es", current: Locale(identifier: "es_MX")).identifier(.bcp47) == "es-MX")
         #expect(Dictation.locale(for: "es", current: Locale(identifier: "en_US")).identifier(.bcp47) == "es-ES")
     }
+    @Test func listsTheLanguages() async throws {
+        let languages = await Dictation.languages()
+        #expect(Set(languages.map(\.id)).count == languages.count && languages.contains { $0.id == "es-ES" } && languages.allSatisfy { !$0.name.isEmpty })
+    }
     @Test func changesTheSampleRateWithoutLosingSound() throws {
         let from = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)), to = try #require(AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true))
         var converter = PCMConverter(to: to), frames = 0
@@ -118,6 +122,14 @@ private final class FakeMicrophone: AudioSource {
 }
 
 @Suite @MainActor struct SpeakerTests {
+    @Test func theChosenVoiceReadsItsLanguage() throws {
+        let voices = Speaker.voices(for: "en"), chosen = try #require(voices.last), speaker = Speaker()
+        #expect(voices.allSatisfy { $0.language.hasPrefix("en-") } && voices.map(\.quality) == voices.map(\.quality).sorted(by: >))
+        speaker.voice = chosen.id
+        #expect(speaker.synthesisVoice(for: "en")?.identifier == chosen.id && speaker.synthesisVoice(for: "es")?.identifier != chosen.id)
+        speaker.voice = "com.example.desinstalada"
+        #expect(speaker.synthesisVoice(for: "en")?.identifier == Speaker.bestVoice(for: "en")?.identifier)
+    }
     @Test func interruptingLeavesNothingToSay() {
         let speaker = Speaker()
         speaker.begin(language: "es"); speaker.add("Hola a todos. "); speaker.add("Esto es una prueba. "); speaker.stop()

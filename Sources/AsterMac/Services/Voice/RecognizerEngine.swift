@@ -8,6 +8,8 @@ import Foundation
 struct RecognizerEngine: SpeechEngine {
     let permissions: [Permission] = [.speech]
 
+    static func locales() -> Set<Locale> { SFSpeechRecognizer.supportedLocales() }
+    static func supports(_ locale: Locale) -> Bool { SFSpeechRecognizer(locale: locale)?.supportsOnDeviceRecognition == true }
     private static func recognizer(_ locale: Locale) throws -> SFSpeechRecognizer {
         let name = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
         guard let recognizer = SFSpeechRecognizer(locale: locale) else { throw AsterError(.unsupported, LF("El dictado no está disponible en %@ en este Mac.", name)) }

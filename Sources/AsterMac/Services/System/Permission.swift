@@ -10,6 +10,8 @@ import Speech
 /// recording belong to Mac control.
 public enum Permission: String, Sendable, Hashable, CaseIterable {
     case calendar, reminders, contacts, microphone, speech, fullDisk
+    /// Automation of Mail. While Mail is closed macOS does not say, and the status is `notAsked`.
+    case mail
 
     public enum Status: String, Sendable, Hashable { case granted, denied, notAsked }
 
@@ -24,6 +26,7 @@ public enum Permission: String, Sendable, Hashable, CaseIterable {
         case .speech:
             switch SFSpeechRecognizer.authorizationStatus() { case .authorized: .granted; case .notDetermined: .notAsked; default: .denied }
         case .fullDisk: Self.readsProtectedFiles ? .granted : .denied
+        case .mail: Self.automation(of: AppleMail.bundle, asking: false)
         }
     }
     private static func status(_ status: EKAuthorizationStatus) -> Status {
@@ -43,6 +46,24 @@ public enum Permission: String, Sendable, Hashable, CaseIterable {
         case .microphone: await AVCaptureDevice.requestAccess(for: .audio)
         case .speech: await Self.requestSpeech()
         case .fullDisk: status == .granted
+        case .mail: await Self.requestMail()
+        }
+    }
+    private static func automation(of bundle: String, asking: Bool) -> Status {
+        let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
+        let result = withExtendedLifetime(target) { target.aeDesc.map { AEDeterminePermissionToAutomateTarget($0, typeWildCard, typeWildCard, asking) } }
+        // -1743 is a refusal; -1744 means that nobody has asked yet, and -600 that the app is closed.
+        return result == noErr ? .granted : result == -1743 ? .denied : .notAsked
+    }
+    /// macOS only asks about an app that is open, and does not return until the person answers.
+    private static func requestMail() async -> Bool {
+        if NSRunningApplication.runningApplications(withBundleIdentifier: AppleMail.bundle).isEmpty, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: AppleMail.bundle) {
+            let quietly = NSWorkspace.OpenConfiguration()
+            quietly.activates = false; quietly.hides = true
+            _ = try? await NSWorkspace.shared.openApplication(at: app, configuration: quietly)
+        }
+        return await withCheckedContinuation { reply in
+            DispatchQueue.global(qos: .userInitiated).async { reply.resume(returning: automation(of: AppleMail.bundle, asking: true) == .granted) }
         }
     }
     private static func requestSpeech() async -> Bool {
@@ -59,6 +80,7 @@ public enum Permission: String, Sendable, Hashable, CaseIterable {
         case .microphone: "Privacy_Microphone"
         case .speech: "Privacy_SpeechRecognition"
         case .fullDisk: "Privacy_AllFiles"
+        case .mail: "Privacy_Automation"
         }
     }
     @MainActor public func openSettings() { if let settingsURL { NSWorkspace.shared.open(settingsURL) } }
@@ -72,6 +94,7 @@ public enum Permission: String, Sendable, Hashable, CaseIterable {
         case .microphone: L("Micrófono")
         case .speech: L("Reconocimiento de voz")
         case .fullDisk: L("Acceso total al disco")
+        case .mail: L("Automatización")
         }
     }
     public var missing: AsterError {

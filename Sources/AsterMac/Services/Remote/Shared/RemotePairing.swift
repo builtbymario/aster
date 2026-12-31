@@ -15,13 +15,15 @@ public enum RemoteRole: String, Codable, Sendable { case mac, phone; var peer: S
 
 /// What a Mac and an iPhone share. Whoever has the code can talk to the Mac: show it only as a QR
 /// on the Mac's screen, and keep it in the Keychain on both sides.
-public struct RemotePairing: Codable, Equatable, Sendable {
+public struct RemotePairing: Codable, Equatable, Identifiable, Sendable {
     var version = 1
     public let relay: String
     var room = UUID().uuidString.lowercased()
     let secret: Data
     /// The Mac's name.
     public let name: String
+    /// Names the pairing. It is not secret: the relay sees it.
+    public var id: String { room }
 
     public init(relay: String, name: String, allowLocal: Bool = false) throws {
         self.relay = relay.trimmingCharacters(in: .whitespacesAndNewlines)

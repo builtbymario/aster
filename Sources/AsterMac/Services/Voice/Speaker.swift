@@ -9,6 +9,9 @@ import NaturalLanguage
     public private(set) var isSpeaking = false { didSet { if oldValue != isSpeaking { onChange?(isSpeaking) } } }
     /// 1 is the usual speed of macOS.
     public var speed: Float = 1
+    /// The `id` of the voice the person chose, for texts in its language. nil, or a voice that is no
+    /// longer installed, means the best one of each language.
+    public var voice: String?
 
     private let synthesizer = AVSpeechSynthesizer()
     private let observer = Observer()
@@ -16,7 +19,7 @@ import NaturalLanguage
     private var language = "es"
     private var pending: Set<ObjectIdentifier> = []
     private var isOpen = false
-    private var voices: [String: AVSpeechSynthesisVoice] = [:]
+    private var best: [String: AVSpeechSynthesisVoice] = [:]
 
     public init() {
         synthesizer.delegate = observer
@@ -42,7 +45,7 @@ import NaturalLanguage
     private func speak(_ texts: [String]) {
         for text in texts {
             let utterance = AVSpeechUtterance(string: text)
-            utterance.voice = voice(for: Self.language(of: text, usual: language))
+            utterance.voice = synthesisVoice(for: Self.language(of: text, usual: language))
             utterance.rate = min(max(AVSpeechUtteranceDefaultSpeechRate * speed, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate)
             pending.insert(ObjectIdentifier(utterance)); observer.keep(utterance)
             isSpeaking = true
@@ -57,10 +60,29 @@ import NaturalLanguage
 
     // MARK: Voices
 
-    private func voice(for language: String) -> AVSpeechSynthesisVoice? {
-        if let known = voices[language] { return known }
+    /// A voice installed on this Mac.
+    public struct Voice: Sendable, Hashable, Identifiable {
+        public enum Quality: Int, Sendable, Hashable, Comparable {
+            case basic, enhanced, premium
+            public static func < (a: Quality, b: Quality) -> Bool { a.rawValue < b.rawValue }
+        }
+        public var id: String
+        public var name: String
+        /// "es-ES".
+        public var language: String
+        public var quality: Quality
+    }
+    /// The best ones first. `language`: "es" for every accent, "es-MX" for one, nil for all.
+    public nonisolated static func voices(for language: String? = nil) -> [Voice] {
+        AVSpeechSynthesisVoice.speechVoices().filter { voice in !voice.voiceTraits.contains(.isNoveltyVoice) && (language.map { voice.language == $0 || voice.language.hasPrefix($0 + "-") } ?? true) }
+            .map { Voice(id: $0.identifier, name: $0.name, language: $0.language, quality: $0.quality == .premium ? .premium : $0.quality == .enhanced ? .enhanced : .basic) }
+            .sorted { ($1.quality, $0.language, $0.name) < ($0.quality, $1.language, $1.name) }
+    }
+    func synthesisVoice(for language: String) -> AVSpeechSynthesisVoice? {
+        if let voice, let chosen = AVSpeechSynthesisVoice(identifier: voice), chosen.language.prefix(2) == language.prefix(2) { return chosen }
+        if let known = best[language] { return known }
         let found = Self.bestVoice(for: language) ?? AVSpeechSynthesisVoice(language: language)
-        voices[language] = found
+        best[language] = found
         return found
     }
     /// An English sentence inside a Spanish answer is read in English, when it is long enough to be sure.

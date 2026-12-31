@@ -146,11 +146,13 @@ private actor Relay {
     @Test func aConversationFromTheIPhone() async throws {
         let world = World(), phone = try await world.phone()
         let first = try await phone.wait(.snapshot, RemoteSnapshot.self)
+        #expect(await world.host.lastSeen() == nil)
         #expect(first.agents.map(\.id) == ["aster", "lumi"] && first.missions.isEmpty && first.connectionReady && !first.screenAllowed)
         let command = RemoteCommand(operation: .chat, text: "Hola")
         try await phone.send(command)
         let receipt = try await phone.wait(.receipt, RemoteReceipt.self)
         #expect(receipt.id == command.id && receipt.status == "accepted")
+        #expect(await world.host.lastSeen().map { abs($0.timeIntervalSinceNow) < 30 } == true)
         let answer = try await phone.wait(.conversation, RemoteConversation.self) { $0.messages.count == 2 }
         #expect(answer.id == receipt.missionID && answer.messages.map(\.text) == ["Hola", "eco: Hola"] && answer.messages.map(\.role) == ["user", "assistant"])
         // The same order again, as when the answer got lost: the earlier receipt, and no second conversation.
@@ -229,6 +231,7 @@ private actor Relay {
         #expect(try FileManager.default.contentsOfDirectory(atPath: world.folder.path).count == 1)
         try await world.host.unpair()
         #expect(try await world.host.pairing() == nil)
+        #expect(await world.host.lastSeen() == nil)
         #expect(try FileManager.default.contentsOfDirectory(atPath: world.folder.path).isEmpty)
         await #expect { try await world.host.start() } throws: { ($0 as? AsterError)?.code == .notConfigured }
         try? FileManager.default.removeItem(at: world.folder)

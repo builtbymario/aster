@@ -14,6 +14,16 @@ public enum DictationUpdate: Sendable, Hashable {
     case finished(String)
 }
 
+/// A language dictation knows.
+public struct DictationLanguage: Sendable, Hashable, Identifiable {
+    /// "es-ES": what `start` and `prepare` take.
+    public var id: String
+    /// In the language of the Mac: "Español (España)".
+    public var name: String
+    /// It can be used here. The first use may download Apple's model; `prepare` does it in advance.
+    public var worksHere: Bool
+}
+
 /// Speech to text on this Mac, with the words appearing while the person speaks. One at a time:
 /// starting another cancels the one before.
 public final class Dictation: Sendable {
@@ -38,6 +48,18 @@ public final class Dictation: Sendable {
     private static func best(_ locale: Locale) async -> any SpeechEngine {
         if #available(macOS 26, *), await AnalyzerEngine.supports(locale) { return AnalyzerEngine() }
         return RecognizerEngine()
+    }
+
+    /// Every language of Apple's recognisers, in alphabetical order.
+    public static func languages() async -> [DictationLanguage] {
+        var here: Set<String> = []
+        if #available(macOS 26, *) { here = await Set(AnalyzerEngine.locales().map { $0.identifier(.bcp47) }) }
+        let older = RecognizerEngine.locales().map { $0.identifier(.bcp47) }
+        for id in older where !here.contains(id) && RecognizerEngine.supports(Locale(identifier: id)) { here.insert(id) }
+        return here.union(older).map { id in
+            let name = Locale.current.localizedString(forIdentifier: id) ?? id
+            return DictationLanguage(id: id, name: name.prefix(1).localizedUppercase + name.dropFirst(), worksHere: here.contains(id))
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     /// Downloads the model of a language in advance, so the first dictation does not wait. `language`: "es", "en-GB"…

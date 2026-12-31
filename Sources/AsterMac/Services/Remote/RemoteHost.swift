@@ -7,7 +7,7 @@ import Foundation
 /// what is typed on the Mac.
 public actor RemoteHost {
     static let account = "remote-mac-pairing"
-    static let enabledKey = "remote.enabled"
+    static let enabledKey = "remote.enabled", seenKey = "remote.seen"
 
     private let store: any WorkspaceStore
     private let agent: any AgentRunning
@@ -37,6 +37,7 @@ public actor RemoteHost {
     }
     private var session: Session?
     public private(set) var status = RemoteStatus.off
+    private var seen: Date?
     private var runs: [UUID: Task<Void, Never>] = [:]
 
     /// `isAllowed` is the company's `allowRemote`; `isReady` says whether some model can answer.
@@ -78,7 +79,22 @@ public actor RemoteHost {
         await halt()
         try await secrets.setSecret(nil, for: Self.account)
         try await store.set(false, for: Self.enabledKey)
+        seen = nil
+        try await store.set(Date?.none, for: Self.seenKey)
         if let room { RemoteLedgerFile.delete(room: room, in: folder); await note("remote.unpair", "ok") }
+    }
+
+    /// When the paired iPhone last said something; nil if it has not joined yet.
+    public func lastSeen() async -> Date? {
+        if let seen { return seen }
+        return (try? await store.value(Date.self, for: Self.seenKey)) ?? nil
+    }
+    /// Saved at most once a minute: the iPhone talks more often than that.
+    private func sawPhone() async {
+        let now = Date(), saved = seen
+        guard saved.map({ now.timeIntervalSince($0) > 60 }) ?? true else { return }
+        seen = now
+        try? await store.set(now, for: Self.seenKey)
     }
 
     // MARK: On and off
@@ -135,6 +151,7 @@ public actor RemoteHost {
             report(status)
             if status == .online { attend() } else { quiet(current); session?.updates = []; session?.awake = nil; session?.open = nil }
         case .packet(let packet):
+            await sawPhone()
             guard packet.kind == .command, let command = try? packet.decode(RemoteCommand.self) else { return }
             await take(command)
         }

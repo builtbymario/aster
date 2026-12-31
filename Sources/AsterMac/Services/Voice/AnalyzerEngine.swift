@@ -13,6 +13,7 @@ struct AnalyzerEngine: SpeechEngine {
         guard SpeechTranscriber.isAvailable else { return false }
         return await SpeechTranscriber.supportedLocale(equivalentTo: locale) != nil
     }
+    static func locales() async -> [Locale] { SpeechTranscriber.isAvailable ? await SpeechTranscriber.supportedLocales : [] }
     private static func transcriber(_ locale: Locale) async throws -> SpeechTranscriber {
         guard let found = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else { throw AsterError(.unsupported, LF("El dictado no está disponible en %@ en este Mac.", Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier)) }
         return SpeechTranscriber(locale: found, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
