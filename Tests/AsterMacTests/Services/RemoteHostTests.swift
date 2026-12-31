@@ -4,7 +4,7 @@ import Testing
 @testable import AsterMac
 
 /// The conversations, projects and settings `RemoteHost` uses; the rest of the workspace is empty.
-private actor ShelfStore: WorkspaceStore {
+actor ShelfStore: WorkspaceStore {
     private var all: [UUID: Conversation] = [:], texts: [UUID: [ChatMessage]] = [:], list: [Project] = [], values: [String: Data] = [:]
     private let changed = Broadcaster<StoreChange> { _ in {} }
     nonisolated func changes() -> AsyncStream<StoreChange> { changed.stream(.unbounded) }
