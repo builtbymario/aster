@@ -36,7 +36,7 @@ struct RunCommand {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let grants = folder.map { [FileGrant(folder: $0, writable: writable)] } ?? []
         let tools = BuiltInTools(store: models.store, files: FileAccess(ownFolder: scratch, grants: { grants }),
-                                 web: WebAccess(transport: URLSessionTransport(), guarding: { await gate.webGuard() }), managed: { await gate.managed() })
+                                 web: WebAccess(transport: URLSessionTransport(), guarding: { gate.webGuard() }), managed: { await gate.managed() })
         // `--write` is the person's approval for the files of that folder, which FileAccess keeps to. A company that wants every change confirmed still gets it.
         let approvals = TerminalApprovals(granted: writable && policy.alwaysAskForWrites != true ? Self.fileTools : [])
         var options = AgentOptions()

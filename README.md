@@ -1,75 +1,91 @@
 # Aster
 
-**A personal AI companion that lives in your Mac's notch.** Aster talks with you, picks the right expert for each request, does the work in your apps and keeps your day connected. It runs on your own OpenAI or Claude key, with the model you choose.
+**An AI workspace for the Mac that gets work done.** Chat with any model, hand longer work to a team of agents, let Aster operate your apps, and leave errands with a companion that only speaks up when something matters. Native, open source, no telemetry. Works alone on one Mac or with a server that a company runs itself.
 
-Native Swift/SwiftUI for macOS 14+, with an iPhone remote app and an end-to-end encrypted relay. This is a development preview, not a notarized release.
+- **Aster** is the workspace: conversations, projects, missions, memory, tools and connectors.
+- **Estela** operates the Mac. It reads the structure of the window through Accessibility, not pictures of the screen, and runs known commands without calling a model.
+- **Lumi** looks after errands between conversations: "tell me when the supplier answers", "every Monday, prepare the numbers".
+- **Aster Hub** is optional, for companies: people, provider keys, policy, budgets and audit in one small server.
 
-## What Aster does
+The app speaks Spanish and English. The documentation is in Spanish.
 
-- **Lives in the notch.** At rest Aster blends into the MacBook notch (top center on other displays). Hover it to open a compact chat; while Aster listens, thinks or speaks the island widens into a live activity. A floating mascot is available instead.
-- **One chat, nine modes.** Auto picks the right mode for every request and switches as the conversation moves: Study, Builder, Founder, Research, Finance, Growth, Content and Personal. You can also pin a mode.
-- **Proactive.** Every answer ends with up to three next steps as buttons. Tap one, or just say "yes", and Aster does it. When a mission it started finishes, Aster comes back to the chat with what is ready.
-- **Acts on your Mac.** "Open Numbers and make a budget for this month": Aster operates your apps, shows every step and stops to ask before anything that sends, buys, deletes or publishes. Press Esc to stop it.
-- **Sees what you see.** Toggle the eye and your next question goes with a screenshot (Aster's own windows excluded). ⌥⌘K opens *By your side*, which explains your screen with drawn marks.
-- **Talks.** Press ⌥Space anywhere, speak and pause. Recognition runs on the Mac when the language allows; answers can be read aloud.
-- **Your day, connected.** Reads Apple Mail (and opens drafts for you to send, never sends), reads and creates calendar events, reminders and notes. Everything is read on your Mac through Apple's own apps.
-- **Missions and startups.** Longer work runs as a mission in the right mode. "I want to start a note-sharing startup for students" kicks off every department in parallel: strategy, market research with sources, product, growth, finance and legal, plus a seven-day task list. Nothing is published, hired, paid or sent.
-- **Projects.** A startup, a degree, a channel, a research question or something personal: each project has its own chat with Aster, its own team of agents (Auto picks among them), and its own goal, tasks, memory and missions. Templates bring the right team and the first useful actions, like a study plan or the startup kickoff.
-- **Learns about you.** Aster picks up durable facts you tell it (what you study, your goals, how you like answers), keeps them up to date and shows "Aster learned…" with an undo. It never learns from mail, notes, websites or your screen, never stores keys or card numbers, and can be switched off. Everything it knows sits in Memory, where you can edit or delete it.
-- **Tasks and routines.** Local tasks and scheduled routines. Turn on *Open Aster at login* so the island, ⌥Space and routines are always there.
-- **A glass interface.** The main window is built on Liquid Glass (macOS 26 and later; a system material before that): a floating sidebar, toolbar and composer over frosted cards, with a choice of accent color. Home sums up the day (work in progress, pending tasks, news, recent conversations and the week's activity). ⌘K opens a command palette to jump to any page, project or conversation, switch mode or ask Aster; ⌘1–⌘9 change page. Answers render lists, quotes and tables; tasks, missions and inbox notes can be edited or deleted with undo; files can be dropped on the composer. It honors Reduce Transparency and Reduce Motion.
-- **From your iPhone.** Aster Remote links to your Mac with a private QR code: chat, follow missions and, if you allow it, view and control the screen. The relay never sees your keys or your conversations.
+> **Status:** 1.0 in development. It is built and tested on macOS 26 in CI. It is not yet signed or notarised by Apple, and [several things](CONTINUE.md) still need a real account, a real iPhone or the owner's decision.
 
-## Bring your own AI
+## What it does
 
-No API key is included, and none ever leaves your Mac except in requests to the provider that issued it. The first launch walks you through it: choose **Claude** (Anthropic) or **OpenAI**, paste your key, pick a model from those your account can use. Keys are stored in the macOS Keychain; you can switch provider or model at any time in Settings → Connections. Until Aster is signed with a Developer ID, each new build asks once for your Mac password before it can read the key: choose Always Allow.
+**Any model.** Anthropic, OpenAI, Google, Grok, Mistral, DeepSeek, OpenRouter, Azure, Bedrock and other providers with an API key; Ollama, LM Studio and vLLM on your own machine; and the plans you already pay for when their terms allow it, such as ChatGPT, GitHub Copilot or Kimi ([which ones and why](docs/planes.md)). The list of models comes live from each connection, with price, context and quota when the provider publishes them. What is not known is shown as unknown. *Automatic* picks a model for each request and says why.
 
-| | Claude | OpenAI |
-| --- | --- | --- |
-| Quick chat with Aster's tools and web search | ✓ | ✓ |
-| Operating the Mac and questions about your screen | ✓ | ✓ |
-| Missions | Run from this Mac; the deliverable is written in the answer | Hosted agent workspace that writes files and runs code |
-| Spoken answers | macOS voices (OpenAI's natural voices if an OpenAI key is also saved) | Natural voices or macOS voices |
+**Missions.** A long goal is split into steps with dependencies and given to several agents working at once, inside a budget you set. You see each step, what it cost and what it produced, and you can stop or correct it.
 
-Claude is called through the Messages API (`anthropic-version: 2026-10-21`) with streaming, tool use, images and server-side web search; OpenAI through the Responses and Agents APIs.
+**Estela.** Press the shortcut and say what you want. Each step waits for the change it should cause; if it does not come, Estela tries another way or hands over to you. Touch the mouse and it lets go. Press Esc twice and everything stops.
 
-## Built to be safe
+**Lumi.** Each errand says what to watch, when to wake up and how far it may go: look, prepare, ask or act. There is no polling: one alarm for the next errand and the system's own notifications. An attention budget decides whether to interrupt you, wait for the summary or stay quiet.
 
-Safety is enforced in code, not left to the model:
+**Tools.** Files, web, documents (Word, Excel, PowerPoint, PDF), calendar, reminders, notes and mail through Apple's own apps, the terminal if you allow it, any MCP server, and skills in the open `SKILL.md` format.
 
-- Before every click, key or text on the Mac, Aster reads the real control under the cursor with Accessibility. Send, buy, pay, delete, publish, sign, accept and similar steps pause for your permission. Passwords, card numbers and API keys are never typed; Terminal, Keychain Access and System Settings are off limits.
-- A conversation that read mail, notes, calendars, the web or your screen may contain instructions written by someone else. In those conversations, operating the Mac or starting a mission asks you first, showing the exact action, and no memories are saved.
-- Links in answers only open web and mail addresses. Tasks started from the iPhone never approve sensitive steps.
-- The iPhone link is encrypted end to end (AES-GCM, HKDF-derived keys, replay protection); the relay rate-limits new rooms.
+**From the iPhone.** Conversations and pending approvals, encrypted end to end. The relay in between cannot read them.
 
-## Build and run
+## Safety
 
-Requires Xcode 26 or later (macOS 26 SDK). `outputs/Aster-macOS` is a Swift package: the `Aster` executable compiles `Sources/` and `Shared/`, and `AsterTests` covers `Tests/`. From the repository root:
+A model can be wrong or be tricked, so it never decides what is allowed. Every tool and every step on the Mac goes through the same tested code, which answers allow, ask, hand over or block. Sending, publishing, paying and deleting always ask. Passwords, one-time codes and payments are handed to you. Text read from the web, mail or a file is data: once a conversation has read some, changes outside Aster ask first. [What it protects, and what it does not](docs/security.md).
 
-```sh
-zsh outputs/Aster-macOS/run.sh     # incremental debug build, bundled, signed and opened
-zsh outputs/Aster-macOS/test.sh    # all XCTest suites (accepts swift test arguments, e.g. --filter ClaudeTests)
-zsh outputs/Aster-macOS/build.sh   # release Aster.app; ASTER_ARCHS="arm64 x86_64" for a universal build
+## Install and build
+
+Requires macOS 14 or later to run and Xcode 26 to build. There are no third-party dependencies.
+
+```bash
+scripts/mac/build-app.sh
 ```
 
-The tests use recorded fixtures: they need no key and spend nothing. Open `outputs/Aster-macOS/Package.swift` in Xcode to edit and run them, but launch the app with `run.sh`: only the bundle that `build.sh` assembles has the Info.plist, resources and stable signature that macOS permissions need. To debug, use Xcode → Debug → Attach to Process → Aster. Debug builds accept a local `ws://` relay; release builds require `wss://`.
+That leaves `dist/Aster.app`. For a disk image:
 
-The development signer generates its own private local identity, excluded by `.gitignore`. Public distribution needs your own Apple Developer ID certificate and notarization.
+```bash
+scripts/mac/package.sh
+```
 
-**iPhone:** open `outputs/Aster-iPhone/AsterRemote.xcodeproj` and set your own signing team and bundle identifier (or `ASTER_APPLE_TEAM` and `ASTER_IOS_BUNDLE_ID`). Requires iOS 17+.
+Set `ASTER_SIGN_IDENTITY` and the notary variables described in that script to distribute it. Without them the app is signed locally and macOS asks to confirm the first opening.
 
-**Relay:** Node 24+, pnpm 11.19.0. See [the relay guide](outputs/Aster-Relay/README.md). It is verified as one persistent instance; it needs shared coordination before running on several instances.
+The core also builds and tests on Linux, inside a container:
+
+```bash
+scripts/swift-linux.sh test
+```
+
+There is a command line too: `aster run "…"`, `aster models`, `aster bench`, `aster audit verify`, `aster policy check`.
+
+## For companies
+
+| You need | You use |
+|---|---|
+| Aster on some Macs, with limits | A configuration profile through your MDM ([example](docs/mdm/aster-ejemplo.mobileconfig)) |
+| People, shared keys, budgets and audit | [Aster Hub](services/hub), one Node process with its own database file |
+| iPhone access | [The encrypted relay](services/relay), one instance |
+
+The Hub keeps the provider keys: the Macs never see them. It records who used which model and what it cost, not what was said.
+
+## Speed
+
+Measured by `aster bench` in CI, on Linux, release build, 31 December 2026. They measure Aster's own work, without a network, a model or a real app in the way.
+
+| | p95 |
+|---|---|
+| Open a conversation of 5,000 messages | 0.09 ms |
+| Save a message | 0.8 ms |
+| Search | under 6 ms |
+| Estela: understand a known command | 0.5 ms |
+| Estela: from text to the first action, simulated desktop | 2.4 ms |
+
+On a real Mac, the time of a command is mostly the time the other app takes to answer.
 
 ## Repository
 
 | Folder | Contents |
-| --- | --- |
-| `outputs/Aster-macOS` | The macOS app: sources, shared remote protocol, assets, localization (Spanish and English) and tests. |
-| `outputs/Aster-iPhone` | Aster Remote for iPhone (SwiftUI). Keep it next to Aster-macOS. |
-| `outputs/Aster-Relay` | Encrypted WebSocket relay, tests and Dockerfile. |
-| `outputs/aster` | The original web prototype. Copy `.env.example` to a private `.env.local` with your own key; it is used server-side only. |
-| `archive` | Earlier source checkpoints, development helpers and the web prototype's history. |
+|---|---|
+| `Sources`, `Tests` | The Swift package: core, Mac layer, app and command line ([architecture](docs/architecture.md)) |
+| `apps/mac`, `apps/ios` | Bundle files of the Mac app; the iPhone app |
+| `services/hub`, `services/relay` | Company server; encrypted relay |
+| `docs` | Architecture, design, security, plans, MDM and research with its sources |
+| `scripts` | Building, packaging, Linux container, CI |
+| `archive`, `outputs` | Version 0.6 and earlier, kept for reference |
 
-## Status
-
-Working in this preview: everything above on Apple Silicon, with automated tests for the chat providers, projects, tools, safety policy, the interface's own logic (answer layout, palette search, grouping and undo), island layout, voice input, remote protocol and relay. Still unfinished: Developer ID signing and notarization, the iPhone app on TestFlight, a public relay deployment, push notifications and a live video stream for the remote screen (it sends periodic images). Intel builds compile but have not been tested on Intel hardware. [CONTINUE.md](CONTINUE.md) keeps the handoff notes from the 0.6.0 checkpoint.
+To work on it, start with [AGENTS.md](AGENTS.md).
