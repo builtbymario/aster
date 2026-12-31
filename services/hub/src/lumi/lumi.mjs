@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { HubError, invalid, notFound } from '../core/errors.mjs';
 import { reason } from '../core/log.mjs';
 import * as s from '../core/schema.mjs';
-import { DAY, HOUR, MINUTE, isTimeZone, iso, localDay, nextSchedule } from '../core/time.mjs';
+import { DAY, HOUR, MINUTE, isTimeZone, iso, nextSchedule } from '../core/time.mjs';
 import { looksLikeFeed, mark, readFeed, readPage } from './extract.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +32,7 @@ const responsibilitySchema = s.object({
 const addresses = brief => [...new Set([...brief.matchAll(/https?:\/\/[^\s<>"'«»]+/gi)].map(match => match[0].replace(/[.,;:!?)\]]+$/, '')))].slice(0, 10);
 
 /** Assignments that keep running with the Mac off, and the cards they leave for the person. */
-export function createLumi({ db, settings, policy, read, triage, network, audit, directory, now, poke, log, random = Math.random }) {
+export function createLumi({ db, settings, policy, read, triage, network, audit, directory, now, poke, log }) {
   const present = row => {
     const body = JSON.parse(row.body);
     return { ...body, enabled: Boolean(row.enabled), lastRun: iso(row.last) ?? undefined, nextRun: iso(row.next) ?? undefined, sources: JSON.parse(row.sources), problem: row.problem ?? undefined };
@@ -96,7 +96,7 @@ export function createLumi({ db, settings, policy, read, triage, network, audit,
   async function run(row) {
     const user = directory.user(row.user), body = JSON.parse(row.body), started = now();
     const state = JSON.parse(row.state), request = randomUUID(), signal = AbortSignal.timeout(180_000);
-    let wish = null, problem = null, failures = 0, notes = body.notes, result = 'nothing_new';
+    let wish = null, problem = null, failures = 0, notes = body.notes, result = 'nothing_new', memory = row.state;
     try {
       if (user.status !== 'active') throw new HubError('denied', 'La cuenta no está activa.', 'The account is not active.');
       allowed(user);
@@ -121,6 +121,8 @@ export function createLumi({ db, settings, policy, read, triage, network, audit,
           save(user, { id: randomUUID().toUpperCase(), kind: 'update', title: verdict.title, body: verdict.body, actions: [], importance: verdict.importance, state: 'open', responsibility: row.id, sources: links, fingerprint: `hub|${row.id}|${mark(passages.map(entry => entry.key).join())}`, created: iso(now()), why: `Lo ha visto Lumi en el Hub al revisar «${body.title}».` });
         }
       }
+      // Only now: news that could not be judged must come up again next time.
+      memory = JSON.stringify(state);
     } catch (error) {
       if (!(error instanceof HubError)) log.error('An assignment failed', { responsibility: row.id, ...reason(error) });
       problem = error.es ?? 'La revisión ha fallado. Se repetirá más tarde.';
@@ -132,7 +134,7 @@ export function createLumi({ db, settings, policy, read, triage, network, audit,
     const latest = JSON.parse(current.body), edited = current.body !== row.body;
     const next = failures ? Math.max(plan(latest, started) ?? 0, started + Math.min(DAY, 15 * MINUTE * 2 ** Math.min(7, failures))) : plan(latest, started, wish);
     db.tx(() => {
-      db.run('UPDATE responsibilities SET last = ?, next = ?, state = ?, failures = ?, problem = ?, body = ?, enabled = ? WHERE id = ?', started, next, JSON.stringify(edited && latest.brief !== body.brief ? {} : state), failures, problem, JSON.stringify(edited ? latest : { ...body, notes }), next === null ? 0 : current.enabled, row.id);
+      db.run('UPDATE responsibilities SET last = ?, next = ?, state = ?, failures = ?, problem = ?, body = ?, enabled = ? WHERE id = ?', started, next, edited && latest.brief !== body.brief ? '{}' : memory, failures, problem, JSON.stringify(edited ? latest : { ...body, notes }), next === null ? 0 : current.enabled, row.id);
       audit.record({ action: 'lumi.run', actor: 'lumi', user: row.user, target: body.title, outcome: failures ? 'error' : 'ok', detail: { responsibility: row.id, result } });
     });
   }
