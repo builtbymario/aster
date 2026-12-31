@@ -19,8 +19,14 @@ public actor EventStore: CalendarService, ReminderService {
 
     // MARK: Permission
 
-    private func requireEvents() throws { try Permission.calendar.require() }
-    private func requireReminders() throws { try Permission.reminders.require() }
+    private var opened: Set<Permission> = []
+    private func requireEvents() throws { try open(.calendar) }
+    private func requireReminders() throws { try open(.reminders) }
+    /// A store made before the person gave the permission stays empty until it is reset.
+    private func open(_ permission: Permission) throws {
+        try permission.require()
+        if opened.insert(permission).inserted { store.reset() }
+    }
     func requestEvents() async -> Bool { (try? await store.requestFullAccessToEvents()) ?? false }
     func requestReminders() async -> Bool { (try? await store.requestFullAccessToReminders()) ?? false }
 
