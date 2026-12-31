@@ -160,6 +160,13 @@ extension StepExecutor {
 
     private mutating func type(_ text: String, enter: Bool) async throws -> StepOutcome {
         var index = try await look()
+        if let anchor = origin.anchor, index.focused.map({ $0.role != anchor.role || $0.identifier != anchor.identifier && index.name(of: $0.id) != anchor.name }) ?? true {
+            // A recipe types in the field it learned, not in whatever has the cursor today.
+            let field = try await find(Target(anchor.name), [.edit]).node.id
+            try await act(.focus(field))
+            guard try await settle(pace.patience, until: { $0.snapshot.focused == field }) else { throw StepEnd(outcome: .failed(L("No se ha podido poner el cursor en el campo."))) }
+            index = try await look()
+        }
         if index.focused?.role.isEditable != true, !index.isMute {
             // "Escribe hola" in a note without the cursor: there is only one place it can mean.
             let areas = index.snapshot.nodes.filter { $0.role == .textArea && !$0.state.contains(.disabled) }

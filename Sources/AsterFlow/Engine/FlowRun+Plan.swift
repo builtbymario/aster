@@ -59,6 +59,7 @@ extension FlowRun {
                     case .look(let image): wantsPicture = image; if image { notes.append("here is the picture") }; break answer
                     case .ask(let text, let options):
                         let question = FlowQuestion(text: text, options: options)
+                        asked = true
                         control.beginYielding()
                         let answer = await ask(question)
                         control.endYielding()

@@ -176,25 +176,4 @@ enum Lexicon {
     /// Labels made only of a sign, as calculators and toolbars have.
     static let signs: [String: [String]] = ["+": ["mas", "anadir"], "＋": ["mas", "anadir"], "-": ["menos"], "−": ["menos"], "–": ["menos"], "×": ["por", "cerrar"], "*": ["por"], "÷": ["entre"], "/": ["entre"], "=": ["igual"], "%": ["porcentaje"], ",": ["coma"], ".": ["coma"],
                                             "✕": ["cerrar"], "✖": ["cerrar"], "‹": ["anterior"], "<": ["anterior"], "←": ["atras"], "›": ["siguiente"], ">": ["siguiente"], "→": ["siguiente"], "⚙": ["ajustes"], "…": ["mas"], "⋯": ["mas"], "🔍": ["buscar"]]
-
-    // MARK: Consequences
-
-    /// Words on a control that mean the action leaves the Mac, costs money, cannot be undone or grants access.
-    private static let consequentialWords = set("""
-    enviar,envia,envio,send,reenviar,forward,responder a todos,reply all,submit,publicar,publish,post,tweet,twittear,pagar,pay,pago,payment,comprar,compra ahora,buy,purchase,order,pedido,checkout,tramitar,transferir,transfer,
-    borrar,eliminar,delete,remove,quitar,suprimir,erase,papelera,trash,vaciar,empty,formatear,format disk,restablecer,reset,desinstalar,uninstall,instalar,install,firmar,sign document,aceptar terminos,agree,acepto,i agree,
-    confirmar,confirm,suscribirse,subscribe,unsubscribe,cancelar suscripcion,compartir,share,invitar,invite,permitir,allow,conceder,grant,autorizar,authorize,cerrar sesion,log out,sign out,donar,donate,apostar,bet,llamar,merge,deploy,desplegar
-    """)
-    /// Whether pressing something with this name can have effects that an undo does not take back.
-    static func isConsequential(_ label: String) -> Bool {
-        let words = Fold.words(label)
-        for start in words.indices {
-            var phrase = ""
-            for word in words[start...].prefix(3) {
-                phrase += phrase.isEmpty ? word : " " + word
-                if consequentialWords.contains(phrase) { return true }
-            }
-        }
-        return false
-    }
 }

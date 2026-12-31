@@ -20,6 +20,8 @@ public struct FlowConfiguration: Sendable {
 struct FlowServices: Sendable {
     let driver: any DesktopDriver, gate: any PolicyGate, approvals: any ApprovalCenter, router: (any ModelRouting)?
     let audit: any AuditLog, recipes: any RecipeStore, configuration: FlowConfiguration, clock: any FlowClock, eyes: Eyes
+    /// The last task that worked, in case the person wants to keep it.
+    let last = Locked<(command: String, done: [StepResult])?>(nil)
 }
 
 /// What a run is given to do. Speech gives it in parts.
@@ -41,6 +43,8 @@ struct FlowRun {
     var command: String
     private var problem: StepOutcome?
     private var doubts: [FlowStep: String] = [:]
+    /// Whether a model wrote steps, and whether the person answered something: both decide what can be learned.
+    var wroteModel = false, asked = false
     private let auditor: AsyncStream<AuditEvent>.Continuation, audits: AsyncStream<AuditEvent>
     private let started = Date()
 
@@ -68,6 +72,10 @@ struct FlowRun {
             }
         } catch let error as AsterError { ending = Ending(status: .failed, message: error.message) } catch {}
         if control.isStopped { ending = Ending(status: .stopped, message: L("Detenido.")) }
+        if ending.status == .completed {
+            services.last.withLock { [command, done] in $0 = (command, done) }
+            await learn()
+        }
         watching.cancel(); auditor.finish()
         await writing.value
         let steps = done.map { result in RunStep(title: result.report.title, detail: result.report.outcome.note, status: result.report.outcome.status, milliseconds: result.report.timing.total) }
@@ -97,11 +105,16 @@ struct FlowRun {
             guard case .failed = failure.outcome, services.router != nil else { return finished(failure.outcome) }
             problem = failure.outcome
         }
+        if problem == nil || done.allSatisfy({ !$0.acted }), let (recipe, slots) = await recipe(for: text) {
+            known(.recipe)
+            problem = try await replay(recipe, slots)
+            guard case .failed? = problem, services.router != nil else { return finished(problem) }
+        }
         guard let router = services.router else {
             if let problem { return finished(problem) }
             return Ending(status: .failed, message: L("No he entendido la orden. Dila de otra forma o conecta un modelo en Ajustes."))
         }
-        known(.model)
+        known(.model); wroteModel = true
         // The beginning that was understood does not need to wait for a model.
         if problem == nil, !result.understood, result.confidence >= ReflexParser.certain {
             problem = try await follow(Array(pending.prefix(while: \.isHarmless)), .reflex)?.outcome

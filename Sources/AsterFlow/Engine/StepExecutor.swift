@@ -13,8 +13,9 @@ struct StepOrigin: Sendable {
     var autonomy: Autonomy?
     /// What each number meant when the model read the screen.
     var refs: RefTable?
-    /// How a recipe finds the control again.
+    /// How a recipe finds the control again, and the app it was in.
     var anchor: Anchor?
+    var app: String?
 }
 
 /// Ends a step from anywhere inside it.
@@ -32,6 +33,8 @@ struct StepResult: Sendable {
     var report: StepReport
     var app: AppRef?
     var anchor: Anchor?
+    /// Something was sent to the Mac, whatever came of it.
+    var acted: Bool
 }
 
 /// Does one step, whoever wrote it: find the control, ask the policy about its real name, act at
@@ -74,7 +77,7 @@ struct StepExecutor {
         if case .openApp = step { arriving = true } else if case .openURL = step { arriving = true } else { arriving = false }
         let report = StepReport(number: number, step: step, title: title, outcome: control.isStopped && !outcome.succeeded ? .stopped : outcome, timing: timing)
         emit(.stepFinished(report))
-        return StepResult(report: report, app: app, anchor: found.map { Anchor(role: $0.node.role, identifier: $0.node.identifier, name: $0.name, section: $0.match.section) })
+        return StepResult(report: report, app: app, anchor: found.map { Anchor(role: $0.node.role, identifier: $0.node.identifier, name: $0.name, section: $0.match.section) }, acted: acted)
     }
 
     // MARK: Seeing
@@ -123,6 +126,7 @@ struct StepExecutor {
     }
 
     private func sight(of target: Target, _ purposes: [ElementQuery.Purpose], in index: ElementIndex) throws -> Sight {
+        if let app = origin.app, app != index.snapshot.app.bundleID { return .none }
         if let anchor = origin.anchor { return anchor.find(in: index).map(Sight.one) ?? .none }
         if let ref = target.ref {
             guard let entry = origin.refs?.entry(ref) else { throw StepEnd(outcome: .failed(LF("No hay ningún control con el número %@.", String(ref)))) }
@@ -327,6 +331,8 @@ struct StepExecutor {
             let left = limit - (clock.now() - start)
             guard left > .zero else { return false }
             await eyes.changes.wait(after: seen, atMost: left, clock: clock)
+            // Drawn windows change without telling: the last look has to read the picture again.
+            if eyes.changes.current == seen { eyes.changes.fire() }
         }
     }
 }

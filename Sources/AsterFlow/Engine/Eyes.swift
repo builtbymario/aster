@@ -15,6 +15,8 @@ actor Eyes {
     /// Listens to the desktop until the task is cancelled. The subscription exists when this returns.
     nonisolated func watch(_ control: RunControl, paused: @escaping @Sendable () -> Void) -> Task<Void, Never> {
         let events = driver.events()
+        // Nobody was listening until now.
+        changes.fire()
         return Task { [changes] in
             for await event in events {
                 if case .personActed = event { if control.personActed() { paused() } } else { changes.fire() }
