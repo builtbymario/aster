@@ -135,7 +135,8 @@ private struct LegacyImporter {
                 summary.conversations += 1
             }
             guard let owner = try t.db.first("SELECT n FROM conversations WHERE id = ?", id, read: { $0.int(0) }) else { continue }
-            var previous = Date.distantPast
+            // Messages without a date go just before the first one that has it.
+            var previous = (messages.lazy.compactMap(\.date).first ?? updated) - Double(messages.count + 1) * 0.001
             for (index, message) in messages.enumerated() {
                 // 0.6 saved an empty answer while it waited for the model.
                 guard let text = message.text, !text.isEmpty else { continue }
@@ -145,7 +146,7 @@ private struct LegacyImporter {
                 previous = date
                 let messageID = message.id ?? stableID("message", id.uuidString, String(index), text)
                 guard try !has("messages", messageID) else { continue }
-                try t.insert(ChatMessage(id: messageID, role: role, text: text, date: message.date == nil && previous < .distantPast + 1000 ? updated : date), owner: owner)
+                try t.insert(ChatMessage(id: messageID, role: role, text: text, date: date), owner: owner)
                 t.note(.messages(id))
                 summary.messages += 1
             }
