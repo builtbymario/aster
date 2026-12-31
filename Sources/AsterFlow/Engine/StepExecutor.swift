@@ -11,6 +11,8 @@ struct StepOrigin: Sendable {
     var request: String
     var conversation: UUID?
     var autonomy: Autonomy?
+    /// The person wants to see each change before it happens.
+    var asksFirst = false
     /// What each number meant when the model read the screen.
     var refs: RefTable?
     /// How a recipe finds the control again, and the app it was in.
@@ -225,6 +227,9 @@ struct StepExecutor {
         }
     }
 
+    /// Verbs that only show something.
+    private static let harmless: Set<String> = ["open", "scroll", "look"]
+
     /// Returns true when the person had to answer, so the screen must be read again.
     @discardableResult
     mutating func authorise(_ step: ControlStep, doubt: String? = nil) async throws -> Bool {
@@ -234,6 +239,7 @@ struct StepExecutor {
         if case .allow = verdict {
             if step.secureField, ["type", "set"].contains(step.verb) { verdict = .handOff(reason: L("Es un campo de contraseña. Escríbela tú.")) }
             else if let doubt { verdict = .ask(reason: doubt, canRemember: false) }
+            else if origin.asksFirst, !Self.harmless.contains(step.verb) { verdict = .ask(reason: L("Elegiste que Estela pregunte antes de cada cambio."), canRemember: false) }
             else if serious, origin.exposed, ["press", "select", "menu"].contains(step.verb) { verdict = .ask(reason: L("Lo propone la IA después de leer la pantalla y puede tener consecuencias."), canRemember: false) }
         }
         timing.review += (clock.now() - start).milliseconds

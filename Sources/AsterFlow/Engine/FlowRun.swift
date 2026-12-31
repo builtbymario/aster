@@ -11,15 +11,18 @@ public struct FlowConfiguration: Sendable {
     public var preparesEarly: Bool
     /// Remember what worked, to repeat it without a model.
     public var learns: Bool
-    public init(route: ModelRoute = .automatic(.fast), maximumRounds: Int = 10, stepsPerPlan: Int = 40, stepsPerTask: Int = 60, preparesEarly: Bool = true, learns: Bool = true) {
-        self.route = route; self.maximumRounds = maximumRounds; self.stepsPerPlan = stepsPerPlan; self.stepsPerTask = stepsPerTask; self.preparesEarly = preparesEarly; self.learns = learns
+    /// Propose every change and wait for a yes, also when the person gives the command.
+    public var asksFirst: Bool
+    public init(route: ModelRoute = .automatic(.fast), maximumRounds: Int = 10, stepsPerPlan: Int = 40, stepsPerTask: Int = 60, preparesEarly: Bool = true, learns: Bool = true, asksFirst: Bool = false) {
+        self.route = route; self.maximumRounds = maximumRounds; self.stepsPerPlan = stepsPerPlan; self.stepsPerTask = stepsPerTask; self.preparesEarly = preparesEarly; self.learns = learns; self.asksFirst = asksFirst
     }
 }
 
 /// What every run shares.
 struct FlowServices: Sendable {
     let driver: any DesktopDriver, gate: any PolicyGate, approvals: any ApprovalCenter, router: (any ModelRouting)?
-    let audit: any AuditLog, recipes: any RecipeStore, configuration: FlowConfiguration, clock: any FlowClock, eyes: Eyes
+    let audit: any AuditLog, recipes: any RecipeStore, chosen: Locked<FlowConfiguration>, clock: any FlowClock, eyes: Eyes
+    var configuration: FlowConfiguration { chosen.current }
     /// The last task that worked, in case the person wants to keep it.
     let last = Locked<(command: String, done: [StepResult])?>(nil)
 }
@@ -146,7 +149,8 @@ struct FlowRun {
         return step
     }
     func origin(_ source: FlowSource, refs: RefTable? = nil) -> StepOrigin {
-        StepOrigin(source: source, exposed: caller.exposed || source == .model, request: caller.request.isEmpty ? command : caller.request, conversation: caller.conversation, autonomy: caller.autonomy, refs: refs)
+        StepOrigin(source: source, exposed: caller.exposed || source == .model, request: caller.request.isEmpty ? command : caller.request, conversation: caller.conversation, autonomy: caller.autonomy,
+                   asksFirst: services.configuration.asksFirst, refs: refs)
     }
 
     /// One step. When the person takes over first, it waits for them and starts it again, except for a

@@ -13,8 +13,8 @@ public actor HubClient {
     private var token: String?
     private var refreshing: Task<String, any Error>?
     private var uploading = false
-    /// Keychain entry of the device token.
-    static let tokenAccount = "hub.token"
+    /// Where the token is kept, also for the connection to the models of the Hub.
+    public static let tokenAccount = "hub.token"
 
     public init(transport: any HTTPTransport, secrets: any SecretStore, storage: PolicyStorage<HubState>, environment: HubEnvironment = .init()) {
         self.transport = transport; self.secrets = secrets; self.storage = storage; self.environment = environment

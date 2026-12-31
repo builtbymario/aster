@@ -46,7 +46,6 @@ extension AgentRun {
         if let text = loopGuard.refusal(call) { return try await refuse(call, title: ready.title, text) }
 
         events.yield(.toolStarted(call, title: ready.title))
-        let state = ActionState(feature: turn.feature, conversation: conversation.id, exposed: conversation.exposed, autonomy: turn.autonomy, request: request)
         switch await env.gate.review(ready.spec, arguments: call.arguments, state: state) {
         case .allow: break
         case .ask(let reason, let canRemember):
@@ -101,6 +100,11 @@ extension AgentRun {
 
     // MARK: Execution
 
+    /// What the gate judges every action of this run by.
+    private var state: ActionState {
+        ActionState(feature: turn.feature, conversation: conversation.id, exposed: conversation.exposed, autonomy: turn.autonomy, request: request)
+    }
+
     private func execute(_ batch: [Ready]) async throws {
         guard let first = batch.first else { return }
         let changes = !Self.reads(first.spec.effect)
@@ -118,7 +122,7 @@ extension AgentRun {
     }
     private func add(_ ready: Ready, to group: inout ThrowingTaskGroup<Finished, Error>) {
         let events = events, clock = env.clock
-        let context = ToolContext(conversation: conversation.id, project: conversation.project, feature: turn.feature) { events.yield(.toolProgress(callID: ready.call.id, $0)) }
+        let context = ToolContext(conversation: conversation.id, project: conversation.project, feature: turn.feature, state: state) { events.yield(.toolProgress(callID: ready.call.id, $0)) }
         let timeout = ready.spec.effect == .control ? nil : limits.toolTimeout
         group.addTask {
             let start = ContinuousClock.now

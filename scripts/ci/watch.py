@@ -32,7 +32,10 @@ while time.time() < end:
     for j in jobs:
         if j["status"] != "completed" or j["id"] in done: continue
         log = api(f"actions/jobs/{j['id']}/logs", raw=True)
-        if log is None: continue
+        if log is None:
+            # A cancelled job may leave no log: there is nothing more to wait for.
+            if j["conclusion"] == "cancelled": done[j["id"]] = "cancelled"; print(f"== {j['name']}: cancelled", flush=True)
+            continue
         done[j["id"]] = j["conclusion"]; failed |= j["conclusion"] != "success"
         lines = [re.sub(r"^\S+Z ", "", l) for l in log.splitlines()]
         name = re.sub(r"\W+", "-", j["name"]); shot, buf, text = None, [], []

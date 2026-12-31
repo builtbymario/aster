@@ -15,8 +15,11 @@ public actor FlowEngine {
     /// Without `router`, only what the reflexes and the learned recipes understand.
     public init(driver: any DesktopDriver, gate: any PolicyGate, approvals: any ApprovalCenter, router: (any ModelRouting)? = nil, audit: any AuditLog = NoAuditLog(),
                 recipes: any RecipeStore = MemoryRecipeStore(), configuration: FlowConfiguration = .init(), clock: any FlowClock = SystemFlowClock()) {
-        services = FlowServices(driver: driver, gate: gate, approvals: approvals, router: router, audit: audit, recipes: recipes, configuration: configuration, clock: clock, eyes: Eyes(driver: driver))
+        services = FlowServices(driver: driver, gate: gate, approvals: approvals, router: router, audit: audit, recipes: recipes, chosen: Locked(configuration), clock: clock, eyes: Eyes(driver: driver))
     }
+
+    /// Applies to what starts from now on.
+    public nonisolated func update(_ configuration: FlowConfiguration) { services.chosen.withLock { $0 = configuration } }
 
     // MARK: Commands
 

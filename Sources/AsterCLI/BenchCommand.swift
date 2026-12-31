@@ -2,6 +2,7 @@ import AsterAgent
 import AsterAI
 import AsterFlow
 import AsterKit
+import AsterPulse
 import AsterStore
 import Foundation
 
@@ -12,6 +13,7 @@ struct BenchCommand {
         ("ai", { try await AIBenchmark.run() }),
         ("agent", { try await AgentBenchmark.run() }),
         ("flow", { try await FlowBenchmark.run() }),
+        ("pulse", { await PulseBenchmark.run() }),
     ]
     private let modules: [(name: String, run: @Sendable () async throws -> [BenchmarkResult])]
     private let json: Bool

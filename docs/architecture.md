@@ -48,7 +48,7 @@ El núcleo no usa nada exclusivo de Apple: compila y se prueba en Linux y macOS.
 | Abrir una conversación de 5.000 mensajes | 100 ms |
 | Escribir un mensaje en disco | 5 ms |
 | Búsqueda en 100.000 mensajes | 50 ms |
-| Estela: orden conocida, de texto a acción enviada (sin modelo) | 3 ms de proceso + lo que tarde la app |
+| Estela: orden conocida, de texto a acción enviada (sin modelo) | 50 ms de proceso + lo que tarde la app |
 | Estela: instantánea incremental de una ventana conocida | 15 ms |
 
 ## Estela
@@ -68,7 +68,7 @@ voz o texto ─► reflejo local (sin modelo) ─► acción ─► verificació
 - **Comprobar**: cada paso espera el cambio que debía producir; si no llega, reintenta de otra forma y si no, replanifica.
 - **Aprender**: una tarea que salió bien se guarda como receta con anclas estables y se repite sin modelo.
 
-La latencia sin modelo se puede comparar con un sistema de visión en la nube; la que usa un modelo depende de la red. Las cifras publicadas salen siempre de `aster bench` y dicen qué miden.
+Las cifras publicadas salen siempre de `aster bench` o de las pruebas en un Mac real, y dicen qué miden. Las de `aster bench` usan un escritorio simulado sin latencia: miden el trabajo de Estela, no el de las apps. Leer la estructura de una app (Accesibilidad) y mirar sus píxeles son tareas distintas, así que sus tiempos no se comparan entre sí ni con los de un sistema de visión.
 
 ## Lumi
 

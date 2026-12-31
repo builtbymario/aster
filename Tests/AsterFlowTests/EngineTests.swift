@@ -62,6 +62,17 @@ private func presses(_ actions: [DriverAction]) -> Int { actions.filter { if cas
         #expect(run.events.contains(.resumed))
         #expect(await stage.desktop.performed.isEmpty)
     }
+    @Test func asksBeforeEveryChangeWhenThePersonWantsIt() async {
+        let stage = await Stage(front: "Mail", approver: Approver(.deny), configuration: FlowConfiguration(asksFirst: true))
+        let run = await stage.run("pulsa nuevo mensaje")
+        #expect(stage.approver.requests.current.map(\.canRemember) == [false])
+        #expect(run.status == .stopped)
+        #expect(await stage.desktop.performed.isEmpty)
+        // The choice applies to the next command, without making the engine again.
+        stage.engine.update(FlowConfiguration())
+        #expect(await stage.run("pulsa nuevo mensaje").status == .completed)
+        #expect(stage.approver.requests.current.count == 1)
+    }
     @Test func approvalShowsEverythingAndTheAuditNothingTyped() async throws {
         let stage = await Stage(front: "Mail", approver: Approver(.allowOnce))
         let run = await stage.run("pulsa nuevo mensaje, escribe secretísimo en asunto y pulsa enviar")

@@ -76,12 +76,14 @@ public actor MissionEngine {
     // MARK: What the person does
 
     /// Creates a mission and plans it in the background. With `start`, it begins as soon as the plan
-    /// is ready; otherwise it waits in `planned` for `edit` and `start`.
-    public func create(goal: String, project: UUID? = nil, budget: MissionBudget = MissionBudget(), route: ModelRoute? = nil, webSearch: Bool = true, start: Bool = false) async throws -> Mission {
+    /// is ready; otherwise it waits in `planned` for `edit` and `start`. `conversation` and `message` are
+    /// those where the person already wrote the goal, if there are any.
+    public func create(goal: String, conversation: UUID = UUID(), message: ChatMessage? = nil, project: UUID? = nil, budget: MissionBudget = MissionBudget(), route: ModelRoute? = nil, webSearch: Bool = true,
+                       start: Bool = false) async throws -> Mission {
         let goal = goal.trimmed
         guard !goal.isEmpty else { throw AsterError(.invalidInput, L("Escribe qué quieres conseguir con la misión.")) }
-        let now = clock.now(), message = ChatMessage(role: .user, text: goal, date: now)
-        let mission = Mission(id: UUID(), goal: goal, project: project, status: .planning, single: false, items: [], budget: budget, notes: [], route: route, webSearch: webSearch,
+        let now = clock.now(), message = message ?? ChatMessage(role: .user, text: goal, date: now)
+        let mission = Mission(id: conversation, goal: goal, project: project, status: .planning, single: false, items: [], budget: budget, notes: [], route: route, webSearch: webSearch,
                               notice: nil, overhead: MissionSpend(), created: now, ended: nil, goalMessage: message.id, startsWhenPlanned: start)
         try await store.save(Conversation(id: mission.id, kind: .mission, title: AfterTurn.clean(goal), project: project, route: route, status: .running, created: now, updated: now))
         try await store.save(message, in: mission.id)
