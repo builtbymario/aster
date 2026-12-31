@@ -64,7 +64,7 @@ describe('dashboard access', () => {
     assert.equal((await finish({ password: 'corta' })).status, 400);
     assert.equal((await finish({ password: 'ana ana ana ana ana' })).status, 400);
     assert.equal((await finish({ code: '000000' })).status, 400);
-    const done = await finish({});
+    const spent = now(), done = await finish({ code: spent });
     assert.equal(done.status, 200);
     assert.equal(done.body.recovery_codes.length, 10);
     assert.match(done.headers.get('set-cookie'), /^aster_session=ahs_[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict$/);
@@ -75,7 +75,7 @@ describe('dashboard access', () => {
     const first = await login();
     assert.deepEqual([first.body.next, first.headers.get('set-cookie')], ['code', null]);
     // The code used to finish cannot be used again.
-    assert.equal((await step(first.body.ticket, now())).status, 401);
+    assert.equal((await step(first.body.ticket, spent)).status, 401);
     app.clock.advance(30_000);
     assert.equal((await step((await login()).body.ticket, now())).status, 200);
     const recovery = done.body.recovery_codes[0];

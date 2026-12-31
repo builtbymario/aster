@@ -1,0 +1,37 @@
+# Aster Hub detrás de Caddy, que consigue y renueva solo el certificado. Guía: docs/hub.md
+services:
+  hub:
+    build: .
+    image: aster-hub:1.0.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HUB_TRUSTED_PROXIES: 172.30.90.0/24
+    volumes:
+      - hub-data:/data
+    networks: [hub]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # Más que HUB_SHUTDOWN_SECONDS, para que terminen las respuestas en curso.
+    stop_grace_period: 30s
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${HUB_DOMAIN:?Escribe HUB_DOMAIN en .env} --to hub:8080
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - caddy-data:/data
+    networks: [hub]
+    depends_on: [hub]
+
+networks:
+  hub:
+    ipam:
+      config: [{ subnet: 172.30.90.0/24 }]
+
+volumes:
+  hub-data:
+  caddy-data:

@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { ConfigError } from './config.mjs';
 
 /** AES-256-GCM with the master key. `context` ties each secret to its row, so it cannot be moved to another. */
 export function createVault({ current, previous = [] }) {
@@ -15,7 +16,7 @@ export function createVault({ current, previous = [] }) {
     openBytes(sealed, context) {
       const [version, id, iv, body] = String(sealed).split('.');
       const key = ring.get(id);
-      if (version !== 'v1' || !key) throw new Error(`No master key ${id} to open a stored secret. Add it to HUB_MASTER_KEY_PREVIOUS.`);
+      if (version !== 'v1' || !key) throw new ConfigError(`This database was sealed with another master key (${id}). Put that key in HUB_MASTER_KEY, or in HUB_MASTER_KEY_PREVIOUS if you are changing it.`);
       const bytes = Buffer.from(body, 'base64url');
       const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url')).setAAD(Buffer.from(context));
       decipher.setAuthTag(bytes.subarray(-16));
