@@ -57,7 +57,7 @@ public struct ContextBuilder: Sendable {
     /// Changes when the memory does, so a corrected one is said again.
     private static func version(_ memory: Memory) -> String { memory.id.uuidString + "@\(Int(memory.updated.timeIntervalSince1970))" }
 
-    private func stamp(_ date: Date) -> String {
+    func stamp(_ date: Date) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let part = calendar.dateComponents([.year, .month, .day, .hour, .minute, .weekday], from: date)

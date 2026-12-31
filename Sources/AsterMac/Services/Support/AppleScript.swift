@@ -8,10 +8,12 @@ enum AppleScript {
     static let field = "\u{1F}", record = "\u{1E}"
 
     static let prelude = """
+    property fieldMark : character id 31
+    property recordMark : character id 30
     on clean(t)
         if t is missing value then return ""
         set saved to AppleScript's text item delimiters
-        set AppleScript's text item delimiters to {character id 30, character id 31}
+        set AppleScript's text item delimiters to {recordMark, fieldMark}
         set parts to text items of (t as text)
         set AppleScript's text item delimiters to " "
         set t to parts as text
@@ -22,6 +24,14 @@ enum AppleScript {
         if d is missing value then return ""
         return (year of d as text) & "-" & ((month of d) as integer) & "-" & (day of d) & "-" & (time of d)
     end stamp
+    on joined(l)
+        if l is missing value then return ""
+        set saved to AppleScript's text item delimiters
+        set AppleScript's text item delimiters to ", "
+        set t to (l as list) as text
+        set AppleScript's text item delimiters to saved
+        return clean(t)
+    end joined
 
     """
 
@@ -44,6 +54,8 @@ enum AppleScript {
         }
         return result + "\""
     }
+    /// Values already in text joined with the field separator, ending the record.
+    static func row(_ values: String...) -> String { values.joined(separator: " & fieldMark & ") + " & recordMark" }
     static func list(_ texts: [String]) -> String { "{" + texts.map(literal).joined(separator: ", ") + "}" }
 
     /// Records with exactly `fields` fields; anything else is not an answer of ours.

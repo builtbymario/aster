@@ -44,6 +44,6 @@ public final class ProviderFactory: Sendable {
         guard let preset else { throw AsterError(.notConfigured, LF("Esta versión de Aster no conoce el proveedor «%@». Actualiza Aster o quita la conexión.", connection.preset)) }
         let context = Context(connection: connection, preset: preset, transport: transport, secrets: secrets, directory: directory, userAgent: userAgent)
         if let builder { return try builder(context) }
-        throw AsterError(.unsupported, LF("«%@» todavía no se puede usar en esta versión.", preset.name))
+        return try WireProvider(context)
     }
 }

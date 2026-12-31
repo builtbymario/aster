@@ -44,11 +44,16 @@ public enum Presence: String, Sendable, Codable, Hashable {
 public protocol PulseHost: Sendable {
     func power() async -> PowerState
     func presence() async -> Presence
-    /// Fires on wake, unlock, network back or power change.
+    /// Fires on wake, unlock, network back, power change, or when the clock or the time zone changes.
     func environmentChanges() -> AsyncStream<Void>
     /// Shows a system notification for a card, or updates the one already shown.
     func notify(_ card: FeedCard, sound: Bool) async
     /// Sleeps until the date with the tolerance the system may use to group wake-ups.
     func sleep(until date: Date, tolerance: TimeInterval) async throws
     func now() -> Date
+    /// The person's time zone now: it changes when they travel.
+    func timeZone() -> TimeZone
+}
+extension PulseHost {
+    public func timeZone() -> TimeZone { .current }
 }

@@ -11,12 +11,17 @@ public struct ModelRecord: Sendable, Codable, Hashable, Identifiable {
     /// Who makes the model when the connection resells others (Hub, routers).
     public var vendor: String?
     public var deprecated: Bool
+    /// Whether `info.capabilities` is known. When false, adapters send everything and let the server decide.
+    public var isDescribed: Bool
+    /// Small facts only an adapter needs, such as "adaptive" (thinking) or "remote" (a cloud model behind a local server).
+    public var traits: Set<String>
     /// Where the price comes from and when it was checked; nil when the provider itself reports it.
     public var priceSource: String?
     public var priceDate: String?
     public var id: String { info.id }
-    public init(_ info: ModelInfo, wireEfforts: [String] = [], isChat: Bool = true, vendor: String? = nil, deprecated: Bool = false, priceSource: String? = nil, priceDate: String? = nil) {
+    public init(_ info: ModelInfo, wireEfforts: [String] = [], isChat: Bool = true, vendor: String? = nil, deprecated: Bool = false, isDescribed: Bool = true, traits: Set<String> = [], priceSource: String? = nil, priceDate: String? = nil) {
         self.info = info; self.wireEfforts = wireEfforts; self.isChat = isChat; self.vendor = vendor; self.deprecated = deprecated
+        self.isDescribed = isDescribed; self.traits = traits
         self.priceSource = priceSource; self.priceDate = priceDate
         if info.efforts.isEmpty { self.info.efforts = EffortScale.efforts(from: wireEfforts) }
     }

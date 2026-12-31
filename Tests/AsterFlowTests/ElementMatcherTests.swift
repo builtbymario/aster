@@ -3,7 +3,7 @@ import Testing
 
 /// Builds small windows by hand: one line per control, indentation is the parent.
 struct Window {
-    private(set) var nodes: [UINode] = []
+    var nodes: [UINode] = []
     var focused: NodeID?
     @discardableResult mutating func add(_ role: UIRole, _ label: String = "", value: String = "", in parent: NodeID? = nil, id: String = "", state: UINode.State = [], x: Double = 0, y: Double? = nil) -> NodeID {
         let node = NodeID(UInt32(nodes.count + 1))

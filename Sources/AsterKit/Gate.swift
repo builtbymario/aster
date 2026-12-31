@@ -52,7 +52,16 @@ public struct Redaction: Sendable, Hashable {
     /// Placeholder → original, to restore the model's answer locally ("[EMAIL_1]" → "ana@…").
     public var replacements: [String: String]
     public init(text: String, replacements: [String: String] = [:]) { self.text = text; self.replacements = replacements }
-    public func restore(_ answer: String) -> String { replacements.reduce(answer) { $0.replacingOccurrences(of: $1.key, with: $1.value) } }
+    /// One pass from left to right that never re-reads what it put back: an original may itself look like a placeholder.
+    public func restore(_ answer: String) -> String {
+        guard let longest = replacements.keys.map(\.count).max() else { return answer }
+        var out = "", rest = answer[...]
+        while let open = rest.firstIndex(of: "[") {
+            out += rest[..<open]; rest = rest[open...]
+            if let close = rest.prefix(longest).firstIndex(of: "]"), let value = replacements[String(rest[...close])] { out += value; rest = rest[rest.index(after: close)...] } else { out.append(rest.removeFirst()) }
+        }
+        return out + rest
+    }
 }
 
 public protocol PolicyGate: Sendable {
