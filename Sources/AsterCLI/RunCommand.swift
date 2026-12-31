@@ -29,8 +29,7 @@ struct RunCommand {
 
     func run() async throws -> Int32 {
         let models = try await Models.fromEnvironment()
-        // `--write` is the person's approval for that folder: a script has nobody to ask.
-        let gate = PolicyEngine(mdm: policy, settings: PersonalSettings(allowedTools: writable ? Self.fileTools : []))
+        let gate = PolicyEngine(mdm: policy)
         try await gate.load()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("aster-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -38,11 +37,13 @@ struct RunCommand {
         let grants = folder.map { [FileGrant(folder: $0, writable: writable)] } ?? []
         let tools = BuiltInTools(store: models.store, files: FileAccess(ownFolder: scratch, grants: { grants }),
                                  web: WebAccess(transport: URLSessionTransport(), guarding: { await gate.webGuard() }), managed: { await gate.managed() })
+        // `--write` is the person's approval for the files of that folder, which FileAccess keeps to. A company that wants every change confirmed still gets it.
+        let approvals = TerminalApprovals(granted: writable && policy.alwaysAskForWrites != true ? Self.fileTools : [])
         var options = AgentOptions()
         options.titles = false
         options.learning = false
         let engine = AgentEngine(models: ModelRouter(catalog: models.catalog, connections: models.connections, gate: gate), store: models.store, gate: gate,
-                                 approvals: TerminalApprovals(), tools: [tools], options: options)
+                                 approvals: approvals, tools: [tools], options: options)
         let conversation = Conversation()
         try await models.store.save(conversation)
         let turn = AgentTurn(conversation: conversation.id, message: ChatMessage(role: .user, text: request), route: model.map { .exact($0) }, webSearch: true)

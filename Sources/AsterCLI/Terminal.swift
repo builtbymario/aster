@@ -18,7 +18,11 @@ enum Terminal {
 
 /// Asks on the terminal. When nobody is there to answer, the answer is no.
 struct TerminalApprovals: ApprovalCenter {
+    /// Tools the person already approved when starting the command.
+    let granted: Set<String>
+
     func ask(_ request: ApprovalRequest) async -> ApprovalDecision {
+        if granted.contains(request.tool), request.effect != .irreversible { return .allowOnce }
         Terminal.note("\n" + Terminal.plain(request.title) + "\n" + Terminal.plain(request.detail) + "\n" + request.reason)
         guard Terminal.isInteractive else {
             Terminal.note(L("No se hace: no hay nadie para aprobarlo."))
