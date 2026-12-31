@@ -20,7 +20,7 @@ import Testing
         (400, #"{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT","details":[]}}"#, .invalidInput, nil),
         (403, #"{"error":{"message":"Your credit balance is too low"}}"#, .quotaExceeded, nil),
         (403, #"{"error":{"message":"not allowed"}}"#, .unauthorized, nil),
-        (402, #"{"error":{"code":"budget_exceeded","message":"monthly"}}"#, .quotaExceeded, nil),
+        (402, #"{"error":{"code":"budget_exceeded","message":"monthly"}}"#, .budgetExceeded, nil), (429, #"{"error":{"code":"budget_exceeded","message":"monthly"}}"#, .budgetExceeded, nil),
         (403, #"{"error":{"code":"blocked_by_policy","message":"no"}}"#, .blockedByPolicy, nil),
         (503, "<html>Bad gateway</html>", .server, nil), (504, "", .timeout, nil), (302, "", .invalidResponse, nil),
     ]

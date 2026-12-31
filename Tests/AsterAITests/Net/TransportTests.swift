@@ -69,11 +69,26 @@ import Testing
         let reading = Task {
             let (_, body) = try await transport.open(HTTPRequest("GET", url))
             for try await _ in body { first.yield() }
+            // The stream may end quietly when its reader is cancelled.
+            try Task.checkCancellation()
         }
         for await _ in started { break }
         reading.cancel()
         await #expect(throws: CancellationError.self) { try await reading.value }
         for await _ in closed { break }
+    }
+
+    @Test func aCancelledDownloadIsNeverTakenForAWholeOne() async throws {
+        let (started, first) = AsyncStream.makeStream(of: Void.self)
+        let server = try LoopbackServer { _, write in
+            _ = write(LoopbackServer.chunked)
+            while write(LoopbackServer.chunk("medio")) { first.yield(); usleep(2000) }
+        }
+        let request = HTTPRequest("GET", try server.url("/"))
+        let reading = Task { try await URLSessionTransport().send(request).1 }
+        for await _ in started { break }
+        reading.cancel()
+        await #expect(throws: (any Error).self) { try await reading.value }
     }
 
     @Test func droppingTheBodyClosesTheConnection() async throws {

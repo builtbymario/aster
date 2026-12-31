@@ -109,7 +109,7 @@ struct WireProvider: ModelProvider, ModelListing {
             let failure = ProviderFailure(status: response.status, headers: response.headers, body: (try? JSONValue(parsing: text)) ?? .string(String(decoding: text.prefix(300), as: UTF8.self)), now: now)
             // A block the provider no longer accepts (another account, an edited history) must not
             // lock the conversation: send it once more without them.
-            guard response.status == 400, !continues, request.removeBlocks(of: id) else { throw failure }
+            guard response.status == 400, failure.code == .invalidInput, !continues, request.removeBlocks(of: id) else { throw failure }
         }
     }
     /// Some servers ignore `stream` and answer with one document.
@@ -140,7 +140,8 @@ enum HubProtocol {
     static func codec(vendor: String?, provider: String) -> (any WireCodec, prefix: String) {
         switch vendor {
         case "anthropic": (AnthropicCodec(provider: provider), "")
-        case "openai", "azure", "xai": (ResponsesCodec(provider: provider), "/v1")
+        case "openai", "azure": (ResponsesCodec(provider: provider), "/v1")
+        case "xai": (ResponsesCodec(quirks: .init { $0.reasoningSummary = false }, provider: provider), "/v1")
         default: (ChatCodec(provider: provider), "/v1")
         }
     }

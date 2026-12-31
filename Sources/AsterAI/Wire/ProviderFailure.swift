@@ -41,10 +41,11 @@ struct ProviderFailure: Error, Sendable {
     private func has(_ names: String...) -> Bool { names.contains { codes.contains($0) } }
     private func says(_ words: String...) -> Bool { let text = message.lowercased(); return words.contains { text.contains($0) } }
 
-    private var code: AsterError.Code {
-        if has("insufficient_quota", "billing_error", "enforced_spend_limit_reached", "billing_hard_limit_reached", "insufficient_balance", "subscription_sharing_usage_limit_exceeded", "quota_exceeded") || status == 402 { return .quotaExceeded }
+    var code: AsterError.Code {
+        // The Hub's own words come first: their status codes also mean other things.
         if has("budget_exceeded") { return .budgetExceeded }
         if has("blocked_by_policy") { return .blockedByPolicy }
+        if has("insufficient_quota", "billing_error", "enforced_spend_limit_reached", "billing_hard_limit_reached", "insufficient_balance", "subscription_sharing_usage_limit_exceeded", "quota_exceeded") || status == 402 { return .quotaExceeded }
         // Most vendors report a long prompt as a plain 400, so the text is the only hint.
         if has("context_length_exceeded", "request_too_large", "context_too_long") || status == 413
             || says("prompt is too long", "maximum context length", "context window", "context length", "too many tokens", "exceeds the maximum number of tokens", "exceeds the available context") { return .contextTooLong }
