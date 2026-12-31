@@ -7,8 +7,10 @@ public struct HTTPRequest: Sendable {
     public var body: Data?
     /// Longest silence allowed, not the total time: model answers can be long.
     public var idleTimeout: TimeInterval
-    public init(_ method: String = "GET", _ url: URL, headers: [String: String] = [:], body: Data? = nil, idleTimeout: TimeInterval = 120) {
-        self.method = method; self.url = url; self.headers = headers; self.body = body; self.idleTimeout = idleTimeout
+    /// False returns a 3xx answer as it is, so the caller can check where it points before going there.
+    public var followRedirects: Bool
+    public init(_ method: String = "GET", _ url: URL, headers: [String: String] = [:], body: Data? = nil, idleTimeout: TimeInterval = 120, followRedirects: Bool = true) {
+        self.method = method; self.url = url; self.headers = headers; self.body = body; self.idleTimeout = idleTimeout; self.followRedirects = followRedirects
     }
     public static func json(_ method: String = "POST", _ url: URL, headers: [String: String] = [:], _ body: JSONValue) -> HTTPRequest {
         .init(method, url, headers: headers.merging(["Content-Type": "application/json"]) { own, _ in own }, body: body.data())
