@@ -17,6 +17,9 @@ import Observation
     init(delay: Duration = .milliseconds(350), read: @escaping @MainActor () async -> Value, write: @escaping @MainActor (Value) async throws -> Void) {
         self.read = read; self.write = write; self.delay = delay
     }
+    /// Swift 6.3 crashes when it optimises the deinit of a generic class isolated to the main actor (swiftlang/swift#87462).
+    nonisolated deinit {}
+
     func load() async { let fresh = await read(); stored = fresh; if value != fresh { value = fresh } }
 
     func set(_ new: Value) {

@@ -20,11 +20,19 @@ struct ResponsibilitiesView: View {
             .task {
                 let current = model ?? ResponsibilitiesModel(store: core.services.store, lumi: core.panels.lumi)
                 model = current
+                review()
                 await current.follow()
             }
+            .onChange(of: core.reviewing) { review() }
             .onChange(of: model?.problem) { _, problem in if let problem { core.show(.init(text: problem)); model?.problem = nil } }
     }
 
+    /// Opens what Lumi proposed somewhere else, once there is a model to save it with.
+    private func review() {
+        guard model != nil, let item = core.reviewing else { return }
+        core.reviewing = nil
+        draft = ResponsibilityDraft(item: item)
+    }
     @ViewBuilder private func content(_ model: ResponsibilitiesModel) -> some View {
         if model.items.isEmpty, model.deleted == nil {
             VStack(spacing: 0) {

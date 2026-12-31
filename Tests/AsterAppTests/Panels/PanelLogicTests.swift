@@ -83,7 +83,7 @@ struct ActivityTests {
     }
     @Test func daysWithoutUseStayInTheChart() {
         let first = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_798_718_400))
-        let points = UsageModel.fill([UsageTotal(key: "2027-01-01", usage: TokenUsage(input: 10, output: 5), cost: 0.5, requests: 2)], from: first, days: 3, calendar: calendar)
+        let points = UsageModel.fill([UsageTotal(key: "2027-01-01", requests: 2, usage: TokenUsage(input: 10, output: 5), cost: 0.5)], from: first, days: 3, calendar: calendar)
         #expect(points.map(\.cost) == [0, 0.5, 0])
         #expect(points.map(\.tokens) == [0, 15, 0])
     }

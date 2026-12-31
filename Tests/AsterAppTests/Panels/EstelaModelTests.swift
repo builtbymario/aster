@@ -21,7 +21,7 @@ struct EstelaModelTests {
         func stop() { calls.send("stop") }
     }
     private func model(_ engine: Engine = Engine(), allowed: Bool = true) -> EstelaModel { EstelaModel(engine: engine, voice: DemoVoice(), allowed: { allowed }, frontApp: { "Notas" }) }
-    private func report(_ outcome: StepOutcome) -> FlowEvent { var time = StepTiming(); time.act = 40; time.verify = 44; return .stepFinished(StepReport(number: 1, step: .wait(milliseconds: 1), title: "Pulsar", outcome: outcome, timing: time)) }
+    private func report(_ outcome: StepOutcome) -> FlowEvent { var time = StepTiming(); time.act = 40; time.verify = 44; return .stepFinished(StepReport(number: 1, step: .wait(.time(milliseconds: 1)), title: "Pulsar", outcome: outcome, timing: time)) }
     private func finished(_ status: RunStatus, _ message: String = "Hecho") -> FlowEvent {
         let start = Date(timeIntervalSince1970: 0)
         return .finished(FlowResult(status: status, message: message, record: RunRecord(feature: "flow", title: "", status: status, started: start, ended: start.addingTimeInterval(1.5), steps: [RunStep(title: "a"), RunStep(title: "b")])))
