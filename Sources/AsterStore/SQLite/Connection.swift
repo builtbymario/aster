@@ -10,7 +10,15 @@ final class Connection {
         init(_ pointer: OpaquePointer) { self.pointer = pointer }
         deinit { sqlite3_finalize(pointer) }
     }
+    /// Asks a query to stop, also when it has not begun: SQLite forgets an interrupt that arrives early.
+    private final class StopFlag: @unchecked Sendable {
+        // `raised` is only touched while holding `lock`.
+        private let lock = NSLock()
+        private var raised = false
+        var isRaised: Bool { get { lock.withLock { raised } } set { lock.withLock { raised = newValue } } }
+    }
     private let handle: OpaquePointer
+    private let stop = StopFlag()
     private var statements: [String: Statement] = [:]
     /// Pages waiting in the write-ahead log after the last commit; written by SQLite's hook.
     private let walPages = UnsafeMutablePointer<Int32>.allocate(capacity: 1)
@@ -33,6 +41,10 @@ final class Connection {
             context?.assumingMemoryBound(to: Int32.self).pointee = pages
             return SQLITE_OK
         }, walPages)
+        sqlite3_progress_handler(handle, 20_000, { context in
+            guard let context else { return 0 }
+            return Unmanaged<StopFlag>.fromOpaque(context).takeUnretainedValue().isRaised ? 1 : 0
+        }, Unmanaged.passUnretained(stop).toOpaque())
         // Only shapes of SQL written here may run; a doctored schema cannot call unsafe functions.
         try execute("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-4000")
         if readOnly { try execute("PRAGMA query_only=ON") }
@@ -44,8 +56,9 @@ final class Connection {
     }
 
     var changes: Int { Int(sqlite3_changes(handle)) }
-    /// Stops the running statement from any thread; it fails with SQLITE_INTERRUPT.
-    func interrupt() { sqlite3_interrupt(handle) }
+    /// Stops the running statement, or the next one, from any thread; it fails with SQLITE_INTERRUPT.
+    func interrupt() { stop.isRaised = true; sqlite3_interrupt(handle) }
+    func allowQueries() { stop.isRaised = false }
 
     private func failure(_ code: Int32) -> SQLiteError { .init(code: code, message: String(cString: sqlite3_errmsg(handle))) }
 

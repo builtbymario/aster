@@ -23,8 +23,15 @@ final class Database: @unchecked Sendable {
         private let lock = NSLock()
         private var running: Connection?
         private var cancelled = false
-        func begin(_ connection: Connection) -> Bool { lock.withLock { if !cancelled { running = connection }; return !cancelled } }
-        func end() { lock.withLock { running = nil } }
+        func begin(_ connection: Connection) -> Bool {
+            lock.withLock {
+                guard !cancelled else { return false }
+                connection.allowQueries()
+                running = connection
+                return true
+            }
+        }
+        func end() { lock.withLock { running?.allowQueries(); running = nil } }
         func cancel() { lock.withLock { cancelled = true; running?.interrupt() } }
         var isCancelled: Bool { lock.withLock { cancelled } }
     }

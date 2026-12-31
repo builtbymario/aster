@@ -156,7 +156,6 @@ import Testing
             }
         }
         for await _ in started { break }
-        // Retried because the first interrupt can land just before the statement starts.
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(try await database.read { try $0.integer("SELECT 7") } == 7, "The connection still works")
