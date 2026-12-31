@@ -45,10 +45,12 @@ public struct PlanEntry: Sendable, Hashable, Identifiable {
     public var connection: String?
     /// Whether Lumi may use it while the person is away.
     public var allowsBackground = false
+    /// The vendor only allows it with the person in front, so Lumi can never use it.
+    public var isInteractiveOnly = false
     public init(id: String, name: String, plan: String, status: Status, note: String, account: String? = nil, action: Action? = nil, policy: URL? = nil, manage: URL? = nil,
-                quota: QuotaSnapshot? = nil, connection: String? = nil, allowsBackground: Bool = false) {
+                quota: QuotaSnapshot? = nil, connection: String? = nil, allowsBackground: Bool = false, isInteractiveOnly: Bool = false) {
         self.id = id; self.name = name; self.plan = plan; self.status = status; self.note = note; self.account = account; self.action = action
-        self.policy = policy; self.manage = manage; self.quota = quota; self.connection = connection; self.allowsBackground = allowsBackground
+        self.policy = policy; self.manage = manage; self.quota = quota; self.connection = connection; self.allowsBackground = allowsBackground; self.isInteractiveOnly = isInteractiveOnly
     }
 }
 
@@ -88,7 +90,7 @@ public actor PlanDirectory {
     }
     private func entry(_ plan: AgentPlan, _ connection: Connection?) -> PlanEntry {
         var entry = PlanEntry(id: plan.id, name: plan.name, plan: L(plan.plan), status: .installed, note: L(plan.note), action: .connect, policy: URL(string: plan.policyURL),
-                              manage: plan.dialect == .codex ? URL(string: ChatGPT.usagePage) : nil, connection: connection?.id, allowsBackground: connection?.allowsBackground ?? false)
+                              manage: plan.dialect == .codex ? URL(string: ChatGPT.usagePage) : nil, connection: connection?.id, allowsBackground: connection?.allowsBackground ?? false, isInteractiveOnly: plan.isInteractiveOnly)
         guard executable(plan, connection) != nil else {
             entry.status = .needsInstall
             entry.action = URL(string: plan.installURL).map(PlanEntry.Action.install)
@@ -103,7 +105,7 @@ public actor PlanDirectory {
         let preset = connections.factory.preset(plan.preset)
         return PlanEntry(id: plan.preset, name: preset?.name ?? plan.preset, plan: L(plan.plan), status: connection == nil ? .needsKey : .ready, note: L(preset?.note ?? ""),
                          action: connection == nil ? .addKey(preset: plan.preset) : nil, policy: URL(string: plan.policyURL), manage: preset?.keyURL.flatMap(URL.init(string:)),
-                         quota: known[plan.preset]?.quota, connection: connection?.id, allowsBackground: connection?.allowsBackground ?? false)
+                         quota: known[plan.preset]?.quota, connection: connection?.id, allowsBackground: connection?.allowsBackground ?? false, isInteractiveOnly: plan.isInteractiveOnly)
     }
     private static func entry(_ plan: ForbiddenPlan) -> PlanEntry {
         PlanEntry(id: plan.id, name: plan.name, plan: L(plan.plan), status: .notAllowed, note: L(plan.reason), action: plan.alternative.map { .useInstead(preset: $0) },

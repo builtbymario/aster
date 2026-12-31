@@ -1,3 +1,4 @@
+import AsterAI
 import AsterKit
 import AsterStore
 import Charts
@@ -207,7 +208,7 @@ private struct UsageView: View {
     }
 
     @ViewBuilder private var quotas: some View {
-        let known = core.models.connections.filter { $0.quota != nil }
+        let known = core.models.connections.filter { $0.quota != nil && $0.vendor != PlanEntry.chatGPT }
         if !known.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionTitle(L("Lo que queda de tus planes"))

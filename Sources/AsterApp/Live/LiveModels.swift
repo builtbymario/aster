@@ -52,6 +52,7 @@ nonisolated struct LiveConnections: ConnectionManaging {
         let connection = try await directory.connect(plan)
         await catalog.refresh(connection.id, force: true)
     }
+    func setBackground(_ isAllowed: Bool, connection id: String) async throws { try await directory.setBackground(isAllowed, connection: id) }
     func tiers() async -> [ModelTier: ModelRef] {
         var chosen: [ModelTier: ModelRef] = [:]
         for tier in ModelTier.allCases { if let pick = await catalog.pick(for: tier), pick.isChosen { chosen[tier] = pick.ref } }

@@ -100,7 +100,7 @@ private struct ConnectStep: View {
                 }
                 ForEach((found ?? []).filter { item in !core.models.connections.contains { $0.id == item.id } }) { item in
                     row("laptopcomputer", item.name, item.detail) {
-                        if busy == item.id { ProgressView().controlSize(.small) } else { Button(L("Usar")) { use(item) }.buttonStyle(.secondary).disabled(busy != nil).accessibilityLabel(LF("Usar %@", item.name)) }
+                        if busy == item.id { ProgressView().controlSize(.small) } else { Button(item.useTitle) { use(item) }.buttonStyle(.secondary).disabled(busy != nil).accessibilityLabel(LF("Usar %@", item.name)) }
                     }
                 }
                 if found == nil { row("magnifyingglass", L("Buscando en este Mac…"), "") { ProgressView().controlSize(.small) } }
@@ -143,6 +143,10 @@ private struct ConnectStep: View {
         problem = nil
         sheet = Opening(step: .key(preset, Connection(preset: preset), key: text.trimmingCharacters(in: .whitespacesAndNewlines)))
     }
+}
+
+private extension FoundProvider {
+    var useTitle: String { if case .plan(let entry) = way, entry.id == PlanEntry.chatGPT { entry.connectTitle } else { L("Usar") } }
 }
 
 /// Which vendor a key belongs to, by how it begins.

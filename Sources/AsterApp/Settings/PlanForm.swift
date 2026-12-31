@@ -3,6 +3,9 @@ import AsterKit
 import SwiftUI
 
 extension PlanEntry {
+    /// OpenAI sets the words of its button and what must be said when its plan is used from another app.
+    static let chatGPT = "chatgpt"
+    var connectTitle: String { id == Self.chatGPT ? L("Continuar con ChatGPT") : L("Conectar") }
     var isAllowed: Bool { status != .notAllowed }
     /// One line for a list: what the person pays for and what is missing.
     var line: String {
@@ -17,6 +20,20 @@ extension PlanEntry {
         return [plan, state].compactMap(\.self).filter { !$0.isEmpty && $0 != name }.joined(separator: " · ")
     }
     var symbol: String { switch status { case .ready where connection != nil: "checkmark.circle"; case .notAllowed: "nosign"; default: "person.crop.circle" } }
+}
+
+/// Said once, the first time the plan is connected.
+struct ChatGPTNotice: View {
+    @AppStorage("chatgptPlanNotice") private var said = false
+    @State private var shows = false
+    var body: some View {
+        Group {
+            if shows, let page = URL(string: "https://chatgpt.com/settings/usage") {
+                HStack(spacing: Theme.Space.s) { Text(L("Estás usando tu plan de ChatGPT")).foregroundStyle(Theme.ink); Link(L("Gestionar uso"), destination: page) }.font(Theme.body)
+            }
+        }
+        .onAppear { if !said { shows = true; said = true } }
+    }
 }
 
 /// What a plan allows, whose it is, what is left of it, and the one step missing to use it.
@@ -38,7 +55,7 @@ struct PlanForm: View {
                     }
                     if !entry.isAllowed { StatusLabel(L("Su fabricante no lo permite"), symbol: "nosign", tone: .warning) }
                     Text(entry.note).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-                    if let quota = entry.quota { QuotaView(name: entry.name, quota: quota) }
+                    if let quota = entry.quota, entry.id != PlanEntry.chatGPT { QuotaView(name: entry.name, quota: quota) }
                     if case .terminal(let command) = entry.action { terminal(command) }
                     HStack(spacing: Theme.Space.l) {
                         if let page = entry.policy { Link(L("Ver las condiciones"), destination: page) }
@@ -65,7 +82,7 @@ struct PlanForm: View {
     }
     @ViewBuilder private var actions: some View {
         switch entry.action {
-        case .connect: main(L("Conectar"), signIn)
+        case .connect: main(entry.connectTitle, signIn)
         case .terminal: main(L("Ya he iniciado sesión"), signIn)
         case .install(let page):
             Button(L("Ya está instalado"), action: reload).buttonStyle(.secondary)
@@ -94,7 +111,7 @@ struct PlanForm: View {
     private func signIn() {
         problem = nil
         work = Task {
-            do { try await core.panels.connections.signIn(plan: entry.id); if !Task.isCancelled { go(.done(name: entry.name, models: nil)) } } catch {
+            do { try await core.panels.connections.signIn(plan: entry.id); if !Task.isCancelled { go(.done(name: entry.name, plan: entry.id)) } } catch {
                 if !Task.isCancelled {
                     problem = error.localizedDescription
                     // The plan may know more now: that its program is not signed in, for example.

@@ -96,7 +96,7 @@ actor DemoConnections: ConnectionManaging {
     private var chosen = ModelRouter.Settings(monthlyBudgetUSD: 40)
     func discover() -> [FoundProvider] {
         [FoundProvider(id: "ollama", name: "Ollama", detail: "En marcha, con 3 modelos", way: .ready(Connection(id: "ollama", preset: "ollama", name: "Ollama", kind: .local))),
-         FoundProvider(id: "codex", name: "Codex", detail: "Instalado en este Mac", way: .plan(Self.sample))]
+         FoundProvider(id: "copilot", name: "GitHub Copilot", detail: "Instalado en este Mac", way: .plan(Self.sample))]
     }
     func check(_ connection: Connection, key: String?) throws -> Int {
         guard key?.contains("mala") != true else { throw AsterError(.unauthorized, L("La clave no es válida. Cópiala otra vez y vuelve a probar.")) }
@@ -104,13 +104,17 @@ actor DemoConnections: ConnectionManaging {
     }
     func add(_ connection: Connection, key: String?) {}
     func remove(_ id: String) {}
+    private var background: Set<String> = []
     func signIn(plan: String) {}
-    nonisolated static let sample = PlanEntry(id: "codex", name: "Codex", plan: "Plan de ChatGPT", status: .installed, note: "Usa tu plan de ChatGPT con el Codex instalado en este Mac, y muestra lo que queda de cada límite.", account: "Plus", action: .connect,
-                                              policy: URL(string: "https://learn.chatgpt.com/docs/app-server"), quota: QuotaSnapshot(provider: "codex", plan: "Plus", windows: [QuotaWindow(label: "5 horas", used: 0.38, resets: Date().addingTimeInterval(7_200)), QuotaWindow(label: "Semana", used: 0.61, resets: Date().addingTimeInterval(260_000))]))
+    func setBackground(_ isAllowed: Bool, connection id: String) { if isAllowed { background.insert(id) } else { background.remove(id) } }
+    nonisolated static let sample = PlanEntry(id: "copilot", name: "GitHub Copilot", plan: "Plan de GitHub Copilot", status: .installed, note: "Usa tu plan de Copilot con su programa oficial. GitHub ofrece esta conexión en vista previa.", action: .connect,
+                                              policy: URL(string: "https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server"))
     nonisolated static let forbidden = PlanEntry(id: "claude-plan", name: "Claude", plan: "Claude Pro, Max o Team", status: .notAllowed, note: "Anthropic no permite que otras apps usen la sesión de Claude ni la cuota de sus planes. La alternativa es una clave de API.", action: .useInstead(preset: "anthropic"),
                                                  policy: URL(string: "https://code.claude.com/docs/en/legal-and-compliance"))
     func plans() -> [PlanEntry] {
-        [Self.sample, PlanEntry(id: "copilot", name: "GitHub Copilot", plan: "Plan de GitHub Copilot", status: .needsSignIn, note: "Usa tu plan de Copilot con su programa oficial.", action: .terminal("copilot login")),
+        [PlanEntry(id: "codex", name: "Codex", plan: "Plan de ChatGPT", status: .ready, note: "Usa tu plan de ChatGPT con el Codex instalado en este Mac, y muestra lo que queda de cada límite.", account: "Plus", connection: "codex", allowsBackground: background.contains("codex")),
+         Self.sample, PlanEntry(id: "chatgpt", name: "ChatGPT", plan: "Plan de ChatGPT", status: .needsSignIn, note: "Entra con tu cuenta de ChatGPT y Aster usa tu plan.", action: .connect),
+         PlanEntry(id: "grok-build", name: "Grok", plan: "SuperGrok o X Premium", status: .needsSignIn, note: "Usa tu plan de Grok con su programa oficial.", action: .terminal("grok login")),
          PlanEntry(id: "mistral-vibe", name: "Mistral Vibe", plan: "Mistral Pro, Max o Team", status: .needsInstall, note: "Usa tu plan de Mistral con su programa oficial.", action: URL(string: "https://mistral.ai/vibe").map(PlanEntry.Action.install)),
          PlanEntry(id: "kimi-code", name: "Kimi Code", plan: "Plan de Kimi", status: .needsKey, note: "Con una clave de tu plan.", action: .addKey(preset: "kimi-code")), Self.forbidden]
     }

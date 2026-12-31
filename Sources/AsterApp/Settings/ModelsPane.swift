@@ -9,6 +9,7 @@ struct ModelsPane: View {
     @State private var removing: ModelConnection?
     @State private var tiers: [ModelTier: ModelRef] = [:]
     @State private var spent: Double?
+    @State private var plans: [PlanEntry] = []
     @State private var problem: String?
 
     var body: some View {
@@ -21,8 +22,8 @@ struct ModelsPane: View {
                 budget(spending)
             }
         }
-        .task { tiers = await service.tiers(); spent = try? await service.spentThisMonth() }
-        .sheet(isPresented: $adding, onDismiss: { Task { await core.models.refresh() } }) { AddConnectionSheet(managed: managed) }
+        .task { plans = await service.plans(); tiers = await service.tiers(); spent = try? await service.spentThisMonth() }
+        .sheet(isPresented: $adding, onDismiss: { Task { await core.models.refresh(); plans = await service.plans() } }) { AddConnectionSheet(managed: managed) }
         .confirmationDialog(LF("¿Quitar %@?", removing?.name ?? ""), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { connection in
             Button(L("Quitar"), role: .destructive) { change { try await service.remove(connection.id) } }
         } message: { _ in Text(L("Su clave se borra de este Mac. Tus conversaciones se quedan.")) }
@@ -45,6 +46,9 @@ struct ModelsPane: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
+                if let plan = plans.first(where: { $0.connection == connection.id }), !plan.isInteractiveOnly {
+                    Toggle(isOn: Binding { plan.allowsBackground } set: { allow($0, plan) }) { Explained(L("Lumi puede usar este plan"), L("Gasta la cuota de tu plan sin que estés delante.")) }.padding(.leading, 20 + Theme.Space.m)
+                }
             }
             HStack(spacing: Theme.Space.s) {
                 if core.models.connections.isEmpty { Text(L("Todavía no hay ninguna IA conectada.")).foregroundStyle(Theme.inkSoft) }
@@ -53,6 +57,10 @@ struct ModelsPane: View {
                 Button(L("Conectar una IA")) { adding = true }.buttonStyle(.primary)
             }
         } header: { Text(L("Conexiones")) }
+    }
+    private func allow(_ on: Bool, _ plan: PlanEntry) {
+        guard let id = plan.connection else { return }
+        change { try await core.panels.connections.setBackground(on, connection: id); plans = await core.panels.connections.plans() }
     }
     private var choices: some View {
         Section {
@@ -128,7 +136,7 @@ extension ModelConnection {
 
 /// Pick a vendor, say how to pay for it, try it, and see what it brings.
 struct AddConnectionSheet: View {
-    enum Step: Hashable { case choose, key(ProviderPreset, Connection, key: String = ""), plan(PlanEntry), done(name: String, models: Int?) }
+    enum Step: Hashable { case choose, key(ProviderPreset, Connection, key: String = ""), plan(PlanEntry), done(name: String, models: Int? = nil, plan: String? = nil) }
     @Environment(\.dismiss) private var dismiss
     var managed: ManagedPolicy
     @State var step = Step.choose
@@ -138,17 +146,18 @@ struct AddConnectionSheet: View {
             case .choose: ProviderList(managed: managed) { step = $0 }
             case .key(let preset, let connection, let key): KeyForm(preset: preset, connection: connection, key: key, go: { step = $0 }).id(preset.id)
             case .plan(let entry): PlanForm(entry: entry) { step = $0 }.id(entry.id)
-            case .done(let name, let models): done(name, models)
+            case .done(let name, let models, let plan): done(name, models, plan)
             }
         }
         .frame(width: 520, height: 500).background(Theme.canvas)
     }
-    private func done(_ name: String, _ models: Int?) -> some View {
+    private func done(_ name: String, _ models: Int?, _ plan: String?) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: Theme.Space.m) {
                 Image(systemName: "checkmark.circle").font(.system(size: 26, weight: .light)).foregroundStyle(Theme.positive).accessibilityHidden(true)
                 Text(LF("%@ está conectado", name)).font(Theme.heading).foregroundStyle(Theme.ink)
                 Text(models.map { $0 == 1 ? L("Ya puedes usar 1 modelo.") : LF("Ya puedes usar %@ modelos.", "\($0)") } ?? L("Ya puedes usar sus modelos.")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                if plan == PlanEntry.chatGPT { ChatGPTNotice() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             SheetFooter { Button(L("Conectar otra")) { step = .choose }.buttonStyle(.secondary) } trailing: { Button(L("Cerrar")) { dismiss() }.buttonStyle(.primary).keyboardShortcut(.defaultAction) }

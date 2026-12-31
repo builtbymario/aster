@@ -120,7 +120,7 @@ struct SettingsLogicTests {
         #expect(CommandWords.split("   ").isEmpty)
     }
     @Test func aPlanSaysWhatIsMissing() {
-        #expect(DemoConnections.sample.line == "Plan de ChatGPT · Instalado en este Mac")
+        #expect(DemoConnections.sample.line == "Plan de GitHub Copilot · Instalado en este Mac")
         #expect(DemoConnections.forbidden.line.hasSuffix("No se puede usar desde otras apps"))
         #expect(!DemoConnections.forbidden.isAllowed)
     }

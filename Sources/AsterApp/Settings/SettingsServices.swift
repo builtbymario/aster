@@ -55,6 +55,8 @@ nonisolated protocol ConnectionManaging: Sendable {
     func plans() async -> [PlanEntry]
     /// Signs in through the vendor's own page or app; returns when it is connected.
     func signIn(plan: String) async throws
+    /// Lets Lumi spend this plan with nobody in front. Off until the person says so.
+    func setBackground(_ isAllowed: Bool, connection id: String) async throws
     /// The model the person fixed for each automatic choice; a missing one lets Aster choose.
     func tiers() async -> [ModelTier: ModelRef]
     func choose(_ ref: ModelRef?, for tier: ModelTier) async throws
