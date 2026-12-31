@@ -56,6 +56,7 @@ enum RequestedAction {
         family("command terminal shell script", "terminal comando comandos orden script command")
     ]
     private static let negations: Set<String> = ["no", "not", "dont", "never", "nunca", "jamas", "sin", "without", "evita", "avoid"]
+    private static let articles = Set("el la los las un una unos unas mi mis tu tus su sus este esta the a an my your this".split(separator: " ").map(String.init))
     private static let questions: Set<String> = ["como", "how", "por", "porque", "why", "what", "que", "cuando", "when", "cual", "which"]
 
     static func matches(_ request: String, tool: String, arguments: JSONValue) -> Bool {
@@ -63,7 +64,9 @@ enum RequestedAction {
         // A long message is usually something pasted, not an instruction.
         guard (2...150).contains(said.count), !questions.contains(said[0]) else { return false }
         let parts = TextFold.words(spaced(tool))
-        guard let verb = verbs.first(where: { family in parts.contains(where: family.tool.contains) }), let at = said.firstIndex(where: verb.said.contains) else { return false }
+        guard let verb = verbs.first(where: { family in parts.contains(where: family.tool.contains) }),
+              // "Mi agenda" and "el informe" name things; "agenda una cita" is the order.
+              let at = said.indices.first(where: { verb.said.contains(said[$0]) && ($0 == 0 || !articles.contains(said[$0 - 1])) }) else { return false }
         if said[max(0, at - 3)..<at].contains(where: negations.contains) { return false }
         let known = objects.filter { family in parts.contains(where: family.tool.contains) }
         guard !known.isEmpty, known.contains(where: { family in said.contains(where: family.said.contains) }) else { return false }

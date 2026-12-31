@@ -38,7 +38,7 @@ public struct WebAddress: Sendable, Hashable {
         guard let decoded = String(authority[..<nameEnd].dropFirst(bracketed ? 1 : 0)).removingPercentEncoding, var name = Punycode.asciiHost(decoded) else { return nil }
         if name.hasSuffix(".") { name.removeLast() }
         if scheme == "file", name.isEmpty { host = ""; return }
-        guard !name.isEmpty, name.utf8.count <= 253, !name.hasPrefix("."), name.utf8.allSatisfy({ byte in
+        guard !name.isEmpty, name.utf8.count <= 253, !name.hasPrefix("."), !name.hasSuffix("."), !name.contains(".."), name.utf8.allSatisfy({ byte in
             switch byte {
             case 48...57, 97...122, UInt8(ascii: "-"), UInt8(ascii: "."), UInt8(ascii: "_"): true
             case UInt8(ascii: ":"), UInt8(ascii: "%"): bracketed

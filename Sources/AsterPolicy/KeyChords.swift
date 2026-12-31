@@ -32,7 +32,10 @@ struct Chord: Hashable, Sendable {
             key = name
             return true
         }
-        for character in text.lowercased() {
+        var rest = text.lowercased()[...]
+        // "cmd++" and "⌘-" are the zoom keys: a last sign with nothing to separate is the key.
+        if let last = rest.last, last == "+" || last == "-", rest.dropLast().last.map({ "+ -".contains($0) || !$0.isASCII }) ?? true { key = String(last); rest.removeLast() }
+        for character in rest {
             let separates = "+ -_".contains(character), symbol = !character.isASCII && !character.isLetter
             if separates || symbol {
                 if !word.isEmpty { guard take(word) else { return nil }; word = "" }

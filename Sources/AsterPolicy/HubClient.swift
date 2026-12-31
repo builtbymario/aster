@@ -222,6 +222,9 @@ public actor HubClient {
     }
     private func send(_ request: HTTPRequest) async throws -> (HTTPResponse, Data) {
         let answer: (HTTPResponse, Data)
+        // A redirect would carry the token to a host nobody checked.
+        var request = request
+        request.followRedirects = false
         do { answer = try await transport.send(request, limit: 8 << 20) } catch let error as AsterError { throw error } catch is CancellationError { throw CancellationError() } catch {
             throw AsterError(.network, L("No se puede conectar con el Hub. Comprueba la conexión."))
         }

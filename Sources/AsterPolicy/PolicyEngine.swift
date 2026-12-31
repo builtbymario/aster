@@ -137,8 +137,8 @@ public final class PolicyEngine: PolicyGate {
     private static func leak(_ arguments: JSONValue, _ action: ActionState) -> Verdict? {
         for address in addresses(arguments) {
             let sent = address.host + (address.rest.removingPercentEncoding ?? address.rest), bytes = Array(sent.utf8)
-            let private_ = SensitiveData.find(sent).contains { $0.kind != .literal && action.request.range(of: String(decoding: bytes[$0.range], as: UTF8.self)) == nil }
-            if private_ || sent.utf8.count > 1500 { return .ask(reason: LF("La dirección de %@ lleva datos que podrían ser tuyos.", address.host), canRemember: false) }
+            let carriesData = SensitiveData.find(sent).contains { $0.kind != .literal && action.request.range(of: String(decoding: bytes[$0.range], as: UTF8.self)) == nil }
+            if carriesData || sent.utf8.count > 1500 { return .ask(reason: LF("La dirección de %@ lleva datos que podrían ser tuyos.", address.host), canRemember: false) }
         }
         return nil
     }

@@ -101,8 +101,10 @@ public struct CompiledPolicy: Sendable {
     /// Why this model cannot be used, or nil.
     public func refusal(model: ModelRef, vendor: String, kind: ConnectionKind) -> String? {
         let vendor = vendor.lowercased(), name = model.model.lowercased()
-        if let allowedProviders, !allowedProviders.matches(vendor), !(kind == .hub && allowedProviders.matches("hub")) {
-            return LF("Tu organización no permite usar %@. Elige otra conexión.", vendor)
+        // The Hub is one provider here; which vendors it offers is decided there.
+        let provider = kind == .hub ? "hub" : vendor
+        if let allowedProviders, !allowedProviders.matches(provider) {
+            return LF("Tu organización no permite usar %@. Elige otra conexión.", provider)
         }
         if policy.localOnly == true, kind == .apiKey || kind == .plan { return L("Tu organización solo permite modelos en este Mac o en su Hub.") }
         if policy.allowPersonalKeys == false, kind == .apiKey { return L("Tu organización no permite claves personales. Usa la conexión de la empresa.") }

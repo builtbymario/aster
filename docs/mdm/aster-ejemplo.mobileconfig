@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Ejemplo de perfil de Aster para una empresa que usa su propio Hub.
+
+  Antes de instalarlo:
+  1. Cambia «Empresa», «empresa.com» y los identificadores «com.empresa…» por los tuyos.
+  2. Cambia los dos PayloadUUID por otros nuevos (orden «uuidgen» en Terminal).
+  3. Borra las claves que no quieras controlar: la que falta no limita nada.
+  4. Distribúyelo con tu MDM. Las claves están descritas en com.aster.desktop.plist.
+
+  Aquí no va ningún secreto: un perfil lo puede leer cualquiera que use el Mac.
+-->
+<plist version="1.0">
+<dict>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadIdentifier</key>
+	<string>com.empresa.aster</string>
+	<key>PayloadUUID</key>
+	<string>6F0C2C5E-3B0B-4E0B-9C55-2D7E6E3B1A01</string>
+	<key>PayloadDisplayName</key>
+	<string>Aster</string>
+	<key>PayloadDescription</key>
+	<string>Ajustes de Aster para los equipos de la empresa.</string>
+	<key>PayloadOrganization</key>
+	<string>Empresa</string>
+	<!-- «System» lo aplica a todas las cuentas del Mac. -->
+	<key>PayloadScope</key>
+	<string>System</string>
+	<!-- Impide que la persona quite el perfil. Solo tiene efecto si lo instala un MDM. -->
+	<key>PayloadRemovalDisallowed</key>
+	<true/>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.aster.desktop</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.empresa.aster.ajustes</string>
+			<key>PayloadUUID</key>
+			<string>A2B7D9F4-1C38-4B62-8E0A-7F5D3C9E4B02</string>
+			<key>PayloadDisplayName</key>
+			<string>Ajustes de Aster</string>
+
+			<!-- Quién controla los ajustes y dónde está el Hub. -->
+			<key>organization</key>
+			<string>Empresa</string>
+			<key>hubURL</key>
+			<string>https://hub.empresa.com</string>
+
+			<!-- Modelos: los del Hub y los que corren en el propio Mac. Sin claves ni planes personales. -->
+			<key>allowedProviders</key>
+			<array>
+				<string>hub</string>
+				<string>ollama</string>
+			</array>
+			<key>allowPersonalKeys</key>
+			<false/>
+			<key>allowPlans</key>
+			<false/>
+			<!-- Nada de versiones de prueba. -->
+			<key>blockedModels</key>
+			<array>
+				<string>*/*-preview</string>
+			</array>
+
+			<!-- Estela puede manejar el Mac, menos las apps de esta lista. -->
+			<key>allowMacControl</key>
+			<true/>
+			<key>blockedApps</key>
+			<array>
+				<string>com.empresa.nominas</string>
+				<string>com.apple.MobileSMS</string>
+			</array>
+
+			<!-- Sitios que Aster no abre. «empresa.com» incluye sus subdominios. -->
+			<key>blockedWebHosts</key>
+			<array>
+				<string>nominas.empresa.com</string>
+			</array>
+			<!-- Solo estos servidores MCP. -->
+			<key>allowedMCPServers</key>
+			<array>
+				<string>github</string>
+				<string>linear</string>
+			</array>
+
+			<!-- Lumi puede actuar, pero siempre pregunta antes. -->
+			<key>allowLumi</key>
+			<true/>
+			<!-- observe, prepare, ask o act. -->
+			<key>maximumAutonomy</key>
+			<string>ask</string>
+
+			<!-- Cada acción fuera de Aster pregunta: sin «permitir siempre». -->
+			<key>alwaysAskForWrites</key>
+			<true/>
+			<!-- Cambia los datos personales y las claves que reconoce por marcas antes de enviarlos a la nube. -->
+			<key>redactPersonalData</key>
+			<true/>
+
+			<!-- Días que se conservan los datos. Lo borrado no se recupera. -->
+			<key>retentionDays</key>
+			<integer>365</integer>
+		</dict>
+	</array>
+</dict>
+</plist>

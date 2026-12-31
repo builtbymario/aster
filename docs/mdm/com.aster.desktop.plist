@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Descripción de los ajustes de empresa de Aster, en el formato de ProfileManifests.
+  Sirve para editores de perfiles como iMazing Profile Editor o ProfileCreator, y como referencia.
+
+  Reglas comunes:
+  - Ninguna clave es obligatoria. La que falta no limita nada.
+  - Solo cuentan los valores forzados por MDM, no los que alguien escriba con «defaults».
+  - Si también hay política del Hub o ajustes de la persona, se aplica lo más estricto de cada clave.
+  - Un límite con un valor que no se entiende se aplica en su forma más estricta.
+-->
+<plist version="1.0">
+<dict>
+	<key>pfm_domain</key>
+	<string>com.aster.desktop</string>
+	<key>pfm_title</key>
+	<string>Aster</string>
+	<key>pfm_description</key>
+	<string>Ajustes de empresa de Aster para macOS</string>
+	<key>pfm_format_version</key>
+	<integer>1</integer>
+	<key>pfm_version</key>
+	<integer>1</integer>
+	<key>pfm_last_modified</key>
+	<date>2026-12-31T00:00:00Z</date>
+	<key>pfm_platforms</key>
+	<array>
+		<string>macOS</string>
+	</array>
+	<key>pfm_targets</key>
+	<array>
+		<string>system</string>
+		<string>user</string>
+	</array>
+	<key>pfm_unique</key>
+	<true/>
+	<key>pfm_subkeys</key>
+	<array>
+		<!-- Datos del propio perfil, iguales en cualquier perfil de configuración. -->
+		<dict>
+			<key>pfm_name</key>
+			<string>PayloadIdentifier</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Identificador</string>
+			<key>pfm_description</key>
+			<string>Identificador único de esta parte del perfil.</string>
+			<key>pfm_default</key>
+			<string>com.aster.desktop</string>
+			<key>pfm_require</key>
+			<string>always</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>PayloadType</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Tipo</string>
+			<key>pfm_description</key>
+			<string>Siempre com.aster.desktop.</string>
+			<key>pfm_default</key>
+			<string>com.aster.desktop</string>
+			<key>pfm_require</key>
+			<string>always</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>PayloadUUID</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>UUID</string>
+			<key>pfm_description</key>
+			<string>Identificador único. Genera uno con «uuidgen».</string>
+			<key>pfm_require</key>
+			<string>always</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>PayloadVersion</string>
+			<key>pfm_type</key>
+			<string>integer</string>
+			<key>pfm_title</key>
+			<string>Versión</string>
+			<key>pfm_description</key>
+			<string>Siempre 1.</string>
+			<key>pfm_default</key>
+			<integer>1</integer>
+			<key>pfm_require</key>
+			<string>always</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>PayloadDisplayName</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Nombre visible</string>
+			<key>pfm_description</key>
+			<string>Nombre que se ve en Ajustes del Sistema.</string>
+			<key>pfm_default</key>
+			<string>Aster</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>PayloadDescription</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Descripción</string>
+			<key>pfm_description</key>
+			<string>Explicación que se ve en Ajustes del Sistema.</string>
+			<key>pfm_default</key>
+			<string>Ajustes de Aster</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>PayloadOrganization</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Organización</string>
+			<key>pfm_description</key>
+			<string>Empresa que instala el perfil.</string>
+		</dict>
+
+		<!-- General -->
+		<dict>
+			<key>pfm_name</key>
+			<string>organization</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Organización</string>
+			<key>pfm_description</key>
+			<string>Nombre de la empresa. Aster lo muestra junto a los ajustes que controla.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>hubURL</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Dirección del Hub</string>
+			<key>pfm_description</key>
+			<string>Dirección https del Aster Hub de la empresa. Solo indica dónde está: cada persona se da de alta con su código o su cuenta.</string>
+			<key>pfm_value_placeholder</key>
+			<string>https://hub.empresa.com</string>
+		</dict>
+
+		<!-- Modelos -->
+		<dict>
+			<key>pfm_name</key>
+			<string>allowedProviders</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Proveedores permitidos</string>
+			<key>pfm_description</key>
+			<string>Proveedores que se pueden usar: anthropic, openai, ollama, hub… Sin esta clave, todos. Una lista vacía no permite ninguno.</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>hub</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>allowedModels</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Modelos permitidos</string>
+			<key>pfm_description</key>
+			<string>Patrones «proveedor/modelo» con * como comodín. Sin esta clave, todos.</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>anthropic/*</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>blockedModels</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Modelos bloqueados</string>
+			<key>pfm_description</key>
+			<string>Patrones «proveedor/modelo» con * como comodín. Gana a los permitidos.</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>*/*-preview</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>allowPersonalKeys</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Claves personales</string>
+			<key>pfm_description</key>
+			<string>Si es falso, la persona no puede usar sus propias claves de API.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>allowPlans</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Planes personales</string>
+			<key>pfm_description</key>
+			<string>Si es falso, la persona no puede usar su suscripción personal a un proveedor.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>localOnly</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Solo modelos locales o del Hub</string>
+			<key>pfm_description</key>
+			<string>Si es verdadero, solo se usan modelos de este Mac o los que ofrece el Hub.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>monthlyBudgetUSD</string>
+			<key>pfm_type</key>
+			<string>real</string>
+			<key>pfm_title</key>
+			<string>Presupuesto mensual (USD)</string>
+			<key>pfm_description</key>
+			<string>Gasto máximo al mes en este Mac, en dólares. 0 no permite gastar.</string>
+			<key>pfm_range_min</key>
+			<real>0</real>
+		</dict>
+
+		<!-- Control del Mac -->
+		<dict>
+			<key>pfm_name</key>
+			<string>allowMacControl</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Manejar el Mac</string>
+			<key>pfm_description</key>
+			<string>Si es falso, Estela no puede manejar ninguna app.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>allowedApps</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Apps permitidas</string>
+			<key>pfm_description</key>
+			<string>Identificadores de las apps que Estela puede manejar, con * como comodín. Sin esta clave, todas menos las que Aster nunca toca (gestores de contraseñas, terminales, seguridad del sistema).</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>com.microsoft.*</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>blockedApps</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Apps bloqueadas</string>
+			<key>pfm_description</key>
+			<string>Identificadores de las apps que Estela no puede manejar ni leer. Gana a las permitidas.</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>com.banco.app</string>
+				</dict>
+			</array>
+		</dict>
+
+		<!-- Web y conexiones -->
+		<dict>
+			<key>pfm_name</key>
+			<string>allowedWebHosts</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Sitios permitidos</string>
+			<key>pfm_description</key>
+			<string>«empresa.com» es el sitio y sus subdominios; «=empresa.com», solo ese; «*.empresa.com», solo los subdominios. Sin esta clave, todos.</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>empresa.com</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>blockedWebHosts</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Sitios bloqueados</string>
+			<key>pfm_description</key>
+			<string>Con la misma escritura que los permitidos. Gana a los permitidos.</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>ejemplo.com</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>allowMCPServers</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Servidores MCP</string>
+			<key>pfm_description</key>
+			<string>Si es falso, no se puede conectar ningún servidor MCP.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>allowedMCPServers</string>
+			<key>pfm_type</key>
+			<string>array</string>
+			<key>pfm_title</key>
+			<string>Servidores MCP permitidos</string>
+			<key>pfm_description</key>
+			<string>Nombres de los servidores que se pueden conectar, con * como comodín. Sin esta clave, todos.</string>
+			<key>pfm_subkeys</key>
+			<array>
+				<dict>
+					<key>pfm_type</key>
+					<string>string</string>
+					<key>pfm_value_placeholder</key>
+					<string>github</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>allowRemote</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Uso desde el iPhone</string>
+			<key>pfm_description</key>
+			<string>Si es falso, no se puede usar este Mac desde Aster para iPhone.</string>
+		</dict>
+
+		<!-- Acciones y datos -->
+		<dict>
+			<key>pfm_name</key>
+			<string>allowLumi</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Lumi</string>
+			<key>pfm_description</key>
+			<string>Si es falso, Lumi no trabaja por su cuenta.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>maximumAutonomy</string>
+			<key>pfm_type</key>
+			<string>string</string>
+			<key>pfm_title</key>
+			<string>Autonomía máxima de Lumi</string>
+			<key>pfm_description</key>
+			<string>Hasta dónde puede llegar Lumi sin la persona delante.</string>
+			<key>pfm_range_list</key>
+			<array>
+				<string>observe</string>
+				<string>prepare</string>
+				<string>ask</string>
+				<string>act</string>
+			</array>
+			<key>pfm_range_list_titles</key>
+			<array>
+				<string>Solo mirar y avisar</string>
+				<string>Preparar borradores en Aster</string>
+				<string>Actuar preguntando</string>
+				<string>Actuar en lo encargado</string>
+			</array>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>alwaysAskForWrites</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Preguntar siempre</string>
+			<key>pfm_description</key>
+			<string>Si es verdadero, cada acción que cambia algo fuera de Aster pregunta y no existe «permitir siempre».</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>redactPersonalData</string>
+			<key>pfm_type</key>
+			<string>boolean</string>
+			<key>pfm_title</key>
+			<string>Ocultar datos personales</string>
+			<key>pfm_description</key>
+			<string>Si es verdadero, los correos, teléfonos, cuentas, tarjetas, documentos de identidad y claves que Aster reconoce se cambian por marcas antes de enviarse a un modelo en la nube.</string>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
+			<string>retentionDays</string>
+			<key>pfm_type</key>
+			<string>integer</string>
+			<key>pfm_title</key>
+			<string>Días que se conservan los datos</string>
+			<key>pfm_description</key>
+			<string>Días antes de borrar lo antiguo. Debe ser 1 o más; un valor no válido se ignora y no borra nada.</string>
+			<key>pfm_range_min</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -216,7 +216,8 @@ public struct StepReviewer: Sendable {
             .reduce(.allow) { $0.stricter(opening($1, step, state)) }
     }
 
-    private func opening(_ text: String, _ step: ControlStep, _ state: ActionState) -> Verdict {
+    private func opening(_ raw: String, _ step: ControlStep, _ state: ActionState) -> Verdict {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasPrefix("/") || text.hasPrefix("~") { return file(text) }
         if (WebAddress(text) != nil && !text.contains(" ")) || Self.looksLikeHost(text) { return address(text, state) }
         // Neither the id nor the name alone can be trusted: either one may be the forbidden app.
@@ -247,7 +248,7 @@ public struct StepReviewer: Sendable {
         if Self.openSchemes.contains(scheme) { return .allow }
         if Self.blockedSchemes.contains(scheme) { return .block(reason: LF("Aster no abre direcciones «%@:».", scheme)) }
         // «localhost:3000» reads as a scheme but is a host and a port.
-        if address.host.isEmpty, Int(address.rest.prefix { $0 != "/" }) != nil { return self.address("http://" + text, state) }
+        if address.host.isEmpty, case let port = address.rest.prefix(while: { $0 != "/" }), (1...5).contains(port.count), port.allSatisfy(\.isNumber) { return self.address("http://" + text, state) }
         return Self.ask("La dirección «%@:» abre otra app y puede hacer algo en ella.", scheme)
     }
 

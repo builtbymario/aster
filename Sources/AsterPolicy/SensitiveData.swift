@@ -48,10 +48,10 @@ enum SensitiveData {
     ]
     private static let vendorsByFirst: [[Vendor]] = {
         var out = [[Vendor]](repeating: [], count: 256)
-        for row in vendors { let bytes = Array(row.prefix.utf8); out[Int(bytes[0])].append(.init(prefix: bytes, minimum: row.minimum, marks: Array(row.marks.utf8))) }
+        for (id, row) in vendors.enumerated() { let bytes = Array(row.prefix.utf8); out[Int(bytes[0])].append(.init(id: id, prefix: bytes, minimum: row.minimum, marks: Array(row.marks.utf8))) }
         return out
     }()
-    private struct Vendor { let prefix: [UInt8], minimum: Int, marks: [UInt8] }
+    private struct Vendor { let id: Int, prefix: [UInt8], minimum: Int, marks: [UInt8] }
 
     /// Names of settings that hold a secret. The first group also counts at the end of a longer name (DB_PASSWORD).
     private static let strongNames = ["password", "passwd", "passphrase", "contraseña", "contrasena", "apikey", "secretkey", "accesskey", "accountkey", "privatekey", "clientsecret", "authtoken", "accesstoken", "refreshtoken", "sessiontoken", "bearertoken", "apitoken", "appsecret", "secretaccesskey"].map { Array($0.utf8) }
@@ -85,6 +85,8 @@ enum SensitiveData {
         private var floor = 0
         /// A run already read to its end that holds no signed token.
         private var noTokenBefore = 0
+        /// The same for each vendor's keys, so "sk-sk-sk-…" is read once and not once per "sk-".
+        private var noKeyBefore: [Int: Int] = [:]
 
         init(bytes: UnsafeBufferPointer<UInt8>, scope: SensitiveScope) { self.bytes = bytes; self.scope = scope }
 
@@ -138,7 +140,7 @@ enum SensitiveData {
             guard scope.contains(.personal) else { return nil }
             if isDigit(byte) { return number(at: i) }
             if isLetter(byte), isLetter(at(i + 1)), isDigit(at(i + 2)), let end = iban(at: i) { return hide(i..<end, .iban) }
-            if (UInt8(ascii: "x")...UInt8(ascii: "z")).contains(byte | 32), isDigit(at(i + 1)), let end = foreignID(at: i) { return hide(i..<end, .identity) }
+            if (UInt8(ascii: "x")...UInt8(ascii: "z")).contains(byte | 32), isDigit(at(i + 1)) || at(i + 1) == 45, let end = foreignID(at: i) { return hide(i..<end, .identity) }
             return nil
         }
 
@@ -175,18 +177,21 @@ enum SensitiveData {
             for i in start..<end { if isDigit(bytes[i]) { digit = true } else if isLetter(bytes[i]) { letter = true }; if letter && digit { return true } }
             return false
         }
-        private func vendorKey(_ vendor: Vendor, at start: Int) -> Int? {
+        private mutating func vendorKey(_ vendor: Vendor, at start: Int) -> Int? {
+            if let read = noKeyBefore[vendor.id], start < read { return nil }
             let body = start + vendor.prefix.count
             var i = body, letter = false, digit = false
-            // Words like "sk-learn" have no digits. Giving up after 256 bytes keeps hostile text linear.
             while i < bytes.count {
                 let byte = bytes[i]
                 if isDigit(byte) { digit = true } else if isLetter(byte) { letter = true } else if !vendor.marks.contains(byte) { break }
                 i += 1
-                if i - body == 256, !(letter && digit) { return nil }
             }
+            let end = i
             while i > body, bytes[i - 1] == UInt8(ascii: ".") || bytes[i - 1] == UInt8(ascii: "-") { i -= 1 }
-            return i - body >= vendor.minimum && letter && digit ? i : nil
+            // Words like "sk-learn" have no digits.
+            if i - body >= vendor.minimum, letter, digit { return i }
+            noKeyBefore[vendor.id] = end
+            return nil
         }
         /// A JWT: three parts of base64 separated by dots.
         private mutating func signedToken(at start: Int) -> Int? {
