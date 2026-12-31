@@ -22,16 +22,15 @@ final class RunControl: @unchecked Sendable {
         lock.withLock { guard state == .running, yielding == 0 else { return false }; state = .paused; takeovers += 1; return true }
     }
     func pause() { lock.withLock { if state == .running { state = .paused; takeovers += 1 } } }
-    /// True when it was paused.
-    @discardableResult func resume() -> Bool { change(to: .running) { $0 == .paused } }
-    func stop() { _ = change(to: .stopped) { $0 != .stopped } }
-    private func change(to new: State, if allowed: (State) -> Bool) -> Bool {
-        let waiting: [CheckedContinuation<Void, Never>]? = lock.withLock {
-            guard allowed(state) else { return nil }
-            state = new; defer { waiters = [] }; return waiters
+    /// `announce` runs only if it was paused, and before anything moves: afterwards the run may already be over.
+    func resume(_ announce: () -> Void = {}) { change(to: .running, if: { $0 == .paused }, announce) }
+    func stop() { change(to: .stopped, if: { $0 != .stopped }) }
+    private func change(to new: State, if allowed: (State) -> Bool, _ announce: () -> Void = {}) {
+        let waiting: [CheckedContinuation<Void, Never>] = lock.withLock {
+            guard allowed(state) else { return [] }
+            announce(); state = new; defer { waiters = [] }; return waiters
         }
-        waiting?.forEach { $0.resume() }
-        return waiting != nil
+        waiting.forEach { $0.resume() }
     }
 
     /// Throws when stopped. Call it immediately before acting, with nothing asynchronous in between.

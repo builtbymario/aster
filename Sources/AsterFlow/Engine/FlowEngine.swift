@@ -39,7 +39,7 @@ public actor FlowEngine {
     /// Nothing else is done after this returns, except what the Mac had already received.
     public nonisolated func stop() { live.current?.stop() }
     /// After the person took over, or did the step they were asked to do.
-    public nonisolated func resume() { if let run = live.current, run.control.resume() { run.emit(.resumed) } }
+    public nonisolated func resume() { if let run = live.current { run.control.resume { run.emit(.resumed) } } }
     public nonisolated func answer(_ answer: FlowAnswer) { live.current?.question.current?.give(answer) }
     /// Every event of every run, for whoever only watches.
     public nonisolated func events() -> AsyncStream<FlowEvent> { listeners.stream() }

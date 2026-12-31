@@ -237,8 +237,9 @@ struct StepExecutor {
         case .allow: return false
         case .block(let reason): throw StepEnd(outcome: .refused(reason))
         case .handOff(let reason):
-            emit(.handOff(reason: reason))
+            // Paused before saying so: the answer may come at once.
             control.pause()
+            emit(.handOff(reason: reason))
             try await control.waitUntilRunning()
             throw StepEnd(outcome: .handedOff)
         case .ask(let reason, let canRemember):
