@@ -66,8 +66,7 @@ public actor ConnectionStore {
         connection.id = base.isEmpty ? connection.preset : base
         let root = connection.id
         while taken.contains(connection.id) { number += 1; connection.id = "\(root)-\(number)" }
-        try await save(connection, key: key)
-        return connection
+        return try await save(connection, key: key)
     }
     /// Replaces a connection. A nil key keeps the one it has.
     public func update(_ connection: Connection, key: String? = nil) async throws {
@@ -85,9 +84,11 @@ public actor ConnectionStore {
         try await factory.secrets.setSecret(nil, for: connection.headersAccount)
     }
 
-    private func save(_ connection: Connection, key: String?) async throws {
+    /// Returns the connection as it was kept: without credentials.
+    @discardableResult private func save(_ connection: Connection, key: String?) async throws -> Connection {
         let (connection, secrets) = Self.separate(connection)
-        _ = try Self.validated(connection, factory: factory)
+        // An address that cannot be used is refused before anything is written.
+        _ = try factory.provider(for: connection)
         if let key { try await factory.secrets.setSecret(key.trimmingCharacters(in: .whitespacesAndNewlines), for: connection.keyAccount) }
         if !secrets.isEmpty {
             let kept = try await factory.secrets.secret(connection.headersAccount).flatMap { try? JSONValue(parsing: $0).object } ?? [:]
@@ -101,8 +102,8 @@ public actor ConnectionStore {
         try await change { list in
             if let index = list.firstIndex(where: { $0.id == connection.id }) { list[index] = connection } else { list.append(connection) }
         }
+        return connection
     }
-    private static func validated(_ connection: Connection, factory: ProviderFactory) throws -> any ModelProvider { try factory.provider(for: connection) }
 
     /// Changes memory at once and writes in order, so two changes never overwrite each other.
     private func change(_ body: (inout [Connection]) -> Void) async throws {
