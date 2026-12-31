@@ -238,23 +238,23 @@ final class TranscriptScrollView: NSScrollView {
     override func scrollToBeginningOfDocument(_ sender: Any?) { perform(.top) }
 }
 
+private struct RowRoot: View {
+    var row: TranscriptRow, width: CGFloat
+    var chat: ChatModel, state: TranscriptState, core: AppCore
+    var body: some View { TranscriptRowView(row: row, chat: chat, state: state).frame(width: width, alignment: .leading).fixedSize(horizontal: false, vertical: true).environment(core).tint(Theme.accent) }
+}
 /// One SwiftUI row, measured for the width of the column.
-private final class RowHost: NSHostingView<RowHost.Root> {
-    struct Root: View {
-        var row: TranscriptRow, width: CGFloat
-        var chat: ChatModel, state: TranscriptState, core: AppCore
-        var body: some View { TranscriptRowView(row: row, chat: chat, state: state).frame(width: width, alignment: .leading).fixedSize(horizontal: false, vertical: true).environment(core).tint(Theme.accent) }
-    }
+private final class RowHost: NSHostingView<RowRoot> {
     var resized: () -> Void = {}
     var row: TranscriptRow { didSet { if row != oldValue { rootView.row = row } } }
     var width: CGFloat { didSet { if width != oldValue { rootView.width = width } } }
 
     init(row: TranscriptRow, width: CGFloat, chat: ChatModel, state: TranscriptState, core: AppCore) {
         self.row = row; self.width = width
-        super.init(rootView: Root(row: row, width: width, chat: chat, state: state, core: core))
+        super.init(rootView: RowRoot(row: row, width: width, chat: chat, state: state, core: core))
         sizingOptions = [.intrinsicContentSize]
     }
-    @available(*, unavailable) required init(rootView: Root) { fatalError("made from a row") }
+    @available(*, unavailable) required init(rootView: RowRoot) { fatalError("made from a row") }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
     override func invalidateIntrinsicContentSize() { super.invalidateIntrinsicContentSize(); resized() }
     func fit() -> CGFloat { layoutSubtreeIfNeeded(); return ceil(intrinsicContentSize.height) }

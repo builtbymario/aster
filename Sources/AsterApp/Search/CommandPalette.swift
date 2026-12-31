@@ -8,7 +8,7 @@ struct CommandPalette: View {
     var body: some View {
         ZStack(alignment: .top) {
             // Anywhere outside closes it.
-            Color.black.opacity(0.08).contentShape(.rect).onTapGesture { core.paletteOpen = false }.accessibilityHidden(true)
+            Theme.dim.contentShape(.rect).onTapGesture { core.paletteOpen = false }.accessibilityHidden(true)
             if let finder { PalettePanel(finder: finder).padding(.top, 90).padding(.horizontal, Theme.Space.xl) }
         }
         .ignoresSafeArea()

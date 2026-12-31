@@ -20,6 +20,8 @@ enum Theme {
         static let danger = dynamic(light: 0xC0362C, dark: 0xFF8278)
     }
     static let canvas = Color(nsColor: Native.canvas)
+    /// Over the window while something floats on it.
+    static let dim = Color.black.opacity(0.08)
     static let raised = Color(nsColor: Native.raised)
     static let hover = Color(nsColor: Native.hover)
     static let selected = Color(nsColor: Native.selected)
