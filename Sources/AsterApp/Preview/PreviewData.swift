@@ -192,11 +192,15 @@ nonisolated enum PreviewData {
         }
         let now = Date()
         return [
-            ModelConnection(id: "claude", name: "Claude", vendor: "anthropic", kind: .plan, models: [
-                model("claude", "claude-opus-5-6", "Claude Opus 5.6", 1_000_000), model("claude", "claude-sonnet-5-6", "Claude Sonnet 5.6", 1_000_000), model("claude", "claude-haiku-5-5", "Claude Haiku 5.5", 200_000),
-            ], quota: QuotaSnapshot(provider: "claude", plan: "Max", windows: [.init(label: "5 h", used: 0.42, resets: now.addingTimeInterval(7600)), .init(label: "Semana", used: 0.18, resets: now.addingTimeInterval(4 * 86400))])),
+            ModelConnection(id: "claude", name: "Claude", vendor: "anthropic", kind: .apiKey, models: [
+                model("claude", "claude-opus-5-6", "Claude Opus 5.6", 1_000_000, [.tools, .vision, .reasoning], .init(input: 4, output: 20)),
+                model("claude", "claude-sonnet-5-6", "Claude Sonnet 5.6", 1_000_000, [.tools, .vision, .reasoning], .init(input: 2, output: 10)),
+                model("claude", "claude-haiku-5-5", "Claude Haiku 5.5", 1_000_000, [.tools, .vision, .reasoning], .init(input: 0.1, output: 0.5)),
+            ]),
+            ModelConnection(id: "codex", name: "Codex", vendor: "codex", kind: .plan, models: [model("codex", "gpt-6.2-sol", "GPT-6.2 Sol", 1_000_000)],
+                            quota: QuotaSnapshot(provider: "codex", plan: "Plus", windows: [.init(label: "5 h", used: 0.42, resets: now.addingTimeInterval(7600)), .init(label: "Semana", used: 0.18, resets: now.addingTimeInterval(4 * 86400))])),
             ModelConnection(id: "openai", name: "OpenAI", vendor: "openai", kind: .apiKey, models: [
-                model("openai", "gpt-6.2-sol", "GPT-6.2 Sol", 1_000_000, [.tools, .vision, .reasoning], .init(input: 5, output: 30)), model("openai", "gpt-6-luna", "GPT-6 Luna", 400_000, [.tools, .vision, .reasoning], .init(input: 1, output: 6)),
+                model("openai", "gpt-6.2-sol", "GPT-6.2 Sol", 1_000_000, [.tools, .vision, .reasoning], .init(input: 2, output: 10)), model("openai", "gpt-6-luna", "GPT-6 Luna", 1_000_000, [.tools, .vision, .reasoning], .init(input: 0.1, output: 0.5)),
             ]),
             ModelConnection(id: "ollama", name: "Ollama en este Mac", vendor: "ollama", kind: .local, models: [model("ollama", "qwen3:8b", "Qwen3 8B", 40_960, [.tools])]),
             ModelConnection(id: "mistral", name: "Mistral", vendor: "mistral", kind: .apiKey, status: .failed("La clave ya no es válida. Cámbiala en Ajustes.")),

@@ -14,8 +14,28 @@ struct ComposerView: View {
     @State private var height: CGFloat = 24
     @State private var focused = false
     @State private var choosingFiles = false
+    @State private var plan: ModelConnection?
+
+    /// What the plan in use depends on. After each answer the automatic choice may be another.
+    private struct PlanQuestion: Hashable { var route: ModelRoute, connections: [String], working: Bool }
 
     var body: some View {
+        VStack(spacing: Theme.Space.s) {
+            box
+            if let page = plan?.usagePage {
+                HStack(spacing: Theme.Space.s) {
+                    Text(L("Usando tu plan de ChatGPT"))
+                    Link(L("Gestionar uso"), destination: page).underline()
+                }
+                .font(Theme.caption).foregroundStyle(Theme.inkSoft).tint(Theme.inkSoft).lineLimit(1)
+            }
+        }
+        .task(id: PlanQuestion(route: composer.currentRoute, connections: core.models.connections.map(\.id), working: isRunning)) {
+            let found = await core.models.plan(for: composer.currentRoute, router: core.services.router)
+            if !Task.isCancelled { plan = found }
+        }
+    }
+    private var box: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if composer.draft.editing != nil { banner(L("Corriges un mensaje. Al enviarlo se borra lo que venía después."), symbol: "pencil", close: { composer.draft = ComposerDraft() }) }
             if let problem = composer.problem { banner(problem, symbol: "exclamationmark.triangle", close: { composer.problem = nil }) }
@@ -29,7 +49,10 @@ struct ComposerView: View {
         .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.floating))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.floating).strokeBorder(focused ? Theme.inkFaint.opacity(0.6) : Theme.line))
         .overlay(alignment: .topLeading) {
-            if !composer.suggestions.isEmpty { SuggestionList(composer: composer).alignmentGuide(.top) { $0[.bottom] + Theme.Space.s } }
+            if !composer.suggestions.isEmpty {
+                let gap = Theme.Space.s
+                SuggestionList(composer: composer).alignmentGuide(.top) { $0[.bottom] + gap }
+            }
         }
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { composer.attach(urls) }

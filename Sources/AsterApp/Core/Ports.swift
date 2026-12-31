@@ -16,6 +16,8 @@ nonisolated struct ModelConnection: Identifiable, Hashable, Sendable {
     var status: Status = .ready
     var models: [ModelInfo] = []
     var quota: QuotaSnapshot?
+    /// OpenAI asks apps that use a ChatGPT plan to say so where the person writes, next to this page.
+    var usagePage: URL? { vendor == "chatgpt" ? URL(string: "https://chatgpt.com/settings/usage") : nil }
 }
 nonisolated protocol ModelDirectory: Sendable {
     func connections() async -> [ModelConnection]

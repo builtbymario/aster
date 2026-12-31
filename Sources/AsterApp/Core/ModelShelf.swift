@@ -22,6 +22,14 @@ import Observation
         await directory.refresh()
         connections = await directory.connections()
     }
+    /// The connection whose plan the next message uses, when it has something to say about it. The router
+    /// is asked about an automatic choice only if such a connection exists.
+    func plan(for route: ModelRoute, router: any ModelRouting) async -> ModelConnection? {
+        let plans = connections.filter { $0.usagePage != nil }
+        guard !plans.isEmpty else { return nil }
+        let ref: ModelRef? = if case .exact(let ref) = route { ref } else { try? await router.resolve(route) }
+        return plans.first { $0.id == ref?.provider }
+    }
     func info(_ ref: ModelRef) -> ModelInfo? { connections.first { $0.id == ref.provider }?.models.first { $0.ref == ref } }
     func name(_ ref: ModelRef) -> String { info(ref)?.name ?? ref.model }
     func name(_ route: ModelRoute) -> String { switch route { case .exact(let ref): name(ref); case .automatic(let tier): tier.name } }
