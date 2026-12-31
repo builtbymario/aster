@@ -34,7 +34,12 @@ public struct ToolOutput: Sendable, Hashable {
     public var images: [Blob]
     /// One line for the person ("3 eventos mañana").
     public var summary: String?
-    public init(_ text: String, images: [Blob] = [], summary: String? = nil) { self.text = text; self.images = images; self.summary = summary }
+    /// The result carries text written by others although the tool is not `readExternal`: what a
+    /// terminal command printed, for example. It exposes the conversation just the same.
+    public var external: Bool
+    public init(_ text: String, images: [Blob] = [], summary: String? = nil, external: Bool = false) {
+        self.text = text; self.images = images; self.summary = summary; self.external = external
+    }
 }
 
 public struct ToolContext: Sendable {
@@ -53,10 +58,14 @@ public protocol AgentTool: Sendable {
     var spec: ToolSpec { get }
     /// Shown on the tool's card and in approvals: "Crear evento «Demo» mañana 10:00".
     func describe(_ arguments: JSONValue) -> String
+    /// Whether the output holds text written by others, whatever the tool changes. MCP tools answer true.
+    /// It exposes the conversation and reaches the model marked as untrusted data.
+    var returnsExternalContent: Bool { get }
     func run(_ arguments: JSONValue, context: ToolContext) async throws -> ToolOutput
 }
 extension AgentTool {
     public func describe(_ arguments: JSONValue) -> String { spec.name }
+    public var returnsExternalContent: Bool { spec.effect == .readExternal || spec.effect == .control }
 }
 
 // MARK: Approvals
