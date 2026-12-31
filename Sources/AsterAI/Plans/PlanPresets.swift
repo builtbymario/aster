@@ -20,7 +20,7 @@ extension AgentPlan {
                   savedSignIn: "cached_token", hasLateUpdates: true),
         AgentPlan(id: "mistral-vibe", name: "Mistral Vibe", plan: "Mistral Pro, Max o Team", executables: ["vibe-acp"], arguments: [], signIn: .terminal(["--setup"]),
                   installURL: "https://mistral.ai/vibe", policyURL: "https://docs.mistral.ai/admin/billing-usage/subscriptions",
-                  note: "Usa tu plan de Mistral con su programa oficial. Una clave de API gastaría otro cupo."),
+                  note: "Usa tu plan de Mistral con su programa oficial. Su equipo acepta este uso, aunque sus condiciones no lo mencionan. Una clave de API gastaría otro cupo."),
         AgentPlan(id: "kimi-cli", name: "Kimi", plan: "Plan de Kimi", executables: ["kimi"], arguments: ["acp"], signIn: .terminal(["login"]),
                   installURL: "https://www.kimi.com/code/docs/en/", policyURL: "https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-acp.html",
                   note: "Usa tu plan de Kimi con su programa oficial.", hasLateUpdates: true),

@@ -17,7 +17,7 @@ Aster puede responder con la cuota de una suscripción en lugar de una clave de 
 | **GitHub Copilot** | `copilot` | `copilot login` | No |
 | **Google AI Pro o Ultra** | `agy` (Antigravity) | Aster abre el navegador | No. Solo conversando |
 | **SuperGrok o X Premium** | `grok` | `grok login` | No |
-| **Mistral** | `vibe-acp` | `vibe --setup` | No |
+| **Mistral** | `vibe-acp` | `vibe --setup` | No. Lo acepta su equipo en un foro; sus condiciones no lo mencionan |
 | **Kimi** | `kimi`, o una clave de Kimi Code | `kimi login` | No |
 | **Alibaba Cloud** | `qwen` | `qwen` y, dentro, `/auth` | No |
 | **MiniMax M Plan** | `code-acp`, o la clave del plan | `code-acp login --region global` | Con la clave. Solo conversando |
