@@ -73,8 +73,9 @@ actor MCPSession {
     }
     private func replace(_ channel: any MCPChannel) { self.channel = channel }
     var isOpen: Bool { get async { await channel.isOpen } }
-    var isWeb: Bool { channel.isWeb }
-    var isModern: Bool { version == MCPVersion.modern }
+    private var isModern: Bool { version == MCPVersion.modern }
+    /// Whether this server wants parts of a message repeated in headers.
+    var usesHeaders: Bool { channel.isWeb && isModern }
 
     // MARK: Start
 
@@ -167,19 +168,23 @@ actor MCPSession {
     /// Whatever arrives that is not the answer.
     func receive(_ message: JSONValue, id: Int? = nil, progress: (@Sendable (String) -> Void)? = nil) async {
         guard let method = message["method"]?.string else { return }
-        if let request = message["id"] {
-            // Only servers of earlier versions ask. Elicitation and sampling were never offered.
-            var answer: JSONValue = ["jsonrpc": "2.0", "id": request]
-            switch method {
-            case "ping": answer = answer.setting("result", [:])
-            case "elicitation/create": answer = answer.setting("result", ["action": "decline"])
-            default: answer = answer.setting("error", ["code": -32_601, "message": "Not supported"])
-            }
-            try? await channel.send(answer, version: version)
+        if message["id"] != nil {
+            await Self.answer(message, through: channel, version: version)
         } else if method == "notifications/progress" {
             guard let progress, message.at("params", "progressToken")?.int == id, let text = message.at("params", "message")?.string else { return }
             progress(MCPText.clean(text, limit: 200))
         } else if method.hasSuffix("/list_changed") { await onNotification(method) }
+    }
+
+    /// Only servers of earlier versions ask for things. Elicitation and sampling were never offered, so the answer is no.
+    static func answer(_ message: JSONValue, through channel: (any MCPChannel)?, version: String? = nil) async {
+        var answer: JSONValue = ["jsonrpc": "2.0", "id": message["id"] ?? .null]
+        switch message["method"]?.string {
+        case "ping": answer = answer.setting("result", [:])
+        case "elicitation/create": answer = answer.setting("result", ["action": "decline"])
+        default: answer = answer.setting("error", ["code": -32_601, "message": "Not supported"])
+        }
+        try? await channel?.send(answer, version: version)
     }
 
     /// All the pages of a list.
