@@ -1,0 +1,417 @@
+{
+  "alerts" : [
+    {
+      "date" : 812003600,
+      "id" : "00000000-0000-4000-8000-000000000051",
+      "recurrence" : "weekly",
+      "scheduled" : true,
+      "text" : "Regar las plantas"
+    },
+    {
+      "date" : 3000000000,
+      "id" : "00000000-0000-4000-8000-000000000052",
+      "recurrence" : "none",
+      "scheduled" : false,
+      "text" : "Llamar al banco"
+    },
+    {
+      "date" : 812000000,
+      "id" : "00000000-0000-4000-8000-000000000053",
+      "recurrence" : "none",
+      "scheduled" : false,
+      "text" : "Aviso pasado"
+    }
+  ],
+  "companies" : [
+    {
+      "chatID" : "00000000-0000-4000-8000-000000000012",
+      "goal" : "Abrir la segunda tienda",
+      "id" : "00000000-0000-4000-8000-000000000001",
+      "kind" : "startup",
+      "modes" : [
+        "strategy",
+        "finance"
+      ],
+      "name" : "Panadería Sol",
+      "notes" : "Presupuesto máximo 40.000 €"
+    },
+    {
+      "archived" : true,
+      "goal" : "Aprobar en junio",
+      "id" : "00000000-0000-4000-8000-000000000002",
+      "kind" : "study",
+      "name" : "Cálculo II",
+      "notes" : ""
+    }
+  ],
+  "computerRuns" : [
+    {
+      "agentID" : "study",
+      "date" : 812000000,
+      "id" : "00000000-0000-4000-8000-000000000061",
+      "result" : "Hecho",
+      "status" : "Completada",
+      "steps" : [
+        {
+          "action" : "open",
+          "date" : 812000000,
+          "id" : "00000000-0000-4000-8000-000000000062",
+          "text" : "Abro Notas"
+        }
+      ],
+      "task" : "Abrir Notas"
+    }
+  ],
+  "desktopChats" : {
+    "director" : "00000000-0000-4000-8000-000000000012"
+  },
+  "desktopDrafts" : {
+    "director" : "a medias"
+  },
+  "health" : {
+    "filename" : "export.zip",
+    "imported" : 812000000,
+    "metrics" : [
+      {
+        "date" : 812000000,
+        "id" : "steps",
+        "label" : "Pasos",
+        "source" : "iPhone",
+        "unit" : "",
+        "value" : "8000"
+      }
+    ],
+    "recordCount" : 1
+  },
+  "inbox" : [
+    {
+      "date" : 812000200,
+      "fingerprint" : "calendar-1",
+      "id" : "00000000-0000-4000-8000-000000000021",
+      "missionID" : "00000000-0000-4000-8000-000000000011",
+      "read" : false,
+      "text" : "A las 10 con Ana",
+      "title" : "Reunión mañana"
+    },
+    {
+      "date" : 812000000,
+      "fingerprint" : "computer-1",
+      "id" : "00000000-0000-4000-8000-000000000022",
+      "read" : true,
+      "text" : "Listo",
+      "title" : "Tarea del Mac terminada"
+    }
+  ],
+  "memories" : [
+    {
+      "date" : 812000000,
+      "id" : "00000000-0000-4000-8000-000000000031",
+      "text" : "Es celíaco"
+    },
+    {
+      "companyID" : "00000000-0000-4000-8000-000000000001",
+      "date" : 812000001,
+      "id" : "00000000-0000-4000-8000-000000000032",
+      "learned" : true,
+      "text" : "El local ideal tiene 80 m²"
+    }
+  ],
+  "missions" : [
+    {
+      "artifactRecords" : [
+        {
+          "id" : "a1",
+          "path" : "/workspace/plan.md",
+          "sessionID" : "sess_1",
+          "turnID" : "turn_1"
+        }
+      ],
+      "companyID" : "00000000-0000-4000-8000-000000000001",
+      "configuration" : "abc",
+      "elapsedSeconds" : 30,
+      "id" : "00000000-0000-4000-8000-000000000011",
+      "messages" : [
+        {
+          "date" : 812000000,
+          "id" : "00000000-0000-4000-8000-000000000101",
+          "role" : "user",
+          "text" : "Haz un plan para la segunda tienda"
+        },
+        {
+          "date" : 812000030,
+          "id" : "00000000-0000-4000-8000-000000000102",
+          "role" : "assistant",
+          "text" : "Aquí tienes el **plan**: local, licencias y horno."
+        }
+      ],
+      "pinned" : true,
+      "previousSessions" : [
+        "sess_0"
+      ],
+      "sessionID" : "sess_1",
+      "specialistID" : "strategy",
+      "started" : 812000000,
+      "status" : "Completada",
+      "title" : "Plan de apertura",
+      "turnID" : "turn_1",
+      "updated" : 812000040
+    },
+    {
+      "activeMode" : "strategy",
+      "companyID" : "00000000-0000-4000-8000-000000000001",
+      "engine" : "direct",
+      "id" : "00000000-0000-4000-8000-000000000012",
+      "learned" : [
+        "Tiene una panadería"
+      ],
+      "messages" : [
+        {
+          "date" : 812000100,
+          "id" : "00000000-0000-4000-8000-000000000103",
+          "role" : "user",
+          "text" : "¿Qué horno compro?\n\n📎 catalogo.pdf"
+        },
+        {
+          "date" : 812000100,
+          "id" : "00000000-0000-4000-8000-000000000104",
+          "role" : "assistant",
+          "text" : "Uno de convección."
+        },
+        {
+          "date" : 812000130,
+          "id" : "00000000-0000-4000-8000-000000000105",
+          "role" : "user",
+          "text" : "Gracias"
+        },
+        {
+          "date" : 812000130,
+          "id" : "00000000-0000-4000-8000-000000000106",
+          "role" : "assistant",
+          "text" : ""
+        }
+      ],
+      "specialistID" : "director",
+      "status" : "Trabajando",
+      "suggestions" : [
+        "Comparar precios"
+      ],
+      "title" : "Panadería Sol",
+      "updated" : 812000130
+    },
+    {
+      "archived" : true,
+      "engine" : "direct",
+      "error" : "Sin red",
+      "id" : "00000000-0000-4000-8000-000000000013",
+      "messages" : [
+        {
+          "date" : 812000005,
+          "id" : "00000000-0000-4000-8000-000000000107",
+          "role" : "user",
+          "text" : "Hola"
+        }
+      ],
+      "specialistID" : "personal",
+      "status" : "Fallida",
+      "title" : "Archivo",
+      "updated" : 812000005
+    }
+  ],
+  "preferences" : {
+    "autonomous" : true,
+    "autonomousBrief" : "Busca proveedores de harina",
+    "autonomousCompanyID" : "00000000-0000-4000-8000-000000000001",
+    "cloudURL" : "",
+    "dailyLimit" : 2,
+    "dailyRuns" : 0,
+    "dayStamp" : "",
+    "intelligence" : {
+      "automaticMemory" : false,
+      "delegation" : true,
+      "detail" : "balanced",
+      "effort" : "medium",
+      "instructions" : "Responde breve",
+      "maxAgents" : 3,
+      "maxMinutes" : 12,
+      "model" : "gpt-6-astra",
+      "responseLanguage" : "auto",
+      "shareSources" : false,
+      "tone" : "warm",
+      "useMemory" : true,
+      "userName" : "Alex",
+      "webSearch" : true
+    },
+    "intervalHours" : 8,
+    "lastAutonomous" : 812000000,
+    "notifications" : false,
+    "selectedAgent" : "director",
+    "watchCalendar" : false,
+    "watchMail" : false
+  },
+  "routines" : [
+    {
+      "cadence" : "weekdays",
+      "companyID" : "00000000-0000-4000-8000-000000000001",
+      "enabled" : true,
+      "history" : [
+        "00000000-0000-4000-8000-000000000011"
+      ],
+      "hour" : 8,
+      "id" : "00000000-0000-4000-8000-000000000071",
+      "instruction" : "Resume las noticias de panadería",
+      "lastMissionID" : "00000000-0000-4000-8000-000000000011",
+      "minute" : 30,
+      "nextRun" : 812005000,
+      "specialistID" : "research",
+      "timeZone" : "Europe/Madrid",
+      "title" : "Resumen de prensa"
+    }
+  ],
+  "specialists" : [
+    {
+      "detail" : "Elige el modo adecuado para cada petición, cambia cuando hace falta y te propone los siguientes pasos.",
+      "id" : "director",
+      "name" : "Aster",
+      "role" : "Automático",
+      "style" : {
+        "effects" : true,
+        "form" : "Pebble",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Lila"
+      }
+    },
+    {
+      "detail" : "Posicionamiento, campañas, contenidos y crecimiento con resultados medibles.",
+      "id" : "growth",
+      "name" : "Milo",
+      "personality" : "Directo y con humor",
+      "role" : "Marketing",
+      "style" : {
+        "effects" : true,
+        "form" : "Pill",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Melocotón"
+      }
+    },
+    {
+      "detail" : "Webs, productos y código. Construye, verifica y explica sus decisiones.",
+      "id" : "builder",
+      "name" : "Nova",
+      "role" : "Desarrollo",
+      "style" : {
+        "effects" : true,
+        "form" : "Orbit",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Menta"
+      }
+    },
+    {
+      "detail" : "Planes de negocio, investigación y escenarios con supuestos explícitos.",
+      "id" : "strategy",
+      "name" : "Sage",
+      "role" : "Negocio",
+      "style" : {
+        "effects" : true,
+        "form" : "Pebble",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Perla"
+      }
+    },
+    {
+      "detail" : "Te ayuda a pensar, crear y cuidar de tu agenda y tus prioridades.",
+      "id" : "personal",
+      "name" : "Lumi",
+      "role" : "Personal",
+      "style" : {
+        "effects" : true,
+        "form" : "Pill",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Tinta"
+      }
+    },
+    {
+      "detail" : "Aprende contigo, explica paso a paso y te ayuda con documentos, Excel y tareas en tu Mac.",
+      "id" : "study",
+      "name" : "Atlas",
+      "role" : "Aprendizaje",
+      "style" : {
+        "effects" : true,
+        "form" : "Orbit",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Perla"
+      }
+    },
+    {
+      "detail" : "Investiga con fuentes verificables, compara opciones y separa los datos de las estimaciones.",
+      "id" : "research",
+      "name" : "Aster",
+      "role" : "Investigación",
+      "style" : {
+        "effects" : true,
+        "form" : "Pebble",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Lila"
+      }
+    },
+    {
+      "detail" : "Modelos financieros, costes, precios, métricas y escenarios con supuestos explícitos.",
+      "id" : "finance",
+      "name" : "Aster",
+      "role" : "Finanzas",
+      "style" : {
+        "effects" : true,
+        "form" : "Pebble",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Lila"
+      }
+    },
+    {
+      "detail" : "Escribe contenido con tu voz: posts, guiones, newsletters, presentaciones y textos de producto.",
+      "id" : "content",
+      "name" : "Aster",
+      "role" : "Contenido",
+      "style" : {
+        "effects" : true,
+        "form" : "Pebble",
+        "motion" : true,
+        "size" : 140,
+        "tint" : "Lila"
+      }
+    }
+  ],
+  "tasks" : [
+    {
+      "companyID" : "00000000-0000-4000-8000-000000000001",
+      "created" : 812000000,
+      "done" : false,
+      "due" : 812086400,
+      "id" : "00000000-0000-4000-8000-000000000041",
+      "missionID" : "00000000-0000-4000-8000-000000000011",
+      "specialistID" : "strategy",
+      "title" : "Pedir licencia"
+    },
+    {
+      "created" : 812000001,
+      "done" : true,
+      "id" : "00000000-0000-4000-8000-000000000042",
+      "specialistID" : "director",
+      "title" : "Medir el local"
+    }
+  ],
+  "toolReceipts" : [
+    {
+      "callID" : "call_1",
+      "output" : "{}",
+      "sessionID" : "sess_1",
+      "turnID" : "turn_1"
+    }
+  ]
+}
