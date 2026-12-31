@@ -48,20 +48,23 @@ import Testing
 
     @Test func escapeTwiceWithinASecondStops() {
         var press = DoublePress()
-        #expect(!press.press(at: 1)); #expect(press.press(at: 1.9)); #expect(!press.press(at: 2)); #expect(!press.press(at: 3.1))
-        press.reset(); #expect(!press.press(at: 3.2))
+        #expect([1, 1.9, 2, 3.1].map { press.press(at: $0) } == [false, true, false, false])
+        press.reset()
+        let afterAnotherKey = press.press(at: 3.2)
+        #expect(!afterAnotherKey)
     }
     @Test func onlyThePersonTakesOver() {
         var filter = PersonFilter()
-        let here = UIPoint(x: 100, y: 100)
-        #expect(!filter.personActed(.button, at: 1, point: here, isOurs: true, lastPost: 1))
-        #expect(filter.personActed(.key, at: 1.01, point: here, isOurs: false, lastPost: 1))
-        #expect(!filter.personActed(.key, at: 1.02, point: here, isOurs: false, lastPost: 1)) // The same gesture.
-        #expect(!filter.personActed(.move, at: 2, point: here, isOurs: false, lastPost: 1))
-        #expect(!filter.personActed(.move, at: 2.01, point: .init(x: 103, y: 100), isOurs: false, lastPost: 1))
-        #expect(filter.personActed(.move, at: 2.05, point: .init(x: 140, y: 100), isOurs: false, lastPost: 1))
+        func acts(_ kind: PersonFilter.Kind, _ time: Double, x: Double = 100, ours: Bool = false, lastPost: Double = 1) -> Bool {
+            filter.personActed(kind, at: time, point: UIPoint(x: x, y: 100), isOurs: ours, lastPost: lastPost)
+        }
+        let ours = acts(.button, 1, ours: true), key = acts(.key, 1.01), sameGesture = acts(.key, 1.02)
+        #expect(!ours); #expect(key); #expect(!sameGesture)
+        let rest = acts(.move, 2), tremor = acts(.move, 2.01, x: 103), hand = acts(.move, 2.05, x: 140)
+        #expect(!rest); #expect(!tremor); #expect(hand)
         // The mouse reports once more after we move the pointer ourselves.
-        #expect(!filter.personActed(.move, at: 3, point: here, isOurs: false, lastPost: 2.95))
+        let echo = acts(.move, 3, lastPost: 2.95)
+        #expect(!echo)
     }
     @Test func shortcutsAreWrittenLikeTheMenus() {
         #expect(MenuReader.shortcut(character: "s", key: nil, modifiers: 0) == "⌘S")
@@ -182,9 +185,13 @@ import Testing
     @Test func numbersSurviveAndOldOnesAreForgotten() {
         var registry = NodeRegistry(capacity: 10)
         let app = AXElement.application(1), id = registry.id(for: app)
-        for pid in 2..<40 { _ = registry.id(for: .application(pid_t(pid))); #expect(registry.id(for: .application(1)) == id) }
+        let again = (2..<40).map { pid in _ = registry.id(for: .application(pid_t(pid))); return registry.id(for: app) }
+        #expect(again.allSatisfy { $0 == id })
         #expect(registry.count <= 11); #expect(registry.element(id) == app)
-        registry.forget(app); #expect(registry.element(id) == nil); #expect(registry.id(for: app) != id)
+        registry.forget(app)
+        #expect(registry.element(id) == nil)
+        let fresh = registry.id(for: app)
+        #expect(fresh != id)
     }
     @Test func mailIsKeptOnceAndWakesOnce() {
         let box = AXMailbox(), wakes = Recorder()
