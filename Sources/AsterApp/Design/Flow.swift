@@ -7,7 +7,10 @@ struct Flow: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = lines(subviews, width: proposal.width ?? .infinity)
-        return CGSize(width: proposal.width.map { $0.isFinite ? $0 : nil } ?? lines.map(\.width).max() ?? 0, height: lines.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, lines.count - 1)))
+        let widest = lines.map(\.width).max() ?? 0, gaps = spacing * CGFloat(max(0, lines.count - 1))
+        let height = lines.reduce(gaps) { $0 + $1.height }
+        guard let offered = proposal.width, offered.isFinite else { return CGSize(width: widest, height: height) }
+        return CGSize(width: offered, height: height)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY

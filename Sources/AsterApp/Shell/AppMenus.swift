@@ -89,6 +89,7 @@ extension KeyboardShortcut {
         if modifiers.contains(.option) { text += "⌥" }
         if modifiers.contains(.shift) { text += "⇧" }
         if modifiers.contains(.command) { text += "⌘" }
-        return text + (switch key { case .upArrow: "↑"; case .downArrow: "↓"; case .delete: "⌫"; case .return: "↩"; case .escape: "Esc"; default: String(key.character).uppercased() })
+        let name = switch key { case .upArrow: "↑"; case .downArrow: "↓"; case .delete: "⌫"; case .return: "↩"; case .escape: "Esc"; default: String(key.character).uppercased() }
+        return text + name
     }
 }
