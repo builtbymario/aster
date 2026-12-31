@@ -8,8 +8,8 @@ import Foundation
 
 extension AppCore {
     /// Joins the real modules: with the files of `Live`, the only place that names their concrete types.
-    static func live(preferences: Preferences) async throws -> AppCore {
-        let desk = ApprovalDesk(), folders = AsterFolders(), shelf = FolderShelf(root: folders.files)
+    static func live(preferences: Preferences, folders: AsterFolders = AsterFolders()) async throws -> AppCore {
+        let desk = ApprovalDesk(), shelf = FolderShelf(root: folders.files)
         // The voice needs the workspace, which is not open yet, and Lumi asks whether it is listening.
         let microphone = Locked(false)
         let openPage: @Sendable (URL) async -> Bool = { page in await MainActor.run { NSWorkspace.shared.open(page) } }

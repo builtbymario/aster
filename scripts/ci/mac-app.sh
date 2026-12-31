@@ -23,6 +23,26 @@ measure() {
   footprint "$pid" 2>/dev/null | grep -m1 -i 'footprint:' || ps -o rss= -p "$pid" | awk '{ print "rss-mb", $1 / 1024 }'
   kill "$pid"; wait "$pid" 2>/dev/null; return 0
 }
+# The app as a person opens it the first time: its real modules on an empty workspace, and again after a hard stop.
+real() {
+  local app=dist/Aster.app/Contents/MacOS/Aster log=dist/real.log folder pid before after round
+  folder=$(mktemp -d)
+  for round in first second; do
+    "$app" --measure --workspace "$folder" 2> "$log" & pid=$!
+    wait_window "$log" || { kill "$pid"; return 1; }
+    echo "real-$round $(grep launch-to-window "$log")"
+    sleep 6
+    if grep launch-failed "$log"; then kill "$pid"; return 1; fi
+    mkdir -p dist/shots; screencapture -x -t jpg "dist/shots/real-$round.jpg" || echo "no screen capture here"
+    before=$(cpu_ms "$pid"); sleep 10; after=$(cpu_ms "$pid")
+    echo "real-$round idle-cpu-percent $(awk "BEGIN { print ($after - $before) / 100 }")"
+    footprint "$pid" 2>/dev/null | grep -m1 -i 'footprint:'
+    kill -0 "$pid" || { echo "error: the app ended by itself"; cat "$log"; return 1; }
+    kill -9 "$pid"; wait "$pid" 2>/dev/null
+  done
+  find "$folder" -maxdepth 2 | sed "s#$folder##"
+  [ -n "$(find "$folder" -name '*.sqlite' -size +0)" ] || { echo "error: the workspace was not saved"; return 1; }
+}
 shots() {
   mkdir -p dist/shots
   local language code=0
@@ -46,6 +66,7 @@ stage tests tests
 stage build env CONFIGURATION="${CONFIGURATION:-release}" scripts/mac/build-app.sh
 if [ -d dist/Aster.app ]; then
   stage measure measure
+  stage real real
   stage shots shots
   stage package scripts/mac/package.sh
   print_shots

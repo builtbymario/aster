@@ -1,4 +1,5 @@
 import AsterKit
+import AsterMac
 import SwiftUI
 
 @main struct AsterApp: App {
@@ -46,16 +47,19 @@ import SwiftUI
 
     func begin() async {
         do {
-            let core = if let preferences { try await AppCore.live(preferences: preferences) } else { await AppCore.preview() }
+            let core = if let preferences { try await AppCore.live(preferences: preferences, folders: options.workspace.map { AsterFolders(root: $0) } ?? AsterFolders()) } else { await AppCore.preview() }
             core.start()
             state = .ready(core)
-        } catch { state = .failed(error.localizedDescription) }
+        } catch {
+            state = .failed(error.localizedDescription)
+            if options.measure { FileHandle.standardError.write(Data("launch-failed \(error.localizedDescription)\n".utf8)) }
+        }
     }
     func windowAppeared() {
         guard windowTime == nil else { return }
         windowTime = ProcessClock.sinceStart()
         // Read by scripts/ci/mac-app.sh; there is nothing personal in it.
-        if options.demo { FileHandle.standardError.write(Data("launch-to-window-ms \(Int((windowTime ?? 0) * 1000))\n".utf8)) }
+        if options.measure { FileHandle.standardError.write(Data("launch-to-window-ms \(Int((windowTime ?? 0) * 1000))\n".utf8)) }
     }
 }
 
