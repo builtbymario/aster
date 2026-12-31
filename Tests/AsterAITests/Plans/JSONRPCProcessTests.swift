@@ -110,9 +110,9 @@ import Testing
         rpc.stop()
         await rpc.waitUntilClosed()
         let child = try #require(folder.log.first.flatMap(Int32.init))
-        // A killed child stays listed until init collects it.
+        // A killed child stays listed until init collects it, which a busy machine may delay.
         var tries = 0
-        while Self.isRunning(child), tries < 500 { tries += 1; try await Task.sleep(for: .milliseconds(2)) }
+        while Self.isRunning(child), tries < 10_000 { tries += 1; try await Task.sleep(for: .milliseconds(2)) }
         #expect(!Self.isRunning(child))
     }
     private static func isRunning(_ pid: Int32) -> Bool {

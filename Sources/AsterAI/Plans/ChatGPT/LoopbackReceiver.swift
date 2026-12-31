@@ -8,16 +8,16 @@ import Darwin
 
 /// Waits on 127.0.0.1 for the browser to come back from a sign-in. Answers one address, takes only
 /// the query its owner recognises and closes. The port is free and changes every time.
-final class LoopbackReceiver: Sendable {
-    typealias Query = [String: String]
-    let port: UInt16
+public final class LoopbackReceiver: Sendable {
+    public typealias Query = [String: String]
+    public let port: UInt16
     private let result = Latch<Result<Query, AsterError>>()
     /// Writing here wakes the thread, which owns every descriptor and closes them.
     private let wake: Locked<Int32>
 
     /// `accepts` decides whether a query belongs to this sign-in: anything else on this Mac could
     /// call the port, so the rest is refused and the wait goes on.
-    init(path: String, accepts: @escaping @Sendable (Query) -> Bool) throws {
+    public init(path: String, accepts: @escaping @Sendable (Query) -> Bool) throws {
         guard let (listener, port) = Self.listen() else { throw AsterError(.internalError, L("No se ha podido preparar el inicio de sesión en este Mac. Cierra otras apps y vuelve a intentarlo.")) }
         var ends: [Int32] = [0, 0]
         guard pipe(&ends) == 0 else { close(listener); throw AsterError(.internalError, L("No se ha podido preparar el inicio de sesión en este Mac. Cierra otras apps y vuelve a intentarlo.")) }
@@ -41,12 +41,12 @@ final class LoopbackReceiver: Sendable {
     }
     deinit { stop() }
 
-    func wait() async throws -> Query {
+    public func wait() async throws -> Query {
         let answer = await withTaskCancellationHandler { await result.wait() } onCancel: { fail(AsterError(.denied, L("Has cancelado el inicio de sesión."))) }
         stop()
         return try answer.get()
     }
-    func fail(_ error: AsterError) { result.resolve(.failure(error)); stop() }
+    public func fail(_ error: AsterError) { result.resolve(.failure(error)); stop() }
     private func stop() {
         wake.withLock { if $0 >= 0 { close($0); $0 = -1 } }
     }

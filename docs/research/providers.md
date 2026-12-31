@@ -632,6 +632,18 @@ Sources: [protocol](https://agentclientprotocol.com/protocol/v1/overview), [repo
 | Claude Agent | ACP project adapter | `npx @agentclientprotocol/claude-agent-acp` (API key only, see B4) |
 | Others in the registry | | Goose `goose acp`, Kiro `kiro-cli acp`, Junie `--acp=true`, Cline `--acp`, Auggie `--acp`, Devin `acp`, Droid `exec --output-format acp-daemon` |
 
+**Seen in the real programs, signed out (2026-12-31).** Where this differs from the text above, this is what they do.
+
+| Program | Version | Finding |
+|---|---|---|
+| Codex | 0.180.0 | `account/rateLimits/read` fails with `-32600` when signed out; `thread/start` works without an account |
+| OpenCode | 1.19.6 | **Its default agent runs every tool without asking.** `OPENCODE_PERMISSION={"*":"ask"}` changes that, over the person's own rules. It opens sessions without an account and does not exit when its input closes |
+| Grok Build | 1.0.122 | When it offers the method `cached_token`, call `authenticate` with it before `session/new` ([headless scripting](https://docs.grok.com/build/cli/headless-scripting)) |
+| MiniMax Code | 0.9.4 | The binary is `code-acp` (`code-acp acp`, `code-acp login --region global`) |
+| Copilot, Kimi, Qwen | 1.0.129, 2.9.1, 0.35.1 | `session/new` answers `-32000` until signed in |
+
+Policy pages opened again that day: OpenAI, GitHub, Google, Grok and Anthropic. Those of Mistral, Kimi, MiniMax, OpenCode and Z.ai were read from copies saved the same day. That Mistral accepts ACP clients on its plans rests on a quote from its staff, not on a page of terms.
+
 macOS note: GUI apps get a minimal `PATH`. Resolve binaries once through the login shell plus `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, and store absolute paths. Spawning other binaries also constrains App Sandbox choices.
 
 ---
