@@ -5,7 +5,9 @@ struct Vocabulary: Sendable {
     private var ids: [UInt64: UInt16] = [:]
     /// 0 is an unknown word, 1 a word that never matters ("la", "the").
     static let unknown: UInt16 = 0, filler: UInt16 = 1
-    static func hash(_ bytes: some Sequence<UInt8>) -> UInt64 { bytes.reduce(0xcbf2_9ce4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 } }
+    static let seed: UInt64 = 0xcbf2_9ce4_8422_2325
+    static func hash(_ bytes: some Sequence<UInt8>) -> UInt64 { bytes.reduce(seed) { extend($0, $1) } }
+    static func extend(_ hash: UInt64, _ byte: UInt8) -> UInt64 { (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
 
     init(fillers: [String]) { for word in fillers { ids[Self.hash(word.utf8)] = Self.filler } }
     subscript(hash: UInt64) -> UInt16 { ids[hash] ?? Self.unknown }
@@ -85,9 +87,10 @@ struct Label: Sendable {
         private var bytes: [UInt8] = []
         private var pieces: [Int] = []
         private var pendingStop = false
-        /// Letters written one by one ("E n v i a r") are joined again.
-        private var spelled: [UInt8] = []
-        private var spelledFrom = 0
+        /// Letters written one by one ("E n v i a r"): the word that would start at each of the last
+        /// ones, and how many words there were before it.
+        private var spelled: [(hash: UInt64, before: Int)] = []
+        private static let longestSpelled = 12
 
         init(vocabulary: Vocabulary) { self.vocabulary = vocabulary; bytes.reserveCapacity(32) }
         mutating func append(_ byte: UInt8) { if bytes.count < 256 { bytes.append(byte) } }
@@ -98,10 +101,13 @@ struct Label: Sendable {
             guard !bytes.isEmpty else { return }
             defer { bytes.removeAll(keepingCapacity: true); pieces.removeAll(keepingCapacity: true); pendingStop = false }
             if bytes.count == 1 {
-                if spelled.isEmpty { spelledFrom = words.count }
-                spelled.append(bytes[0])
-                let id = spelled.count >= 3 ? vocabulary[Vocabulary.hash(spelled)] : Vocabulary.unknown
-                if id != Vocabulary.unknown { words.removeSubrange(spelledFrom...); push(id, &words); spelled.removeAll(keepingCapacity: true); return }
+                if spelled.count == Self.longestSpelled { spelled.removeFirst() }
+                for start in spelled.indices { spelled[start].hash = Vocabulary.extend(spelled[start].hash, bytes[0]) }
+                spelled.append((Vocabulary.extend(Vocabulary.seed, bytes[0]), words.count))
+                for start in 0..<max(0, spelled.count - 2) {
+                    let id = vocabulary[spelled[start].hash]
+                    if id != Vocabulary.unknown { words.removeSubrange(spelled[start].before...); push(id, &words); spelled.removeAll(keepingCapacity: true); return }
+                }
             } else { spelled.removeAll(keepingCapacity: true) }
             var id = vocabulary[Vocabulary.hash(bytes)]
             if id == Vocabulary.unknown, bytes.contains(where: { $0 < 58 }), bytes.contains(where: { $0 > 58 }) {
