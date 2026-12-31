@@ -4,6 +4,8 @@
 # usage: ship.sh "Message" path...
 set -euo pipefail
 message=$1; shift
+# Shared contracts travel with every commit: a module must never land before the contract it uses.
+set -- "$@" Sources/AsterKit Package.swift
 cd "$(git rev-parse --show-toplevel)"
 exec 9>"$(git rev-parse --git-dir)/aster-ship.lock"; flock -w 300 9
 git add -A -- "$@"

@@ -127,10 +127,12 @@ public struct Responsibility: Sendable, Codable, Hashable, Identifiable {
     public var nextRun: Date?
     /// Lumi's private notes about this work, carried from run to run.
     public var notes: String
+    /// Which signals concern it and when it may wake; nil sets no limit.
+    public var scope: ResponsibilityScope?
     public init(id: UUID = UUID(), title: String, brief: String, trigger: Trigger, autonomy: Autonomy = .prepare, project: UUID? = nil, route: ModelRoute? = nil,
-                enabled: Bool = true, created: Date = Date(), ends: Date? = nil, lastRun: Date? = nil, nextRun: Date? = nil, notes: String = "") {
+                enabled: Bool = true, created: Date = Date(), ends: Date? = nil, lastRun: Date? = nil, nextRun: Date? = nil, notes: String = "", scope: ResponsibilityScope? = nil) {
         self.id = id; self.title = title; self.brief = brief; self.trigger = trigger; self.autonomy = autonomy; self.project = project; self.route = route
-        self.enabled = enabled; self.created = created; self.ends = ends; self.lastRun = lastRun; self.nextRun = nextRun; self.notes = notes
+        self.enabled = enabled; self.created = created; self.ends = ends; self.lastRun = lastRun; self.nextRun = nextRun; self.notes = notes; self.scope = scope
     }
 }
 
@@ -167,11 +169,13 @@ public struct FeedCard: Sendable, Codable, Hashable, Identifiable {
     /// Equal cards are not shown twice.
     public var fingerprint: String
     public var created: Date
+    /// Why the person is seeing it, in one honest sentence written by Aster, not by the model.
+    public var why: String?
     public init(id: UUID = UUID(), kind: Kind, title: String, body: String = "", actions: [Action] = [], importance: Double = 0.5, state: State = .open,
-                responsibility: UUID? = nil, conversation: UUID? = nil, sources: [Citation] = [], fingerprint: String? = nil, created: Date = Date()) {
+                responsibility: UUID? = nil, conversation: UUID? = nil, sources: [Citation] = [], fingerprint: String? = nil, created: Date = Date(), why: String? = nil) {
         self.id = id; self.kind = kind; self.title = title; self.body = body; self.actions = actions; self.importance = importance; self.state = state
         self.responsibility = responsibility; self.conversation = conversation; self.sources = sources
-        self.fingerprint = fingerprint ?? kind.rawValue + "|" + title.lowercased(); self.created = created
+        self.fingerprint = fingerprint ?? kind.rawValue + "|" + title.lowercased(); self.created = created; self.why = why
     }
 }
 

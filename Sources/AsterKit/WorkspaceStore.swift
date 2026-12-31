@@ -48,6 +48,8 @@ public protocol WorkspaceStore: Sendable {
     func messages(in conversation: UUID, limit: Int, before: Date?) async throws -> [ChatMessage]
     /// Also updates the conversation's `updated` date.
     func save(_ message: ChatMessage, in conversation: UUID) async throws
+    /// Saves the conversation and these messages together. The database does it all or nothing.
+    func save(_ messages: [ChatMessage], in conversation: Conversation) async throws
     func deleteMessages(_ ids: [UUID], in conversation: UUID) async throws
 
     func projects(archived: Bool) async throws -> [Project]
@@ -84,6 +86,13 @@ public protocol WorkspaceStore: Sendable {
     /// Small settings and caches, stored as JSON under a key.
     func value<T: Codable & Sendable>(_ type: T.Type, for key: String) async throws -> T?
     func set<T: Codable & Sendable>(_ value: T?, for key: String) async throws
+}
+
+extension WorkspaceStore {
+    public func save(_ messages: [ChatMessage], in conversation: Conversation) async throws {
+        try await save(conversation)
+        for message in messages { try await save(message, in: conversation.id) }
+    }
 }
 
 /// Append-only record of what Aster did, chained by hash so removing or editing an entry shows.
