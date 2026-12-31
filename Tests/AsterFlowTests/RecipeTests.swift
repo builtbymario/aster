@@ -27,6 +27,36 @@ import Testing
         #expect(third.state.notes.last == "Llevar «huevos frescos»")
     }
 
+    /// Everything that reaches the disk without the person saving it, the title included.
+    @Test func nothingPersonalIsWrittenDown() async throws {
+        let stage = await Stage(router: ScriptedRouter(Self.note("Llevar pan")))
+        await stage.run("recuérdame llevar pan entre mis cosas")
+        let learned = try #require(await stage.recipes.recipes().first)
+        #expect(learned.title == "recuérdame … entre mis cosas")
+        #expect(!String(decoding: try JSONEncoder().encode(learned), as: UTF8.self).contains("pan"))
+        for command in ["recuérdame llevar pan para Ana", "recuérdame llevar pan al 600123123", "recuérdame llevar pan a ana@example.com"] {
+            let stage = await Stage(router: ScriptedRouter(Self.note("Llevar pan")))
+            #expect(await stage.run(command).status == .completed)
+            #expect(await stage.recipes.recipes().isEmpty, "\(command)")
+        }
+    }
+    @Test(arguments: [("https://www.youtube.com", true), ("https://www.youtube.com/results?search_query=gatos", true), ("https://www.youtube.com/results?search_query=perros", false),
+                      ("https://red.example/in/ana-lopez", false), ("https://chat.example/34600123123?text=gatos", false), ("mailto:ana@example.com", false), ("https://red.example/#ana", false)])
+    func onlyPlainAddressesAreLearned(url: String, kept: Bool) {
+        let report = StepReport(number: 1, step: .openURL(url), title: "", outcome: .verified, timing: StepTiming())
+        let done = [StepResult(report: report, app: nil, anchor: nil, acted: true)]
+        #expect((RecipeBook.learn("quiero ver gatos", done) != nil) == kept)
+        #expect(RecipeBook.learn("quiero ver gatos", done, constants: true) != nil)
+    }
+    /// What a model writes later is reviewed as its own, even under a phrase the person saved.
+    @Test func aModelDoesNotInheritTheTrustOfASavedRecipe() {
+        let saved = Recipe(pattern: "abre lo mio", title: "Abre lo mío", steps: [RecipeStep(step: .openURL("https://uno.example"), app: "")], state: .active, saved: true)
+        let other = Recipe(pattern: "abre lo mio", title: "abre lo mío", steps: [RecipeStep(step: .openURL("https://dos.example"), app: "")])
+        #expect(!RecipeBook.merge(other, into: saved).saved)
+        var same = saved; same.saved = false
+        #expect(RecipeBook.merge(same, into: saved).saved)
+    }
+
     @Test func whatTheModelComposedIsNotKept() async {
         let stage = await Stage(router: ScriptedRouter(Self.note("Querida Ana: te debo una cena.")))
         #expect(await stage.run("escríbele algo bonito a Ana").status == .completed)

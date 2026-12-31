@@ -26,12 +26,12 @@ enum RecipeBook {
             guard let step = writer.write(result) else { return nil }
             steps.append(step)
         }
-        guard !steps.isEmpty, let pattern = writer.pattern else { return nil }
-        return Recipe(pattern: pattern, title: command, steps: steps, state: constants ? .active : .learning, saved: constants)
+        guard !steps.isEmpty, let pattern = writer.pattern, constants || !writer.leavesSomethingPersonal else { return nil }
+        return Recipe(pattern: pattern, title: constants ? command : writer.title, steps: steps, state: constants ? .active : .learning, saved: constants)
     }
 
-    /// The same task done again: it earns trust, moves its anchors or starts over. nil leaves the old one as it is.
-    static func merge(_ new: Recipe, into old: Recipe) -> Recipe? {
+    /// The same task done again: it earns trust, moves its anchors or starts over.
+    static func merge(_ new: Recipe, into old: Recipe) -> Recipe {
         var merged = old
         merged.updated = Date(); merged.failures = 0; merged.steps = new.steps
         if new.saved { merged.saved = true; merged.state = .active; merged.title = new.title; return merged }
@@ -39,11 +39,12 @@ enum RecipeBook {
         if same, old.state != .retired {
             merged.successes += 1
             if merged.successes >= trust { merged.state = .active }
-        } else if old.state == .active, old.steps.map(\.verb) == new.steps.map(\.verb) {
-            // The same task by the same route: only where its controls are has changed.
-        } else if old.saved {
-            return nil
-        } else { merged.state = .learning; merged.successes = 1 }
+        } else {
+            // A model wrote these steps: they do not inherit the trust of what the person saved.
+            merged.saved = false; merged.title = new.title
+            // By the same route, only where its controls are has changed.
+            if old.state != .active || old.steps.map(\.verb) != new.steps.map(\.verb) { merged.state = .learning; merged.successes = 1 }
+        }
         return merged
     }
 
@@ -51,6 +52,8 @@ enum RecipeBook {
     private struct Writer {
         let tokens: ReflexTokens, body: Range<Int>, constants: Bool
         private var slots: [Range<Int>] = []
+        /// The apps it went through, whose names are not personal.
+        private var apps: Set<String> = []
         /// Named by what they contain, which will be something else next time.
         private static let contents: Set<UIRole> = [.row, .cell, .link, .text, .image, .heading, .tab]
 
@@ -72,9 +75,33 @@ enum RecipeBook {
             return own > 0 ? words.joined(separator: " ") : nil
         }
 
+        /// The words of the command that no slot covers: they are written to disk as they are.
+        private var constantWords: [Int] { body.filter { i in !tokens.tokens[i].folded.isEmpty && !slots.contains { $0.contains(i) } } }
+        /// A number, an address or a name that no step used. Nothing explains it, so it is not kept.
+        var leavesSomethingPersonal: Bool {
+            constantWords.contains { i in
+                let word = tokens.tokens[i]
+                if word.text.contains(where: { $0.isNumber || $0 == "@" }) { return true }
+                return i > body.lowerBound && word.text.first?.isUppercase == true && !apps.contains(word.folded)
+            }
+        }
+        /// "recuérdame … entre mis cosas"
+        var title: String {
+            var words: [String] = [], i = body.lowerBound
+            while i < body.upperBound {
+                if let slot = slots.first(where: { $0.lowerBound == i }) { words.append("…"); i = slot.upperBound; continue }
+                if !tokens.tokens[i].folded.isEmpty { words.append(tokens.tokens[i].text) }
+                i += 1
+            }
+            return words.joined(separator: " ")
+        }
+
         mutating func write(_ result: StepResult) -> RecipeStep? {
+            if let app = result.app { apps.formUnion(Fold.words(app.name)) }
             let anchor = result.anchor, step = result.report.step
             var kept = anchor
+            // What surrounds a control may be somebody's data. Without it, two equal controls are simply not found.
+            if !constants { kept?.section = "" }
             /// The control: a slot when it is named by contents the person mentioned, its anchor otherwise.
             func place(_ writer: inout Self) -> Target? {
                 guard let anchor, !anchor.name.isEmpty || !anchor.identifier.isEmpty else { return nil }
@@ -92,10 +119,11 @@ enum RecipeBook {
             case .set(_, let text, let enter): guard let target = place(&self), let text = self.text(text) else { return nil }; written = .set(target, text, enter: enter)
             case .type(let text, let enter): guard let text = self.text(text) else { return nil }; written = .type(text, enter: enter)
             case .search(let text): guard let text = self.text(text) else { return nil }; written = .search(text)
-            case .select(let option, .some): guard let target = place(&self), !option.contains("{") else { return nil }; written = .select(option: slot(for: option) ?? option, from: target)
-            case .select(let option, nil): guard !option.contains("{") else { return nil }; let slot = slot(for: option); if slot != nil { kept = nil }; written = .select(option: slot ?? option, from: nil)
+            case .select(let option, .some): guard let target = place(&self), let option = text(option) else { return nil }; written = .select(option: option, from: target)
+            case .select(let option, nil): guard let option = text(option) else { return nil }; if option.hasPrefix("{") { kept = nil }; written = .select(option: option, from: nil)
             case .openURL(let url): guard let url = address(url) else { return nil }; written = .openURL(url)
-            case .openApp, .openFile, .key, .menu, .scroll, .closeWindow, .quitApp: written = step
+            case .openFile(let path): guard let path = text(path) else { return nil }; written = .openFile(path)
+            case .openApp, .key, .menu, .scroll, .closeWindow, .quitApp: written = step
             case .point, .wait, .ask, .look, .say, .done: return nil
             }
             return RecipeStep(step: written, app: result.app?.bundleID ?? "", anchor: kept)
@@ -133,12 +161,16 @@ enum RecipeBook {
             slots.append(range)
             return slots.count
         }
-        /// An address may carry what was searched for; anything else in its query may be somebody's data.
+        /// A site, or a search in it for something the person said. Any other address may name somebody or carry their data.
         private mutating func address(_ url: String) -> String? {
-            guard var parts = URLComponents(string: url), var items = parts.queryItems, !items.isEmpty else { return url }
+            if constants { return url.contains("{") ? nil : url }
+            guard var parts = URLComponents(string: url), ["http", "https"].contains(parts.scheme), parts.user == nil, parts.password == nil, parts.fragment == nil else { return nil }
+            guard var items = parts.queryItems, !items.isEmpty else { return ["", "/"].contains(parts.path) ? url : nil }
+            guard parts.path.allSatisfy({ $0.isLetter || $0 == "/" }) else { return nil }
             for i in items.indices {
                 guard let value = items[i].value, !value.isEmpty else { continue }
-                if let slot = slot(for: value) { items[i].value = slot } else if !constants { return nil }
+                guard let slot = slot(for: value) else { return nil }
+                items[i].value = slot
             }
             parts.queryItems = items
             return parts.string

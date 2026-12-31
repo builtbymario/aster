@@ -48,7 +48,7 @@ public actor FlowEngine {
     public func saveLastTask() async throws -> Recipe {
         guard let last = services.last.current, !last.done.isEmpty else { throw AsterError(.notFound, L("Todavía no hay ninguna tarea que guardar. Haz una y guárdala después.")) }
         guard let new = RecipeBook.learn(last.command, last.done, constants: true) else { throw AsterError(.unsupported, L("Esta tarea no se puede repetir sola: tuvo pasos que hiciste tú o que no se pudieron comprobar.")) }
-        let recipe = try await services.recipes.recipes().first { $0.pattern == new.pattern }.flatMap { RecipeBook.merge(new, into: $0) } ?? new
+        let recipe = try await services.recipes.recipes().first { $0.pattern == new.pattern }.map { RecipeBook.merge(new, into: $0) } ?? new
         try await services.recipes.save(recipe)
         return recipe
     }

@@ -22,7 +22,10 @@ extension FlowRun {
             case .failed: problem = report.outcome
             // It left a trace when it was learned: without one, the next steps would be blind.
             case .unverified(let why): if item.verb != "key" { problem = .failed(why) }
-            default: if item.anchor != nil, let anchor = done.last?.anchor { recipe.steps[i].anchor = anchor }
+            default: if let old = item.anchor, var anchor = done.last?.anchor {
+                    if old.section.isEmpty { anchor.section = "" }
+                    recipe.steps[i].anchor = anchor
+                }
             }
             if problem != nil { break }
         }
@@ -39,7 +42,8 @@ extension FlowRun {
     func learn() async {
         guard services.configuration.learns, !caller.exposed, caller.autonomy == nil, wroteModel, !asked, let new = RecipeBook.learn(command, done) else { return }
         let old = try? await services.recipes.recipes().first { $0.pattern == new.pattern }
-        guard let recipe = old.map({ RecipeBook.merge(new, into: $0) }) ?? new, (try? await services.recipes.save(recipe)) != nil else { return }
+        let recipe = old.map { RecipeBook.merge(new, into: $0) } ?? new
+        guard (try? await services.recipes.save(recipe)) != nil else { return }
         if recipe.state == .active, old?.state != .active { emit(.learned(recipe)) }
     }
 }
