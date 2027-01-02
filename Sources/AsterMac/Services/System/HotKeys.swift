@@ -40,12 +40,12 @@ public struct HotKey: Sendable, Codable, Hashable {
         return UInt32(flags)
     }
 
-    private static let names: [UInt16: String] = [49: "Espacio", 36: "↩", 48: "⇥", 53: "⎋", 51: "⌫", 117: "⌦", 123: "←", 124: "→", 125: "↓", 126: "↑", 115: "↖", 119: "↘", 116: "⇞", 121: "⇟", 122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
+    private static let names: [UInt16: String] = [36: "↩", 48: "⇥", 53: "⎋", 51: "⌫", 117: "⌦", 123: "←", 124: "→", 125: "↓", 126: "↑", 115: "↖", 119: "↘", 116: "⇞", 121: "⇟", 122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
                                                   98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20"]
     /// As macOS writes it: "⌥Espacio", "⇧⌘K".
     @MainActor public var title: String {
         let signs = [(Modifiers.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")].filter { modifiers.contains($0.0) }.map(\.1).joined()
-        return signs + (Self.names[code].map { L($0) } ?? Self.letter(code) ?? LF("tecla %@", "\(code)"))
+        return signs + (code == 49 ? L("Espacio") : Self.names[code] ?? Self.letter(code) ?? LF("tecla %@", "\(code)"))
     }
     /// What the key writes on the keyboard in use.
     @MainActor private static func letter(_ code: UInt16) -> String? {

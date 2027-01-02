@@ -11,6 +11,22 @@ CALL = re.compile(r"(?<![\w.])LF?\(\s*")
 BLOCK = re.compile(r'"""\n(.*?)\n([ \t]*)"""', re.S)
 ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "0": "\0", "'": "'"}
 
+# Files that hand a variable to L or LF, with the way to find the texts that variable can hold.
+TABLES = {
+    "Sources/AsterPolicy/StepReviewer.swift": r"(?:\bask\(|case [.\w, ]+:)\s*",
+    "Sources/AsterMac/Services/Tools/CommandRisk.swift": r'"[\w-]+": ',
+    "Sources/AsterAI/Connections/BuiltInPresets.swift": r"(?:\bnote: |\blabel: |\bregion = )",
+    "Sources/AsterAI/Plans/PlanPresets.swift": r"\b(?:note|plan|reason): ",
+    "Sources/AsterAI/Wire/ProviderFailure.swift": r'\("[\w-]*(?:requests|tokens)[\w-]*", ',
+    "Sources/AsterAI/Connections/QuotaReader.swift": r'\("(?:rolling|weekly|monthly)", |_end_time", |"end_time", ',
+    "Sources/AsterAI/Wire/WireCodec.swift": r"\bsearching = ",
+    "Sources/AsterMac/Services/Remote/Shared/*.swift": r"\bRemoteError\(",
+}
+# The places that do it with texts of the files above.
+READERS = {"Sources/AsterApp/Settings/ModelsPane.swift", "Sources/AsterAI/Plans/PlanDirectory.swift", "Sources/AsterAI/Plans/Agents/CodexEvents.swift", "Sources/AsterAI/Wire/AnthropicCodec.swift",
+           "Sources/AsterAI/Wire/GeminiCodec.swift", "Sources/AsterAI/Wire/ResponsesCodec.swift", "Sources/AsterAI/Connections/Endpoint.swift", "Sources/AsterMac/Services/Remote/RemoteHost.swift"}
+VARIABLE = re.compile(r"(?<![\w.])(?<!func )LF?\(\s*[$\w.]+\s*[,)]")
+
 def plain(text): return re.sub(r"\\(u\{([0-9a-fA-F]+)\}|.)", lambda m: chr(int(m[2], 16)) if m[2] else ESCAPES[m[1]], text)
 
 def texts(source):
@@ -40,11 +56,14 @@ def values(text): return sorted(re.findall(r"%(?:\d+\$)?[@dfs]|%(?:\d+\$)?\.\d+f
 
 english = {}
 for file in sorted(glob.glob("Sources/AsterApp/Resources/en*.json")): english |= json.load(open(file))
-missing = {}
+missing, unlisted = {}, []
+tables = {file: re.compile(rf"(?:{rule})({QUOTED})") for pattern, rule in TABLES.items() for file in glob.glob(pattern)}
 for file in sorted(glob.glob("Sources/**/*.swift", recursive=True)):
     # The command line tool speaks Spanish only: it does not carry the app's resources.
     if file.startswith("Sources/AsterCLI/"): continue
-    for text in texts(open(file).read()):
+    source = re.sub(r"(?m)^\s*//.*", "", open(file).read())
+    if VARIABLE.search(source) and file not in tables and file not in READERS: unlisted.append(file)
+    for text in [*texts(source), *(plain(found[1][1:-1]) for found in (tables[file].finditer(source) if file in tables else []))]:
         if text not in english and re.search(r"[^\W\d_]", re.sub(r"%(\d+\$)?@", "", text)): missing.setdefault(text, file)
 
 if sys.argv[1:2] == ["--list"]:
@@ -52,5 +71,6 @@ if sys.argv[1:2] == ["--list"]:
 different = [t for t, e in english.items() if len(values(t)) != len(values(e))]
 for text, file in missing.items(): print(f"{file}: error: no translation for {text!r}")
 for text in different: print(f"error: the translation takes other values: {text!r}")
+for file in unlisted: print(f"{file}: error: gives a variable to L; add it to TABLES in this script, so that its texts are checked")
 print(f"{len(english)} translations, {len(missing)} missing, {len(different)} with other values")
-sys.exit(1 if missing or different else 0)
+sys.exit(1 if missing or different or unlisted else 0)

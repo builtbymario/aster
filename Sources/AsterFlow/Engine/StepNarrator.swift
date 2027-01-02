@@ -37,10 +37,10 @@ enum StepNarrator {
         return title[...open] + SnapshotEncoder.clean(name, 60) + title[close...]
     }
 
-    private static let signs = ["return": "↩", "tab": "⇥", "space": "Espacio", "escape": "⎋", "delete": "⌫", "up": "↑", "down": "↓", "left": "←", "right": "→"]
+    private static let signs = ["return": "↩", "tab": "⇥", "escape": "⎋", "delete": "⌫", "up": "↑", "down": "↓", "left": "←", "right": "→"]
     /// "⇧⌘S".
     static func symbols(_ chord: KeyChord) -> String {
         let modifiers: [(KeyChord.Modifiers, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
-        return modifiers.filter { chord.modifiers.contains($0.0) }.map(\.1).joined() + (signs[chord.key] ?? chord.key.uppercased())
+        return modifiers.filter { chord.modifiers.contains($0.0) }.map(\.1).joined() + (chord.key == "space" ? L("Espacio") : signs[chord.key] ?? chord.key.uppercased())
     }
 }

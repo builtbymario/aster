@@ -314,7 +314,7 @@ private struct AuditView: View {
             if model.loaded, model.entries.isEmpty { Text(L("Ninguna entrada coincide.")).font(Theme.body).foregroundStyle(Theme.inkSoft).frame(height: 32) }
             ForEach(model.entries) { entry in
                 HStack(spacing: Theme.Space.m) {
-                    Text(entry.event.date.formatted(Date.FormatStyle(locale: Format.locale).day().month(.abbreviated).hour().minute())).foregroundStyle(Theme.inkSoft).monospacedDigit().frame(width: 104, alignment: .leading)
+                    Text(entry.event.date.formatted(Date.FormatStyle(locale: Format.locale).day().month(.abbreviated).hour().minute())).foregroundStyle(Theme.inkSoft).monospacedDigit().lineLimit(1).frame(width: 128, alignment: .leading)
                     Text(entry.event.actorTitle).foregroundStyle(Theme.inkSoft).frame(width: 60, alignment: .leading)
                     Text(entry.event.actionTitle).foregroundStyle(Theme.ink).lineLimit(1).frame(width: 176, alignment: .leading)
                     Text(entry.event.target).foregroundStyle(Theme.inkSoft).lineLimit(1).truncationMode(.middle).help(entry.event.target)
