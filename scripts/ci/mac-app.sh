@@ -10,6 +10,25 @@ tests() { swift build --build-tests && swift test --skip-build --filter AsterApp
 
 wait_window() { for _ in $(seq 40); do grep -q launch-to-window "$1" && return 0; sleep 0.5; done; echo "error: no window in 20 s"; cat "$1"; return 1; }
 cpu_ms() { ps -o time= -p "$1" | awk -F'[:.]' '{ print ($1 * 60 + $2) * 1000 + $3 * 10 }'; }
+# Five launches of an app, the slowest first: the first one of all only warms the file cache.
+launches() {
+  local name=$1 log=dist/launches.log pid times=""; shift
+  for _ in 0 1 2 3 4 5; do
+    "$@" 2> "$log" & pid=$!
+    wait_window "$log" || { kill "$pid"; return 1; }
+    times="$times $(awk '/launch-to-window-ms/ { print $2 }' "$log")"
+    kill "$pid"; wait "$pid" 2>/dev/null
+  done
+  echo "$name launches-ms$(echo "$times" | tr ' ' '\n' | tail -n +3 | sort -rn | tr '\n' ' ' | sed 's/^/ /')"
+}
+# An empty app on the same Mac tells how much of the launch is macOS's.
+empty() {
+  local folder=dist/Empty.app/Contents
+  mkdir -p "$folder/MacOS" && swiftc -O -parse-as-library scripts/ci/empty-app.swift -o "$folder/MacOS/Empty" || return 1
+  printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aster.empty</string><key>CFBundleExecutable</key><string>Empty</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$folder/Info.plist"
+  launches empty-app "$folder/MacOS/Empty"
+  launches aster-demo dist/Aster.app/Contents/MacOS/Aster --demo
+}
 measure() {
   local app=dist/Aster.app/Contents/MacOS/Aster log=dist/launch.log pid before after
   # The first launch only warms the file cache: what matters is the launch of every day.
@@ -96,6 +115,7 @@ if [ -d dist/Aster.app ]; then
   # Only on a runner: on somebody's Mac it would change their keychain and their Dock.
   [ -z "${CI:-}" ] || stage prepare prepare
   stage measure measure
+  stage empty empty
   stage real real
   stage link link
   stage shots shots
