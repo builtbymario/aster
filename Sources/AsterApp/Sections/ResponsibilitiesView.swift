@@ -243,7 +243,7 @@ struct ResponsibilityFields: View {
 
     var body: some View {
         Section(L("Qué cuida")) {
-            TextField(L("Qué vigilar y qué es un buen resultado"), text: $item.brief, axis: .vertical).lineLimit(2...8).labelsHidden()
+            TextField(L("Qué cuida"), text: $item.brief, prompt: Text(L("Qué vigilar y qué es un buen resultado")), axis: .vertical).lineLimit(2...8).labelsHidden()
         }
         Section(L("Cuándo mira")) {
             Picker(L("Cuándo"), selection: Binding { TriggerKind(item.trigger) } set: { if $0 != TriggerKind(item.trigger) { item.trigger = $0.trigger() } }) { ForEach(TriggerKind.allCases) { Text($0.title).tag($0) } }

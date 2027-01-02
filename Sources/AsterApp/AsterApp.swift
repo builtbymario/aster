@@ -69,11 +69,33 @@ struct LaunchGate<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         switch launch.state {
-        case .starting: Theme.canvas.frame(minWidth: 320, minHeight: 200)
-        case .ready(let core): content.environment(core)
+        case .starting: StartingView()
+        // Dates and numbers of the system's own controls, in the language of the interface.
+        case .ready(let core): content.environment(core).environment(\.locale, Format.locale)
         case .failed(let message):
             EmptyState(symbol: "exclamationmark.triangle", title: L("Aster no ha podido abrir tu espacio"), message: message, action: (L("Reintentar"), { Task { await launch.begin() } }))
                 .frame(minWidth: 480, minHeight: 320).background(Theme.canvas)
         }
+    }
+}
+
+/// An empty window while the workspace opens, which takes less than a blink. If it takes longer, macOS
+/// is probably asking about the Keychain behind another window, and the person has to know.
+private struct StartingView: View {
+    @State private var isSlow = false
+    var body: some View {
+        ZStack {
+            Theme.canvas
+            if isSlow {
+                VStack(spacing: Theme.Space.m) {
+                    ProgressView().controlSize(.small)
+                    Text(L("Abriendo tu espacio…")).font(Theme.body).foregroundStyle(Theme.ink)
+                    Text(L("Si macOS te pide permiso para usar el Llavero, acéptalo: ahí guarda Aster sus claves.")).font(Theme.caption).foregroundStyle(Theme.inkSoft).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: 320).padding(Theme.Space.xl)
+            }
+        }
+        .frame(minWidth: 320, minHeight: 200)
+        .task { try? await Task.sleep(for: .seconds(2)); isSlow = !Task.isCancelled }
     }
 }

@@ -30,10 +30,11 @@ enum PanelSnapshots {
         func scene(_ name: String, @ViewBuilder _ content: @escaping () -> some View) -> SnapshotScene {
             let shown = Holder()
             return SnapshotScene(name: name, prepare: {
-                let window = NSWindow(contentViewController: NSHostingController(rootView: content().environment(core)))
+                let controller = NSHostingController(rootView: content().environment(core).environment(\.locale, Format.locale))
+                let size = controller.sizeThatFits(in: NSSize(width: 800, height: 640)), window = NSWindow(contentViewController: controller)
                 window.styleMask = [.titled, .fullSizeContentView]; window.titlebarAppearsTransparent = true; window.titleVisibility = .hidden
                 window.isReleasedWhenClosed = false
-                window.setFrameOrigin(NSPoint(x: 60, y: 60)); window.makeKeyAndOrderFront(nil)
+                window.setContentSize(size); window.setFrameOrigin(NSPoint(x: 60, y: 60)); window.makeKeyAndOrderFront(nil)
                 shown.window = window
                 await pause(500)
             }, window: { shown.window }, finish: { shown.window?.close(); shown.window = nil })

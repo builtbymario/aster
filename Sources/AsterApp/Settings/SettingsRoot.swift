@@ -10,13 +10,16 @@ struct SettingsRoot: View {
             List(selection: Binding<SettingsPane?> { core.settingsPane } set: { if let pane = $0 { core.settingsPane = pane } }) {
                 ForEach(SettingsPane.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
             }
-            .navigationSplitViewColumnWidth(200)
-            .toolbar(removing: .sidebarToggle)
             .accessibilityLabel(L("Ajustes"))
+            .sidebarColumn { EmptyView() }
+            // The window of Settings ignores the column width alone.
+            .frame(minWidth: 210)
+            .toolbar(removing: .sidebarToggle)
+            .navigationSplitViewColumnWidth(min: 210, ideal: 210, max: 210)
         } detail: {
             detail.navigationTitle(core.settingsPane.title).frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas)
         }
-        .frame(width: 800, height: 580)
+        .frame(width: 840, height: 580)
         // Joining or leaving a company changes what is locked in the other panes.
         .task(id: core.settingsPane) { managed = await core.panels.managed() }
     }

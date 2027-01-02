@@ -14,6 +14,7 @@ extension AppCore {
         let microphone = Locked(false)
         let openPage: @Sendable (URL) async -> Bool = { page in await MainActor.run { NSWorkspace.shared.open(page) } }
         let modules = try await Modules.open(folders: folders, desk: desk, browser: LoopbackSignIn(openPage: openPage), shelf: shelf, openPage: openPage, isListening: { microphone.current })
+        Startup.mark("modules ready")
         let store = modules.store
         let voice = LiveVoice(store: store, preferences: (try? await store.value(VoicePreferences.self, for: SavedKey.voice)) ?? VoicePreferences(), isListening: microphone)
         let system = LiveSystem(store: store, shortcuts: (try? await store.value(LiveSystem.Shortcuts.self, for: SavedKey.shortcuts)) ?? .init())
@@ -31,6 +32,7 @@ extension AppCore {
             audit: modules.audit)
         let core = AppCore(services: services, panels: panels, preferences: preferences, approvals: desk)
         core.connect(modules, system: system)
+        Startup.mark("app ready")
         core.live = Task { [weak core] in
             await core?.welcomeBack(modules, folders: folders)
             await modules.warmUp()

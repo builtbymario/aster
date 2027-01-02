@@ -7,6 +7,7 @@ import AsterPolicy
 import AsterPulse
 import AsterStore
 import Foundation
+import os
 
 /// The real modules, made once in the order they need each other. Only `Live` names these types.
 nonisolated struct Modules: Sendable {
@@ -64,10 +65,14 @@ nonisolated struct Modules: Sendable {
                      isListening: @escaping @Sendable () -> Bool) async throws -> Modules {
         try folders.prepare()
         guard let instance = try SingleInstance.claim(folders.root) else { throw AsterError(.storage, L("Aster ya está abierto. Ciérralo antes de abrir otra copia.")) }
+        Startup.mark("folder ready")
         let secrets = KeychainSecrets()
         async let openedStore = WorkspaceDatabase.open(at: folders.workspace)
         async let openedAudit = AuditDatabase.open(at: folders.audit, key: try AuditKey.current(in: secrets))
-        let store = try await openedStore, audit = try await openedAudit
+        let store = try await openedStore
+        Startup.mark("workspace open")
+        let audit = try await openedAudit
+        Startup.mark("audit open")
         let transport = URLSessionTransport()
 
         let managed = ManagedPreferences(), personal = try await PersonalSettings.saved(in: store)
@@ -76,6 +81,7 @@ nonisolated struct Modules: Sendable {
         let hub = HubClient(transport: transport, secrets: secrets, storage: PolicyStorage(store: store, key: SavedKey.hub))
         // The last signed policy applies from the first moment, also without a connection.
         policy.update(hub: await hub.policy()?.policy)
+        Startup.mark("rules loaded")
         let limits = PersonalLimits(store: store, policy: policy, current: personal), gate = LumiGate(policy)
 
         let approvals = RemoteApprovals(desk)
@@ -152,4 +158,10 @@ nonisolated struct Modules: Sendable {
         await audit.close()
         await store.close()
     }
+}
+
+/// How far the opening of the workspace got, in the system log: the only trace when it never ends.
+nonisolated enum Startup {
+    private static let log = Logger(subsystem: "com.aster.desktop", category: "startup")
+    static func mark(_ step: StaticString) { log.notice("\(step.description, privacy: .public)") }
 }

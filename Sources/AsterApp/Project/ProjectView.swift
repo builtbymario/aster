@@ -33,6 +33,9 @@ struct ProjectView: View {
                 .toolbar { ToolbarItem(placement: .primaryAction) { Button { core.newChat(project: id) } label: { Label(L("Chat nuevo aquí"), systemImage: "square.and.pencil") }.help(L("Chat nuevo aquí")) } }
             } else if core.library.loaded, model != nil {
                 EmptyState(symbol: "folder", title: L("Este proyecto ya no está"), message: L("Puede que lo hayas archivado."), action: (L("Ir a Hoy"), { core.destination = .today }))
+            } else {
+                // Without any view in the group, the task below would never start.
+                Color.clear
             }
         }
         .quickLookPreview($preview)
@@ -97,7 +100,8 @@ struct SavedField: View {
     @FocusState private var focused: Bool
     init(_ prompt: String, text: String, save: @escaping (String) -> Void) { self.prompt = prompt; self.text = text; self.save = save }
     var body: some View {
-        TextField(prompt, text: $draft, axis: .vertical).textFieldStyle(.plain).focused($focused)
+        // In a form, a field shows its title beside the text unless it is hidden; the prompt stays.
+        TextField(prompt, text: $draft, prompt: Text(prompt), axis: .vertical).labelsHidden().textFieldStyle(.plain).focused($focused)
             .onAppear { draft = text }
             .onChange(of: text) { _, new in if !focused { draft = new } }
             .onChange(of: focused) { _, has in if !has { commit() } }

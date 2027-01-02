@@ -34,9 +34,9 @@ struct Sidebar: View {
             if core.library.hasMore { Button(L("Mostrar más")) { core.library.loadMore() }.buttonStyle(.plain).foregroundStyle(Theme.inkSoft) }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }
         .onDeleteCommand { if case .conversation(let id) = core.destination { core.delete(id) } }
         .accessibilityLabel(L("Barra lateral"))
+        .sidebarColumn { SidebarFooter() }
     }
     @ViewBuilder private func conversations(_ title: String, _ list: [Conversation]) -> some View {
         if !list.isEmpty {
@@ -44,6 +44,19 @@ struct Sidebar: View {
                 ForEach(list) { ConversationRow(conversation: $0, renaming: $renaming) }
             }
         }
+    }
+}
+
+extension View {
+    /// A list in a column of one color, from the title bar to the bottom, with something fixed below.
+    /// The list never touches the edges: macOS would let its rows slide under them.
+    func sidebarColumn(@ViewBuilder footer: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 1)
+            scrollContentBackground(.hidden)
+            footer()
+        }
+        .background(Theme.raised)
     }
 }
 

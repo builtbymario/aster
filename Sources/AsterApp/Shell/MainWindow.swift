@@ -70,6 +70,6 @@ private struct NoticeBar: View {
                 .accessibilityAddTraits(.updatesFrequently)
             }
         }
-        .onChange(of: core.notice) { _, notice in if let notice { AccessibilityNotification.Announcement(notice.text).post() } }
+        .onChange(of: core.notice, initial: true) { _, notice in if let notice { AccessibilityNotification.Announcement(notice.text).post() } }
     }
 }
