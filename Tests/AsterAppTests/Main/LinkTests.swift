@@ -1,4 +1,5 @@
 import AsterKit
+import AsterPulse
 @testable import AsterMac
 import Foundation
 import Testing
