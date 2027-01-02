@@ -49,6 +49,14 @@ import Testing
         #expect(text.contains("Página 1"))
     }
 
+    @Test func aSlowDocumentIsReadOnceHoweverLongTheConversation() async throws {
+        let reads = Locked(0), attachments = Attachments(readers: ["pdf": { _ in reads.withLock { $0 += 1 }; return "Página escaneada" }])
+        let test = ScriptedEngine(ScriptedModels { _, _ in .say("vale") }, attachments: attachments), pdf = Blob(name: "escaneo.pdf", mimeType: "application/pdf", data: Data("%PDF".utf8))
+        await test.run(AgentTurn(conversation: test.conversation, message: ChatMessage(role: .user, parts: [.file(pdf)])))
+        for _ in 0..<3 { await test.run(AgentTurn(conversation: test.conversation, message: ChatMessage(role: .user, text: "¿Y qué más?"))) }
+        #expect(reads.current == 1)
+    }
+
     @Test func longBrokenAndUnknownFiles() async throws {
         let long = Blob(name: "registro.log", mimeType: "text/plain", data: Data(String(repeating: "línea ñ\n", count: 20_000).utf8))
         let cut = try #require(await Attachments().text(of: long, opensPDF: false))

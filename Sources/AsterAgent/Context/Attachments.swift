@@ -10,6 +10,8 @@ public struct Attachments: Sendable {
     private static let sheets: Set<String> = ["xlsx", "xlsm", "csv", "tsv"]
     let readers: [String: DocumentReader]
     let folder: URL?
+    /// Recognising a scan takes seconds, and every turn sends the whole conversation again.
+    private let known = Recent<String?>()
 
     /// - Parameters:
     ///   - readers: more formats by lowercase extension, such as "pdf" on the Mac.
@@ -18,6 +20,9 @@ public struct Attachments: Sendable {
 
     /// The document as text, marked as written by others; nil when the model gets it as it is.
     func text(of file: Blob, opensPDF: Bool, limit: Int = limit) async -> String? {
+        await known.value(for: "\(SHA256.hex(file.data)) \(opensPDF) \(limit) \(file.name)") { await read(file, opensPDF: opensPDF, limit: limit) }
+    }
+    private func read(_ file: Blob, opensPDF: Bool, limit: Int) async -> String? {
         let kind = (file.name as NSString).pathExtension.lowercased(), isPDF = kind == "pdf" || file.mimeType == "application/pdf"
         if isPDF, opensPDF || readers["pdf"] == nil { return nil }
         let text: String
@@ -57,11 +62,12 @@ public struct Attachments: Sendable {
 
     private func copy(_ file: Blob) -> URL? {
         guard let folder else { return nil }
-        let name = file.name.replacingOccurrences(of: "/", with: "-"), url = folder.appendingPathComponent(String(SHA256.hex(file.data).prefix(16)), isDirectory: true).appendingPathComponent(name)
+        let name = file.name.replacingOccurrences(of: "/", with: "-"), place = folder.appendingPathComponent(String(SHA256.hex(file.data).prefix(16)), isDirectory: true)
+        let url = place.appendingPathComponent(["", ".", ".."].contains(name) ? "file" : name)
         let manager = FileManager.default
         if manager.fileExists(atPath: url.path) { return url }
         do {
-            try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try manager.createDirectory(at: place, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try file.data.write(to: url, options: .atomic)
             return url
         } catch { return nil }

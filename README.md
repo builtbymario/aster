@@ -21,13 +21,13 @@ The app speaks Spanish and English. The documentation is in Spanish.
 
 **Lumi.** Each errand says what to watch, when to wake up and how far it may go: look, prepare, ask or act. There is no polling: one alarm for the next errand and the system's own notifications. An attention budget decides whether to interrupt you, wait for the summary or stay quiet. In a company with a Hub, an errand about public pages can go on there with the Mac switched off.
 
-**Tools.** Files, web, documents (Word, Excel, PowerPoint, PDF), calendar, reminders, notes and mail through Apple's own apps, the terminal if you allow it, any MCP server, and skills in the open `SKILL.md` format, which you read before they can guide a model.
+**Tools.** Files, web, documents (Word, Excel, PowerPoint, PDF), calendar, reminders, notes and mail through Apple's own apps, the terminal if you allow it, any MCP server, and skills in the open `SKILL.md` format, which you read before they can guide a model. Attach a Word, Excel, PowerPoint or PDF file and any model can read it, including the ones that only take text; sums over a spreadsheet are calculated on the Mac with every row, not guessed from a sample.
 
 **From the iPhone.** Conversations and pending approvals, encrypted end to end. The relay in between cannot read them.
 
 ## Safety
 
-A model can be wrong or be tricked, so it never decides what is allowed. Every tool and every step on the Mac goes through the same tested code, which answers allow, ask, hand over or block. Sending, publishing, paying and deleting always ask. Passwords, one-time codes and payments are handed to you. Text read from the web, mail or a file is data: once a conversation has read some, changes outside Aster ask first. [What it protects, and what it does not](docs/security.md).
+A model can be wrong or be tricked, so it never decides what is allowed. Every tool and every step on the Mac goes through the same tested code, which answers allow, ask, hand over or block. Sending, publishing, paying and deleting always ask. Passwords, one-time codes and payments are handed to you. Text read from the web, mail or a file is data: once a conversation has read some, changes outside Aster ask first. Keys and passwords are hidden before anything reaches a provider, and personal data too if you or your company choose it, also inside pictures and PDFs. It depends on recognising them, so it is a second barrier, not a guarantee. [What it protects, and what it does not](docs/security.md).
 
 ## Install and build
 

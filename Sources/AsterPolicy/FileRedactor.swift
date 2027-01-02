@@ -50,19 +50,3 @@ struct FileRedactor: Sendable {
         return FileRedaction(pdf, type: "text/plain", hidden: redactor.redact(text, scope))
     }
 }
-
-/// The last things read, by the digest of their file.
-private final class Recent<Value: Sendable>: Sendable {
-    private static var most: Int { 40 }
-    private let values = Locked<[(key: String, value: Value)]>([])
-
-    func value(for key: String, _ read: () async throws -> Value) async throws -> Value {
-        if let known = values.withLock({ $0.first { $0.key == key }?.value }) { return known }
-        let value = try await read()
-        values.withLock { values in
-            values.append((key, value))
-            if values.count > Self.most { values.removeFirst() }
-        }
-        return value
-    }
-}
