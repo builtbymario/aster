@@ -17,6 +17,11 @@ nonisolated enum PanelFormat {
     static func moment(_ date: Date, now: Date = Date(), zone: TimeZone = .current) -> String {
         LF("%@ a las %@", day(date, now: now, zone: zone), time(date, zone: zone))
     }
+    /// What follows "hasta": "las 14:30" today, "mañana a las 8:10" and the like later.
+    static func limit(_ date: Date, now: Date = Date(), zone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = zone
+        return calendar.isDate(date, inSameDayAs: now) ? LF("las %@", time(date, zone: zone)) : moment(date, now: now, zone: zone)
+    }
     static func day(_ date: Date, now: Date = Date(), zone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = zone
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0

@@ -10,6 +10,7 @@ import Testing
         #expect(Format.duration(milliseconds: 59_900) == "1 min")
         #expect(Format.tokens(200_000) == "200 k" && Format.tokens(1_000_000) == "1 M" && Format.tokens(1_048_576) == "1 M")
         #expect(Format.money(0.001).hasPrefix("<") && Format.money(0) == Format.number(0, digits: 2) + " $")
+        #expect(Format.price(3) == "3 $" && Format.price(0.5) == Format.number(0.5, digits: 2) + " $")
         #expect(Format.bytes(400) == "400 B" && Format.bytes(2_000_000) == Format.number(2, digits: 1) + " MB")
     }
     @Test func datesAreRelativeOnlyWhileUseful() throws {
@@ -68,6 +69,15 @@ import Testing
         #expect(Set(items.map(\.id)).count == items.count)
         finder.query = ""
         #expect(finder.hits.isEmpty && !finder.searching)
+    }
+    @Test func thePlanOfAMissionWaitsInANarrowWindow() async {
+        let core = await AppCore.preview(pace: .zero, sample: .init())
+        core.isNarrow = true
+        #expect(!core.inspectorOpen && core.sidebarOpen)
+        core.toggleInspector()
+        #expect(core.inspectorOpen && !core.sidebarOpen)
+        core.isNarrow = false
+        #expect(core.inspectorOpen)
     }
     @Test func aCardsActionStartsAConversationAndClosesTheCard() async throws {
         let core = await AppCore.preview(pace: .zero)

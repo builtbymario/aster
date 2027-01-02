@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// The small wheel of something in progress. AppKit keeps the color it was born with, so it is made
+/// again when the appearance changes.
+struct Spinner: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View { ProgressView().controlSize(.mini).id(scheme) }
+}
+
 // MARK: Buttons
 
 /// The one main action of a view.

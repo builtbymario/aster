@@ -16,7 +16,7 @@ struct ModelPicker: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkSoft).accessibilityHidden(true)
                 TextField(L("Buscar modelo"), text: $query).textFieldStyle(.plain).focused($searching)
                     .onSubmit { if let route = highlighted ?? menu.routes.first { choose(route) } }
-                if core.models.refreshing { ProgressView().controlSize(.mini).frame(width: 24) } else {
+                if core.models.refreshing { Spinner().frame(width: 24) } else {
                     IconButton(L("Actualizar la lista"), symbol: "arrow.clockwise", size: 24) { Task { await core.models.refresh() } }
                 }
             }
@@ -109,7 +109,7 @@ private struct GroupHeader: View {
             HStack(spacing: Theme.Space.s) {
                 Text(title).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.inkSoft)
                 switch connection?.status {
-                case .checking: ProgressView().controlSize(.mini)
+                case .checking: Spinner()
                 case .failed(let reason): StatusLabel(L("Sin conexión"), symbol: "exclamationmark.triangle", tone: .warning).help(reason)
                 case .ready, nil: EmptyView()
                 }

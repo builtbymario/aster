@@ -26,7 +26,7 @@ struct EstelaBarView: View {
     private var pill: some View {
         Button { model.collapsed = false } label: {
             HStack(spacing: Theme.Space.s) {
-                ProgressView().controlSize(.mini)
+                Spinner()
                 Text(stepTitle ?? L("Pensando…")).font(Theme.body).foregroundStyle(Theme.ink).lineLimit(1).frame(maxWidth: 240).fixedSize()
             }
             .padding(.horizontal, Theme.Space.l).frame(height: 36).contentShape(.capsule)

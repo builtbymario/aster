@@ -79,7 +79,7 @@ struct LumiStatusTests {
     private let now = Date(timeIntervalSince1970: 1_798_718_400) // 2026-12-31 12:00 UTC
 
     @Test func saysUntilWhenItSleeps() {
-        #expect(LumiStatus(phase: .resting, nextWake: now.addingTimeInterval(9000)).sentence(now: now, zone: zone) == "Lumi duerme hasta hoy a las 14:30")
+        #expect(LumiStatus(phase: .resting, nextWake: now.addingTimeInterval(9000)).sentence(now: now, zone: zone) == "Lumi duerme hasta las 14:30")
         #expect(LumiStatus(phase: .resting).sentence(now: now, zone: zone) == "Lumi espera a que cambie algo")
     }
     @Test func saysWhyItIsStopped() {

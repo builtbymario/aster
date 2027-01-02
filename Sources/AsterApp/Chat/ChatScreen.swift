@@ -55,7 +55,7 @@ struct ChatScreen: View {
                     .menuIndicator(.hidden).help(L("Más acciones"))
             }
             if chat.isMission {
-                Button { core.inspectorOpen.toggle() } label: { Label(L("Plan de la misión"), systemImage: "sidebar.right") }.help(L("Mostrar u ocultar el inspector"))
+                Button { core.toggleInspector() } label: { Label(L("Plan de la misión"), systemImage: "sidebar.right") }.help(L("Mostrar u ocultar el inspector"))
             }
         }
     }

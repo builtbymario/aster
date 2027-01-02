@@ -144,7 +144,7 @@ private struct UsageView: View {
     private func figure(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(Theme.caption).foregroundStyle(Theme.inkSoft)
-            Text(value).font(Theme.title).foregroundStyle(Theme.ink).monospacedDigit()
+            Text(value).font(Theme.title).foregroundStyle(Theme.ink).monospacedDigit().lineLimit(1).fixedSize()
         }
         .accessibilityElement(children: .combine)
     }

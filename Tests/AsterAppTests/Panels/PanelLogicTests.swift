@@ -15,6 +15,7 @@ struct PanelFormatTests {
         #expect(moment(20) == "mañana a las 08:00")
         #expect(moment(-24) == "ayer a las 12:00")
         #expect(moment(72) == "el domingo a las 12:00")
+        #expect(PanelFormat.limit(now.addingTimeInterval(9000), now: now, zone: zone) == "las 14:30" && PanelFormat.limit(now.addingTimeInterval(72_000), now: now, zone: zone) == moment(20))
         #expect(PanelFormat.day(now.addingTimeInterval(20 * 86_400), now: now, zone: zone).hasPrefix("el 20 ene"))
     }
     @Test func triggersInPlainLanguage() {

@@ -96,7 +96,7 @@ private struct ResponsibilityRow: View {
                 Text(item.enabled ? PanelFormat.trigger(item.trigger) : L("En pausa")).font(Theme.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if starting { ProgressView().controlSize(.mini) } else if !item.enabled { Image(systemName: "pause.circle").foregroundStyle(.secondary).accessibilityHidden(true) }
+            if starting { Spinner() } else if !item.enabled { Image(systemName: "pause.circle").foregroundStyle(.secondary).accessibilityHidden(true) }
         }
         .frame(minHeight: 40)
         .accessibilityElement(children: .combine)
@@ -133,9 +133,9 @@ extension LumiStatus {
     /// What it does and why, in one line.
     func sentence(now: Date = Date(), zone: TimeZone = .current) -> String {
         switch phase {
-        case .resting: nextWake.map { LF("Lumi duerme hasta %@", PanelFormat.moment($0, now: now, zone: zone)) } ?? L("Lumi espera a que cambie algo")
+        case .resting: nextWake.map { LF("Lumi duerme hasta %@", PanelFormat.limit($0, now: now, zone: zone)) } ?? L("Lumi espera a que cambie algo")
         case .working: running.count > 1 ? LF("Lumi trabaja en %@ encargos", "\(running.count)") : L("Lumi está trabajando")
-        case .paused: pausedUntil.map { LF("En pausa hasta %@", PanelFormat.moment($0, now: now, zone: zone)) } ?? L("Lumi está en pausa")
+        case .paused: pausedUntil.map { LF("En pausa hasta %@", PanelFormat.limit($0, now: now, zone: zone)) } ?? L("Lumi está en pausa")
         case .off: L("Lumi está apagada")
         case .blocked: LF("%@ no permite usar Lumi", organization ?? L("Tu empresa"))
         case .budgetReached: L("Ha gastado lo de hoy. Sigue mañana")

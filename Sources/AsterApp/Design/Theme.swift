@@ -40,7 +40,7 @@ enum Theme {
         static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 32, xxxl: CGFloat = 48
     }
     enum Radius { static let control: CGFloat = 6, card: CGFloat = 10, floating: CGFloat = 16 }
-    enum Width { static let reading: CGFloat = 720, sidebar: CGFloat = 220, inspector: CGFloat = 300, bar: CGFloat = 560 }
+    enum Width { static let reading: CGFloat = 720, sidebar: CGFloat = 220, inspector: CGFloat = 300, bar: CGFloat = 560, roomy: CGFloat = 1000 }
 
     // MARK: Type
     static let title = Font.title.weight(.semibold)

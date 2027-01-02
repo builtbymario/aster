@@ -63,7 +63,7 @@ struct MenuBarPanel: View {
         group(L("En marcha")) {
             ForEach(core.library.running.prefix(3)) { run in
                 HStack(spacing: Theme.Space.s) {
-                    ProgressView().controlSize(.mini)
+                    Spinner()
                     Button(run.title) { go(run.conversation.map(Destination.conversation) ?? .activity) }.buttonStyle(.plain).foregroundStyle(Theme.ink).lineLimit(1)
                     Spacer(minLength: Theme.Space.s)
                     if run.conversation != nil { IconButton(LF("Parar %@", run.title), symbol: "stop.circle", size: 24) { core.stop(run) } }

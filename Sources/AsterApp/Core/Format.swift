@@ -10,11 +10,16 @@ nonisolated enum Format {
     }
     /// US dollars, with as many decimals as they need.
     static func money(_ value: Double) -> String {
-        if value > 0, value < 0.01 { return "< " + number(0.01, digits: 2) + " $" }
-        return number(value, digits: value < 100 ? 2 : 0) + " $"
+        if value > 0, value < 0.01 { return "< " + dollars(0.01, digits: 2) }
+        return dollars(value, digits: value < 100 ? 2 : 0)
     }
     /// "3 $" for a price per million tokens.
-    static func price(_ value: Double) -> String { (value.rounded() == value ? number(value, digits: 0) : number(value, digits: 2)) + " $" }
+    static func price(_ value: Double) -> String { dollars(value, digits: value.rounded() == value ? 0 : 2) }
+    /// "3 $" in Spanish, "$3" in English.
+    private static func dollars(_ value: Double, digits: Int) -> String {
+        let amount = number(value, digits: digits)
+        return Localization.language == "es" ? amount + " $" : "$" + amount
+    }
     static func number(_ value: Double, digits: Int) -> String { value.formatted(.number.precision(.fractionLength(digits)).locale(locale)) }
     /// "0,4 s", "12 s", "1 min 32 s"
     static func duration(milliseconds: Double) -> String {

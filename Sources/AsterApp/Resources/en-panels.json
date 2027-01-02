@@ -514,6 +514,7 @@
   "domingo": "Sunday",
   "hoy": "today",
   "jueves": "Thursday",
+  "las %@": "%@",
   "llega correo": "mail arrives",
   "lunes": "Monday",
   "macOS te preguntará al pulsar cada uno. Aster funciona sin ellos y puedes activarlos más tarde.": "macOS will ask you when you click each one. Aster works without them and you can turn them on later.",

@@ -30,6 +30,9 @@ import Observation
     var shortcutsOpen = false
     var inspectorOpen = true
     var sidebarOpen = true
+    /// Whether the sidebar, a readable column and the inspector do not fit together. The plan of a
+    /// mission then waits for the person to ask for it.
+    @ObservationIgnored var isNarrow = false { didSet { if isNarrow != oldValue { inspectorOpen = !isNarrow } } }
     var searchText = ""
     var settingsPane = SettingsPane.general
     /// A line at the bottom of the window, with something to do about it.
@@ -172,6 +175,10 @@ import Observation
         destination = .project(project.id)
     }
     func openSettings(_ pane: SettingsPane) { settingsPane = pane; showSettings() }
+    func toggleInspector() {
+        inspectorOpen.toggle()
+        if inspectorOpen, isNarrow { sidebarOpen = false }
+    }
     func focusComposer() { composerFocus += 1 }
     var currentChat: ChatModel? { if case .conversation(let id) = destination { return chats[id] }; return nil }
 

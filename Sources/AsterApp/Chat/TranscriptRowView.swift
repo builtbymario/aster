@@ -89,7 +89,7 @@ private struct ReasoningRow: View {
         let open = state.expanded.contains(key)
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             DisclosureLine(title: live ? L("Pensando…") : L("Razonamiento"), open: open, toggle: { state.toggle(key) }) {
-                if live { ProgressView().controlSize(.mini) } else { Image(systemName: "sparkle.magnifyingglass").imageScale(.small) }
+                if live { Spinner() } else { Image(systemName: "sparkle.magnifyingglass").imageScale(.small) }
             }
             if open {
                 Text(live ? chat.live.reasoning : text).font(Theme.body).foregroundStyle(Theme.inkSoft).lineSpacing(3).textSelection(.enabled)
@@ -111,7 +111,7 @@ private struct ToolsRow: View {
         let group = ToolGroup(lines), open = state.expanded.contains(key)
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             DisclosureLine(title: group.title, detail: group.milliseconds.map { Format.duration(milliseconds: $0) }, open: open, toggle: { state.toggle(key) }) {
-                if group.isRunning { ProgressView().controlSize(.mini) } else { StatusIcon(status: group.failures > 0 ? .failed : .completed) }
+                if group.isRunning { Spinner() } else { StatusIcon(status: group.failures > 0 ? .failed : .completed) }
             }
             if open {
                 VStack(alignment: .leading, spacing: 0) { ForEach(lines) { ToolStep(line: $0, state: state) } }.modifier(Indented())
@@ -142,7 +142,7 @@ struct StatusIcon: View {
     var body: some View {
         Group {
             switch status {
-            case .running: ProgressView().controlSize(.mini)
+            case .running: Spinner()
             case .completed: Image(systemName: "checkmark").foregroundStyle(Theme.inkSoft)
             case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warning)
             case .waitingForUser: Image(systemName: "hand.raised").foregroundStyle(Theme.accent)
@@ -261,7 +261,7 @@ private struct FailureRow: View {
 private struct ActivityRow: View {
     var text: String
     var body: some View {
-        HStack(spacing: Theme.Space.s) { ProgressView().controlSize(.mini).frame(width: 16); Text(text).font(Theme.body).foregroundStyle(Theme.inkSoft) }
+        HStack(spacing: Theme.Space.s) { Spinner().frame(width: 16); Text(text).font(Theme.body).foregroundStyle(Theme.inkSoft) }
             .frame(minHeight: 24).accessibilityElement(children: .combine).accessibilityAddTraits(.updatesFrequently)
     }
 }

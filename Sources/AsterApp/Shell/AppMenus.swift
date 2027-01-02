@@ -30,7 +30,7 @@ struct AppCommand: Identifiable {
         .init(id: "pin", title: L("Fijar o soltar"), symbol: "pin", group: .conversation, shortcut: .init("p", modifiers: [.command, .shift]), enabled: { $0.currentChat != nil }) { core in if let id = core.currentChat?.id { core.library.change(id) { $0.pinned.toggle() } } },
         .init(id: "archive", title: L("Archivar"), symbol: "archivebox", group: .conversation, shortcut: .init("e", modifiers: [.command, .shift]), enabled: { $0.currentChat != nil }) { core in if let id = core.currentChat?.id { core.archive(id) } },
         .init(id: "delete", title: L("Eliminar conversación"), symbol: "trash", group: .conversation, shortcut: .init(.delete), enabled: { $0.currentChat != nil }) { core in if let id = core.currentChat?.id { core.delete(id) } },
-        .init(id: "inspector", title: L("Mostrar u ocultar el inspector"), symbol: "sidebar.right", group: .view, shortcut: .init("i", modifiers: [.command, .option]), enabled: { $0.currentChat?.isMission == true }) { $0.inspectorOpen.toggle() },
+        .init(id: "inspector", title: L("Mostrar u ocultar el inspector"), symbol: "sidebar.right", group: .view, shortcut: .init("i", modifiers: [.command, .option]), enabled: { $0.currentChat?.isMission == true }) { $0.toggleInspector() },
     ]
 }
 

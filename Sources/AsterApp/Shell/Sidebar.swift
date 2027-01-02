@@ -136,7 +136,7 @@ private struct ConversationRow: View {
     }
     @ViewBuilder private var state: some View {
         switch conversation.status {
-        case .running: ProgressView().controlSize(.mini).accessibilityLabel(L("En marcha"))
+        case .running: Spinner().accessibilityLabel(L("En marcha"))
         case .waitingForUser: Image(systemName: "hand.raised").imageScale(.small).foregroundStyle(Theme.accent).help(L("Te necesita")).accessibilityLabel(L("Te necesita"))
         default: if conversation.unread { Circle().fill(Theme.accent).frame(width: 7, height: 7).accessibilityLabel(L("Sin leer")) }
         }
@@ -169,7 +169,7 @@ private struct SidebarFooter: View {
     @Environment(AppCore.self) private var core
     var body: some View {
         HStack(spacing: Theme.Space.s) {
-            if core.isWorking { ProgressView().controlSize(.mini) } else { Image(systemName: "checkmark.circle").imageScale(.small).foregroundStyle(Theme.positive) }
+            if core.isWorking { Spinner() } else { Image(systemName: "checkmark.circle").imageScale(.small).foregroundStyle(Theme.positive) }
             Text(core.isWorking ? L("Trabajando") : L("Listo")).font(Theme.caption).foregroundStyle(Theme.inkSoft)
             Spacer()
             IconButton(L("Ajustes"), symbol: "gearshape", size: 24) { core.showSettings() }

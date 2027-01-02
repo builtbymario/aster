@@ -18,6 +18,7 @@ struct MainWindow: View {
             Detail().frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas)
         }
         .frame(minWidth: 760, minHeight: 520)
+        .onGeometryChange(for: Bool.self) { $0.size.width < Theme.Width.roomy } action: { core.isNarrow = $0 }
         .overlay(alignment: .bottom) { NoticeBar() }
         .overlay { if core.paletteOpen { CommandPalette() } }
         .sheet(isPresented: $core.welcomeOpen, onDismiss: { core.preferences.welcomed = true }) { OnboardingView().environment(core) }
