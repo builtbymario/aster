@@ -15,7 +15,7 @@ struct RemoteLedgerFile: Sendable {
         }
     }
     mutating func claim(_ command: RemoteCommand) throws -> RemoteReceipt? {
-        if let earlier = try ledger.claim(command) { return earlier }
+        if let earlier = try ledger.claim(command, note: L("Recibida. Si la conexión se interrumpe, comprueba su resultado antes de repetirla.")) { return earlier }
         do { try save() } catch { ledger.release(command.id); throw error }
         return nil
     }

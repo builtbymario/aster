@@ -59,12 +59,13 @@ struct RemoteLedger: Codable, Sendable {
     var receipts: [RemoteReceipt] = []
 
     /// The earlier receipt of a command that was already taken; nil when it is new, and now taken.
-    mutating func claim(_ command: RemoteCommand, now: Date = Date()) throws -> RemoteReceipt? {
+    /// `note` is what the phone shows meanwhile.
+    mutating func claim(_ command: RemoteCommand, note: String = "", now: Date = Date()) throws -> RemoteReceipt? {
         if let existing = receipts.first(where: { $0.id == command.id }) { return existing }
         try command.validate(now: now)
         receipts.removeAll { now.timeIntervalSince($0.date) > 86_400 }
         guard receipts.count < 5_000 else { throw RemoteError("Se ha alcanzado el límite de órdenes del día.") }
-        receipts.append(.init(id: command.id, status: RemoteReceipt.Status.received, message: L("Recibida. Si la conexión se interrumpe, comprueba su resultado antes de repetirla."), date: now))
+        receipts.append(.init(id: command.id, status: RemoteReceipt.Status.received, message: note, date: now))
         return nil
     }
     mutating func finish(_ receipt: RemoteReceipt) { if let index = receipts.firstIndex(where: { $0.id == receipt.id }) { receipts[index] = receipt } }
