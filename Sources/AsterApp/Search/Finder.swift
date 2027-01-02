@@ -74,7 +74,7 @@ struct FoundItem: Identifiable {
         case .message: return FoundItem(id: hit.id.uuidString, section: .messages, title: title, detail: hit.snippet, symbol: "text.bubble") { if let id = hit.conversation { $0.destination = .conversation(id) } }
         case .task: return FoundItem(id: hit.id.uuidString, section: .tasks, title: title, detail: hit.snippet, symbol: "checkmark.circle") { core in
             if let project = core.library.tasks.first(where: { $0.id == hit.id })?.project { core.destination = .project(project) } else { core.destination = .today } }
-        case .memory: return FoundItem(id: hit.id.uuidString, section: .memories, title: title, detail: hit.snippet, symbol: "bookmark") { $0.openSettings(.privacy) }
+        case .memory: return FoundItem(id: hit.id.uuidString, section: .memories, title: title, detail: hit.snippet, symbol: "bookmark") { $0.open(.memories) }
         }
     }
 }

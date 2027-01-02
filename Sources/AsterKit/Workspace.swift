@@ -6,6 +6,8 @@ public enum ConversationKind: String, Sendable, Codable, Hashable {
     case chat
     /// Long work done by a team of agents.
     case mission
+    /// What one agent of a mission does. It is seen in the mission, not in the lists.
+    case part
     /// The one continuous conversation with Lumi.
     case lumi
     /// A session controlling the Mac.

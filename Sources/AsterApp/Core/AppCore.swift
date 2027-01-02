@@ -35,6 +35,8 @@ import Observation
     @ObservationIgnored var isNarrow = false { didSet { if isNarrow != oldValue { inspectorOpen = !isNarrow } } }
     var searchText = ""
     var settingsPane = SettingsPane.general
+    /// The list that Settings shows over its Privacy pane.
+    var kept: KeptList?
     /// A line at the bottom of the window, with something to do about it.
     var notice: Notice?
     /// Asks the composer on screen to take the keyboard.
@@ -71,9 +73,11 @@ import Observation
     @ObservationIgnored private var started = false
 
     nonisolated struct Notice: Identifiable, Equatable, Sendable {
+        /// What the button of the notice brings back.
+        enum Undo: Equatable, Sendable { case deletion(UUID), archive(UUID), project(Project) }
         var id = UUID()
         var text: String
-        var undo: UUID?
+        var undo: Undo?
     }
 
     nonisolated struct Invitation: Identifiable, Equatable, Sendable {
@@ -175,6 +179,7 @@ import Observation
         destination = .project(project.id)
     }
     func openSettings(_ pane: SettingsPane) { settingsPane = pane; showSettings() }
+    func open(_ list: KeptList) { kept = list; openSettings(.privacy) }
     func toggleInspector() {
         inspectorOpen.toggle()
         if inspectorOpen, isNarrow { sidebarOpen = false }
@@ -193,21 +198,35 @@ import Observation
     func archive(_ id: UUID) {
         library.change(id) { $0.archived = true }
         leave(id)
-        show(Notice(text: L("Conversación archivada")))
-        undoManager?.registerUndo(withTarget: self) { core in core.library.change(id) { $0.archived = false } }
-        undoManager?.setActionName(L("Archivar"))
+        announce(Notice(text: L("Conversación archivada"), undo: .archive(id)), as: L("Archivar"))
+    }
+    func archive(_ project: Project) {
+        var copy = project; copy.archived = true
+        library.save(copy)
+        if destination == .project(project.id) { destination = .today }
+        announce(Notice(text: L("Proyecto archivado"), undo: .project(project)), as: L("Archivar"))
+    }
+    private func announce(_ notice: Notice, as action: String) {
+        show(notice, for: .seconds(8))
+        guard let step = notice.undo else { return }
+        undoManager?.registerUndo(withTarget: self) { $0.undo(step) }
+        undoManager?.setActionName(action)
     }
     func delete(_ id: UUID) {
         chats[id]?.stop()
         library.beginDeletion(id)
         leave(id)
-        show(Notice(text: L("Conversación eliminada"), undo: id), for: .seconds(8)) { [library, forget] in if await library.confirmDeletion(id) { await forget(id) } }
-        undoManager?.registerUndo(withTarget: self) { $0.undoDeletion(id) }
+        show(Notice(text: L("Conversación eliminada"), undo: .deletion(id)), for: .seconds(8)) { [library, forget] in if await library.confirmDeletion(id) { await forget(id) } }
+        undoManager?.registerUndo(withTarget: self) { $0.undo(.deletion(id)) }
         undoManager?.setActionName(L("Eliminar conversación"))
     }
-    func undoDeletion(_ id: UUID) {
-        library.undoDeletion(id)
-        if notice?.undo == id { dismissNotice() }
+    func undo(_ step: Notice.Undo) {
+        switch step {
+        case .deletion(let id): library.undoDeletion(id)
+        case .archive(let id): library.change(id) { $0.archived = false }
+        case .project(let project): library.save(project)
+        }
+        if notice?.undo == step { dismissNotice() }
     }
     private func leave(_ id: UUID) { if destination == .conversation(id) { destination = .today } }
 

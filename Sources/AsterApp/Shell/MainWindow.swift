@@ -58,8 +58,8 @@ private struct NoticeBar: View {
             if let text = core.notice?.text ?? core.library.failure {
                 HStack(spacing: Theme.Space.m) {
                     Text(text).font(Theme.body).foregroundStyle(Theme.ink).lineLimit(2)
-                    if let id = core.notice?.undo {
-                        Button(L("Deshacer")) { core.undoDeletion(id) }.buttonStyle(.link)
+                    if let step = core.notice?.undo {
+                        Button(L("Deshacer")) { core.undo(step) }.buttonStyle(.link)
                     } else if core.library.failure != nil {
                         Button(L("Cerrar")) { core.library.failure = nil }.buttonStyle(.link)
                     }

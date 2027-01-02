@@ -102,7 +102,7 @@ private struct ProjectRow: View {
             } isTargeted: { targeted = $0 }
             .contextMenu {
                 Button(L("Chat nuevo aquí")) { core.newChat(project: project.id) }
-                Button(L("Archivar")) { var copy = project; copy.archived = true; core.library.save(copy); if core.destination == .project(project.id) { core.destination = .today } }
+                Button(L("Archivar")) { core.archive(project) }
             }
     }
 }

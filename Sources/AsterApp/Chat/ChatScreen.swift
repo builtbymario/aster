@@ -53,6 +53,9 @@ struct ChatScreen: View {
             if let conversation = core.library.conversation(chat.id) {
                 Menu { ConversationMenu(conversation: conversation) { name = conversation.title; renaming = true } } label: { Label(L("Más acciones"), systemImage: "ellipsis") }
                     .menuIndicator(.hidden).help(L("Más acciones"))
+            } else if chat.conversation.archived {
+                // Found with the search: here is where the person wants it back.
+                Button(L("Recuperar")) { core.undo(.archive(chat.id)) }.help(L("Sacarla del archivo"))
             }
             if chat.isMission {
                 Button { core.toggleInspector() } label: { Label(L("Plan de la misión"), systemImage: "sidebar.right") }.help(L("Mostrar u ocultar el inspector"))

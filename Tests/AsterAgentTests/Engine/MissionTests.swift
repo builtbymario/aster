@@ -66,7 +66,7 @@ private func team(_ plan: String = plan(), _ script: @escaping @Sendable (String
         let mission = try await test.run("¿Qué hora es en Tokio?")
         #expect(mission.status == .completed && mission.single && mission.items.isEmpty && models.requests.count == 1)
         #expect(await test.store.messages(in: mission.id, limit: 9, before: nil).map(\.text) == ["¿Qué hora es en Tokio?", "Son las tres."])
-        #expect(await test.store.conversations(kind: .mission, project: nil, archived: true, limit: 9, before: nil).isEmpty)
+        #expect(await test.store.conversations(kind: .part, project: nil, archived: true, limit: 9, before: nil).isEmpty)
         // A short chain gains nothing from a team either.
         #expect(try await ScriptedMission(team(plan([("a", []), ("b", ["a"])]))).run().single)
     }
@@ -91,7 +91,8 @@ private func team(_ plan: String = plan(), _ script: @escaping @Sendable (String
         #expect(mission.spent.usage.total == 4 * 120 + 4 * 1_100 && (mission.spent.cost ?? 0) > 0)
         let record = await test.store.runs(feature: "mission", limit: 1, before: nil).first
         #expect(record?.status == .completed && record?.steps.count == 3 && record?.conversation == mission.id)
-        #expect(await test.store.conversations(kind: .mission, project: nil, archived: false, limit: 9, before: nil).count == 1, "Agents' conversations stay out of the list")
+        #expect(await test.store.conversations(kind: nil, project: nil, archived: false, limit: 9, before: nil).map(\.kind) == [.mission], "Agents' conversations stay out of the list")
+        #expect(await test.store.conversations(kind: .part, project: nil, archived: true, limit: 9, before: nil).count == 3)
         #expect(await test.store.keys == [MissionEngine.key(mission.id)])
     }
 

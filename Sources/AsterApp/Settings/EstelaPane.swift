@@ -57,7 +57,7 @@ struct EstelaPane: View {
             }
         } header: { Text(L("Apps")) }
         Section {
-            Toggle(isOn: setting.binding(\.learns, or: true)) { Explained(L("Aprender lo que repites"), L("Guarda los pasos que salieron bien para hacerlos al instante la próxima vez.")) }
+            Toggle(isOn: setting.binding(\.learns, or: true)) { Explained(L("Aprender lo que repites"), L("Guarda los pasos que salieron bien para hacerlos al instante la próxima vez. También puedes guardar tú una tarea desde su barra, al terminar.")) }
             ForEach(recipes) { recipe in
                 HStack(spacing: Theme.Space.s) {
                     Explained(recipe.title, recipe.standing)

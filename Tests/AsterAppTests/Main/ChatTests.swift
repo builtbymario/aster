@@ -196,10 +196,18 @@ func eventually(_ condition: () -> Bool) async -> Bool {
     @Test func deletingCanBeUndone() async throws {
         let sample = PreviewData.long(4), core = await core(sample)
         core.delete(sample.report)
-        #expect(core.library.visible.isEmpty && core.notice?.undo == sample.report)
-        core.undoDeletion(sample.report)
+        #expect(core.library.visible.isEmpty && core.notice?.undo == .deletion(sample.report))
+        core.undo(.deletion(sample.report))
         #expect(core.library.visible.count == 1)
         #expect(try await core.services.store.conversation(sample.report) != nil)
+    }
+    @Test func archivingCanBeUndone() async throws {
+        let sample = PreviewData.long(4), core = await core(sample)
+        core.archive(sample.report)
+        #expect(await eventually { core.library.visible.isEmpty })
+        #expect(core.notice?.undo == .archive(sample.report))
+        core.undo(.archive(sample.report))
+        #expect(await eventually { core.library.visible.count == 1 } && core.notice == nil)
     }
     @Test func aQuestionCancelledCountsAsNo() async {
         let desk = ApprovalDesk()

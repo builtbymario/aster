@@ -10,7 +10,7 @@ struct EstelaModelTests {
     private nonisolated final class Engine: EstelaRunning {
         let calls = Broadcast<String>()
         let stream: AsyncStream<FlowEvent>, feed: AsyncStream<FlowEvent>.Continuation
-        init() { (stream, feed) = AsyncStream.makeStream(of: FlowEvent.self) }
+        init(refusal: AsterError? = nil) { self.refusal = refusal; (stream, feed) = AsyncStream.makeStream(of: FlowEvent.self) }
         func run(_ command: String, caller: ActionState) -> AsyncStream<FlowEvent> { calls.send("run " + command); return stream }
         func hear(partial text: String) async { calls.send("hear " + text) }
         func hear(final text: String) async -> AsyncStream<FlowEvent> { calls.send("final " + text); return stream }
@@ -19,6 +19,11 @@ struct EstelaModelTests {
         func answer(_ answer: FlowAnswer) { calls.send("answer") }
         func resume() { calls.send("resume") }
         func stop() { calls.send("stop") }
+        let refusal: AsterError?
+        func saveLastTask() async throws -> Recipe {
+            if let refusal { throw refusal }
+            return Recipe(pattern: "x", title: "x", steps: [])
+        }
     }
     private func model(_ engine: Engine = Engine(), allowed: Bool = true) -> EstelaModel { EstelaModel(engine: engine, voice: DemoVoice(), allowed: { allowed }, frontApp: { "Notas" }) }
     private func report(_ outcome: StepOutcome) -> FlowEvent { var time = StepTiming(); time.act = 40; time.verify = 44; return .stepFinished(StepReport(number: 1, step: .wait(.time(milliseconds: 1)), title: "Pulsar", outcome: outcome, timing: time)) }
@@ -53,6 +58,24 @@ struct EstelaModelTests {
         model.apply(.started(run: UUID(), command: "y")); model.apply(finished(.completed))
         guard case .finished(let next) = model.phase else { Issue.record("not finished"); return }
         #expect(!next.unconfirmed)
+    }
+    @Test(arguments: [nil, AsterError(.unsupported, "No se puede repetir.")])
+    func aTaskIsKeptOnceAndSaysWhatCameOfIt(_ refusal: AsterError?) async {
+        let model = model(Engine(refusal: refusal))
+        func outcome() -> EstelaModel.Outcome? { if case .finished(let outcome) = model.phase { outcome } else { nil } }
+        model.apply(.started(run: UUID(), command: "x")); model.apply(finished(.completed))
+        #expect(outcome()?.canBeKept == true)
+        model.keep()
+        #expect(await eventually { outcome()?.keeping != nil })
+        #expect(outcome()?.canBeKept == false)
+        if let refusal { #expect(outcome()?.keeping == refusal.localizedDescription) }
+    }
+    @Test func onlyWhatSurelyWorkedCanBeKept() {
+        typealias Outcome = EstelaModel.Outcome
+        #expect(Outcome(kind: .done, message: "", steps: 2).canBeKept)
+        #expect(!Outcome(kind: .done, message: "", steps: 2, unconfirmed: true).canBeKept)
+        #expect(!Outcome(kind: .done, message: "", steps: 2, learned: true).canBeKept, "It is already kept")
+        #expect(!Outcome(kind: .done, message: "").canBeKept && !Outcome(kind: .failed, message: "", steps: 2).canBeKept)
     }
     @Test(arguments: [(RunStatus.completed, EstelaModel.Outcome.Kind.done), (.stopped, .stopped), (.failed, .failed), (.waitingForUser, .failed)])
     func mapsHowItEnded(_ status: RunStatus, _ kind: EstelaModel.Outcome.Kind) {

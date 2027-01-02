@@ -175,7 +175,7 @@ extension MissionEngine {
         let exposed = try await store.conversation(id)?.exposed == true || inherited
         let now = clock.now()
         // Archived: it belongs to the mission's inspector, not to the list of conversations.
-        try await store.save(Conversation(id: conversation, kind: .mission, title: item.title, project: mission.project, created: now, updated: now, archived: true, exposed: exposed))
+        try await store.save(Conversation(id: conversation, kind: .part, title: item.title, project: mission.project, created: now, updated: now, archived: true, exposed: exposed))
         return ChatMessage(role: .user, text: MissionPrompts.brief(item, of: mission), date: now)
     }
 

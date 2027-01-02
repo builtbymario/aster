@@ -17,6 +17,10 @@ import Observation
         /// A step the app accepted without anything on screen confirming it.
         var unconfirmed = false
         var learned = false
+        /// What came of keeping it: that it is kept, or why it cannot be.
+        var keeping: String?
+        /// Something that worked and that the next time would need thinking again.
+        var canBeKept: Bool { kind == .done && steps > 0 && !unconfirmed && !learned && keeping == nil }
     }
     nonisolated enum Phase: Hashable, Sendable {
         case idle, listening, understanding
@@ -148,6 +152,16 @@ import Observation
     func answer(_ answer: FlowAnswer) { enter(.understanding); text = ""; engine.answer(answer) }
     func resume() { enter(.understanding); engine.resume() }
     func stop() { engine.stop() }
+    /// Keeps the task that has just ended, with its texts.
+    func keep() {
+        guard case .finished(let outcome) = phase, outcome.canBeKept else { return }
+        Task {
+            var result = outcome
+            do { _ = try await engine.saveLastTask(); result.keeping = L("Guardada en este Mac. Pídela con la misma frase.") } catch { result.keeping = error.localizedDescription }
+            // The person may have asked for something else meanwhile.
+            if phase == .finished(outcome) { phase = .finished(result) }
+        }
+    }
 
     /// `holding` lasts until the key goes up; otherwise a pause ends it.
     func listen(holding: Bool = false) {

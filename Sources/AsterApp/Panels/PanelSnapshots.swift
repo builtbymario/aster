@@ -43,6 +43,8 @@ enum PanelSnapshots {
         let ready = Responsibility(title: "Facturas sin pagar", brief: "Avísame si alguna factura lleva más de una semana sin pagar.", trigger: .schedule(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6], timeZone: "Europe/Madrid"), autonomy: .prepare)
         var all = [
             scene("menubar") { MenuBarPanel() },
+            scene("memories") { MemoriesSheet(store: core.services.store) },
+            scene("archive") { ArchiveSheet(core: core) },
             scene("responsibility-new") { ResponsibilitySheet(model: model, draft: ResponsibilityDraft()) },
             scene("responsibility-review") { ResponsibilitySheet(model: model, draft: ResponsibilityDraft(item: ready)) },
             scene("connect") { AddConnectionSheet(managed: ManagedPolicy()) },

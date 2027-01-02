@@ -13,6 +13,7 @@ struct PrivacyPane: View {
     @State private var busy = false
 
     var body: some View {
+        @Bindable var core = core
         let privacy = core.panels.privacy
         WithSetting(read: { await privacy.preferences() }, write: { try await privacy.save($0) }) { setting in
             PaneForm(problem: problem ?? setting.problem) {
@@ -24,6 +25,9 @@ struct PrivacyPane: View {
             }
         }
         .task { await load() }
+        .sheet(item: $core.kept) { list in
+            switch list { case .memories: MemoriesSheet(store: core.services.store); case .archive: ArchiveSheet(core: core) }
+        }
         .confirmationDialog(L("¿Borrar todo lo que Aster guarda en este Mac?"), isPresented: $deleting) {
             Button(L("Borrar todo"), role: .destructive) { perform { try await privacy.deleteEverything() } }
         } message: { Text(L("Se borran conversaciones, proyectos, encargos, recuerdos, ajustes y claves. No se puede deshacer. Si quieres conservar algo, exporta tus datos antes.")) }
@@ -78,6 +82,8 @@ struct PrivacyPane: View {
     }
     private var yours: some View {
         Section {
+            LabeledContent { Button(L("Revisar…")) { core.kept = .memories }.buttonStyle(.secondary).accessibilityLabel(L("Revisar lo que Aster recuerda")) } label: { Explained(L("Lo que Aster recuerda"), L("Lo que sabe de ti. Corrígelo o haz que lo olvide.")) }
+            LabeledContent { Button(L("Ver…")) { core.kept = .archive }.buttonStyle(.secondary).accessibilityLabel(L("Ver lo archivado")) } label: { Explained(L("Archivado"), L("Conversaciones y proyectos que has apartado.")) }
             LabeledContent { Button(L("Exportar…"), action: export).buttonStyle(.secondary).disabled(busy) } label: { Explained(L("Exportar mis datos"), L("Una carpeta con todo en formatos abiertos. Las claves no se incluyen.")) }
             LabeledContent { Button(L("Borrar todo…")) { deleting = true }.buttonStyle(.destructive).disabled(busy) } label: { Explained(L("Borrar todo"), L("Deja Aster como recién instalado.")) }
         }

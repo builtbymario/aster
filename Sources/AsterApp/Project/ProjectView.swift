@@ -32,7 +32,7 @@ struct ProjectView: View {
                 .navigationTitle(project.name)
                 .toolbar { ToolbarItem(placement: .primaryAction) { Button { core.newChat(project: id) } label: { Label(L("Chat nuevo aquí"), systemImage: "square.and.pencil") }.help(L("Chat nuevo aquí")) } }
             } else if core.library.loaded, model != nil {
-                EmptyState(symbol: "folder", title: L("Este proyecto ya no está"), message: L("Puede que lo hayas archivado."), action: (L("Ir a Hoy"), { core.destination = .today }))
+                EmptyState(symbol: "folder", title: L("Este proyecto ya no está"), message: L("Puede que lo hayas archivado."), action: (L("Ver lo archivado"), { core.open(.archive) }))
             } else {
                 // Without any view in the group, the task below would never start.
                 Color.clear

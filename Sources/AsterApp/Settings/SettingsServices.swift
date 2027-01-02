@@ -79,6 +79,8 @@ nonisolated protocol EstelaRunning: Sendable {
     func answer(_ answer: FlowAnswer)
     func resume()
     func stop()
+    /// Keeps the last task that worked, to repeat it with the same words.
+    func saveLastTask() async throws -> Recipe
 }
 extension FlowEngine: EstelaRunning {}
 

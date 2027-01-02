@@ -116,12 +116,16 @@ struct EstelaBarView: View {
             if outcome.kind == .failed, !model.order.isEmpty {
                 Button(L("Cambiar la orden")) { model.fill(model.order) }.buttonStyle(.secondary)
                 Button(L("Reintentar")) { model.retry() }.buttonStyle(.primary)
-            } else { Button(L("Otra cosa")) { model.reset() }.buttonStyle(.secondary) }
+            } else {
+                if outcome.canBeKept { IconButton(L("Guardar para repetirla, con los textos que ha escrito"), symbol: "bookmark") { model.keep() } }
+                Button(L("Otra cosa")) { model.reset() }.buttonStyle(.secondary)
+            }
             IconButton(L("Cerrar"), symbol: "xmark") { model.close() }
         }
     }
     /// "3 pasos en 1,2 s · Lo haré al instante la próxima vez"
     static func detail(_ outcome: EstelaModel.Outcome) -> String {
+        if let keeping = outcome.keeping { return keeping }
         var parts: [String] = []
         let time = PanelFormat.fine(milliseconds: outcome.milliseconds)
         if outcome.steps == 1 { parts.append(LF("1 paso en %@", time)) } else if outcome.steps > 1 { parts.append(LF("%@ pasos en %@", "\(outcome.steps)", time)) }

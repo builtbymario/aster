@@ -75,6 +75,7 @@ nonisolated final class DemoEstela: EstelaRunning {
     func answer(_ answer: FlowAnswer) {}
     func resume() {}
     func stop() {}
+    func saveLastTask() async throws -> Recipe { Recipe(pattern: "crea una nota", title: "Crear una nota", steps: []) }
 }
 actor DemoEstelaSettings: EstelaConfiguring {
     private var chosen = EstelaPreferences()
