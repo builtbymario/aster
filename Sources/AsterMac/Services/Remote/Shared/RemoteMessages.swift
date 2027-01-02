@@ -64,7 +64,7 @@ struct RemoteLedger: Codable, Sendable {
         try command.validate(now: now)
         receipts.removeAll { now.timeIntervalSince($0.date) > 86_400 }
         guard receipts.count < 5_000 else { throw RemoteError("Se ha alcanzado el límite de órdenes del día.") }
-        receipts.append(.init(id: command.id, status: RemoteReceipt.Status.received, message: "Recibida. Si la conexión se interrumpe, comprueba su resultado antes de repetirla.", date: now))
+        receipts.append(.init(id: command.id, status: RemoteReceipt.Status.received, message: L("Recibida. Si la conexión se interrumpe, comprueba su resultado antes de repetirla."), date: now))
         return nil
     }
     mutating func finish(_ receipt: RemoteReceipt) { if let index = receipts.firstIndex(where: { $0.id == receipt.id }) { receipts[index] = receipt } }

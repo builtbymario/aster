@@ -107,16 +107,16 @@ actor DemoConnections: ConnectionManaging {
     private var background: Set<String> = []
     func signIn(plan: String) {}
     func setBackground(_ isAllowed: Bool, connection id: String) { if isAllowed { background.insert(id) } else { background.remove(id) } }
-    nonisolated static let sample = PlanEntry(id: "copilot", name: "GitHub Copilot", plan: "Plan de GitHub Copilot", status: .installed, note: "Usa tu plan de Copilot con su programa oficial. GitHub ofrece esta conexión en vista previa.", action: .connect,
+    nonisolated static let sample = PlanEntry(id: "copilot", name: "GitHub Copilot", plan: L("Plan de GitHub Copilot"), status: .installed, note: L("Usa tu plan de Copilot con su programa oficial. GitHub ofrece esta conexión en vista previa."), action: .connect,
                                               policy: URL(string: "https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server"))
-    nonisolated static let forbidden = PlanEntry(id: "claude-plan", name: "Claude", plan: "Claude Pro, Max o Team", status: .notAllowed, note: "Anthropic no permite que otras apps usen la sesión de Claude ni la cuota de sus planes. La alternativa es una clave de API.", action: .useInstead(preset: "anthropic"),
+    nonisolated static let forbidden = PlanEntry(id: "claude-plan", name: "Claude", plan: L("Claude Pro, Max, Ultra, Team o Enterprise"), status: .notAllowed, note: L("Anthropic no permite que otras apps usen la sesión de Claude ni la cuota de sus planes. La alternativa es una clave de API: Max, Ultra y Team incluyen cada mes crédito para la API, que se activa en Ajustes › Facturación de claude.ai."), action: .useInstead(preset: "anthropic"),
                                                  policy: URL(string: "https://code.claude.com/docs/en/legal-and-compliance"))
     func plans() -> [PlanEntry] {
-        [PlanEntry(id: "codex", name: "Codex", plan: "Plan de ChatGPT", status: .ready, note: "Usa tu plan de ChatGPT con el Codex instalado en este Mac, y muestra lo que queda de cada límite.", account: "Plus", connection: "codex", allowsBackground: background.contains("codex")),
-         Self.sample, PlanEntry(id: "chatgpt", name: "ChatGPT", plan: "Plan de ChatGPT", status: .needsSignIn, note: "Entra con tu cuenta de ChatGPT y Aster usa tu plan.", action: .connect),
-         PlanEntry(id: "grok-build", name: "Grok", plan: "SuperGrok o X Premium", status: .needsSignIn, note: "Usa tu plan de Grok con su programa oficial.", action: .terminal("grok login")),
-         PlanEntry(id: "mistral-vibe", name: "Mistral Vibe", plan: "Mistral Pro, Max o Team", status: .needsInstall, note: "Usa tu plan de Mistral con su programa oficial.", action: URL(string: "https://mistral.ai/vibe").map(PlanEntry.Action.install)),
-         PlanEntry(id: "kimi-code", name: "Kimi Code", plan: "Plan de Kimi", status: .needsKey, note: "Con una clave de tu plan.", action: .addKey(preset: "kimi-code")), Self.forbidden]
+        [PlanEntry(id: "codex", name: "Codex", plan: L("Plan de ChatGPT"), status: .ready, note: L("Usa tu plan de ChatGPT con el Codex instalado en este Mac, y muestra lo que queda de cada límite."), account: "Plus", connection: "codex", allowsBackground: background.contains("codex")),
+         Self.sample, PlanEntry(id: "chatgpt", name: "ChatGPT", plan: L("Plan de ChatGPT"), status: .needsSignIn, note: L("Usa tu plan de ChatGPT. Los límites son los de tu plan y se comparten con el resto de apps."), action: .connect),
+         PlanEntry(id: "grok-build", name: "Grok", plan: L("SuperGrok o X Premium"), status: .needsSignIn, note: L("Usa tu plan de Grok con su programa oficial."), action: .terminal("grok login")),
+         PlanEntry(id: "mistral-vibe", name: "Mistral Vibe", plan: L("Mistral Pro, Max o Team"), status: .needsInstall, note: L("Usa tu plan de Mistral con su programa oficial. Su equipo acepta este uso, aunque sus condiciones no lo mencionan. Una clave de API gastaría otro cupo."), action: URL(string: "https://mistral.ai/vibe").map(PlanEntry.Action.install)),
+         PlanEntry(id: "kimi-code", name: "Kimi Code", plan: L("Plan de Kimi"), status: .needsKey, note: L("Gasta tu plan Kimi Code con una clave del plan."), action: .addKey(preset: "kimi-code")), Self.forbidden]
     }
     func tiers() -> [ModelTier: ModelRef] { fixed }
     func choose(_ ref: ModelRef?, for tier: ModelTier) { fixed[tier] = ref }

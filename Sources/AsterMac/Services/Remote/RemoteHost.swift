@@ -234,7 +234,7 @@ public actor RemoteHost {
         guard session?.updates.isEmpty == true else { return }
         let (ticks, tick) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         let changes = store.changes(), questions = approvals.changes(), pause = pause
-        session?.awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Aster está conectado con tu iPhone")
+        session?.awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: L("Aster está conectado con tu iPhone"))
         session?.updates = [
             Task { [weak self] in
                 for await change in changes {
