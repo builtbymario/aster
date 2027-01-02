@@ -37,6 +37,17 @@ public struct Mission: Sendable, Codable, Hashable, Identifiable {
 
     public var spent: MissionSpend { items.reduce(overhead) { $0 + $1.spent } }
     public func item(_ id: UUID) -> MissionItem? { items.first { $0.id == id } }
+    /// The parts that somebody already worked on, also those that wait to go on after a pause or a failure.
+    var begun: [MissionItem] { items.filter { $0.state != .pending || $0.conversation != nil } }
+    /// Changes the parts of the plan. What the ones that leave had spent still counts. Returns the
+    /// conversations nobody needs any more.
+    mutating func setItems(_ new: [MissionItem]) -> [UUID] {
+        let conversations = Set(new.compactMap(\.conversation)), ids = Set(new.map(\.id))
+        overhead = items.reduce(overhead) { ids.contains($1.id) ? $0 : $0 + $1.spent }
+        let orphans = items.compactMap(\.conversation).filter { !conversations.contains($0) }
+        items = new
+        return orphans
+    }
     /// The person's own words: the only ones that count as asking for an action.
     var request: String { ([goal] + notes).joined(separator: "\n") }
 }
@@ -84,6 +95,10 @@ public struct MissionItem: Sendable, Codable, Hashable, Identifiable {
     public init(id: UUID = UUID(), title: String, brief: String, dependencies: [UUID] = [], tier: ModelTier = .balanced, tools: Set<String>? = nil, expected: String = "", check: String = "") {
         self.id = id; self.title = title; self.brief = brief; self.dependencies = dependencies; self.tier = tier; self.tools = tools
         self.expected = expected; self.check = check; state = .pending; spent = MissionSpend()
+    }
+    /// What the person can change in the plan is the same in both.
+    func asksTheSame(as other: MissionItem) -> Bool {
+        title == other.title && brief == other.brief && dependencies == other.dependencies && tier == other.tier && tools == other.tools && expected == other.expected && check == other.check
     }
 }
 

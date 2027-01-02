@@ -240,6 +240,39 @@ private func team(_ plan: String = plan(), _ script: @escaping @Sendable (String
         #expect(models.requests.count { part($0) == "a" } == 1, "What was done is not done again")
     }
 
+    @Test func changingThePlanKeepsWhatWasBegunAndWhatItCost() async throws {
+        let hold = ScriptedGate(), slow = Locked(true)
+        let models = team { part, _ in part == "b" && slow.current ? [.event(.text("Voy por la mitad")), .wait(hold)] : result(part) }
+        let test = ScriptedMission(models)
+        let started = try await test.engine.create(goal: "Compara hoteles", start: true)
+        _ = try await test.until(started.id) { $0.items.first?.state == .done }
+        try await test.engine.pause(started.id)
+        let paused = try #require(try await test.engine.mission(started.id))
+        var items = paused.items
+        items[2].brief += " Con precios."
+        try await test.engine.edit(started.id, items: items)
+        let same = try #require(try await test.engine.mission(started.id))
+        #expect(same.items[1].conversation == paused.items[1].conversation && same.items[1].conversation != nil && same.spent == paused.spent)
+        items[1].brief += " Solo en el centro."
+        try await test.engine.edit(started.id, items: items)
+        let changed = try #require(try await test.engine.mission(started.id))
+        #expect(changed.items[1].conversation == nil && changed.spent == paused.spent, "A part with other work starts again")
+        slow.withLock { $0 = false }
+        try await test.engine.start(started.id)
+        #expect(await test.engine.settled(started.id)?.status == .completed)
+    }
+
+    @Test func aPartThatWaitsToGoOnIsNotReplacedByANewPlan() throws {
+        var waiting = MissionItem(title: "a", brief: "a"), fresh = MissionItem(title: "b", brief: "b")
+        waiting.conversation = UUID(); waiting.spent = MissionSpend(usage: TokenUsage(input: 90, output: 10), cost: 0.5)
+        fresh.dependencies = [waiting.id]
+        var mission = Mission(id: UUID(), goal: "g", project: nil, status: .running, single: false, items: [waiting, fresh], budget: MissionBudget(), notes: [], route: nil, webSearch: true, notice: nil,
+                              overhead: MissionSpend(), created: .now, ended: nil, goalMessage: UUID())
+        #expect(mission.begun == [waiting])
+        #expect(mission.setItems(mission.begun).isEmpty && mission.items == [waiting])
+        #expect(mission.setItems([fresh]) == [waiting.conversation] && mission.spent.cost == 0.5)
+    }
+
     @Test func aMissionSurvivesQuitting() async throws {
         let store = MemoryWorkspace(), begun = ScriptedGate(), never = ScriptedGate()
         let first = ScriptedMission(team { part, _ in part == "b" ? [.perform { begun.open() }, .wait(never)] : result(part) }, store: store)

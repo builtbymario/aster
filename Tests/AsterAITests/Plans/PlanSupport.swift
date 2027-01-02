@@ -1,5 +1,8 @@
 import AsterKit
 import Foundation
+#if canImport(Glibc)
+import Glibc
+#endif
 @testable import AsterAI
 
 /// Time that never passes: only a cancellation ends a wait.
@@ -44,8 +47,26 @@ final class ProgramFolder: Sendable {
         let file = url.appendingPathComponent("bin/" + name)
         try Data(("#!/bin/sh\n" + script).utf8).write(to: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        #if canImport(Glibc)
+        try waitUntilNobodyWrites(file.path)
+        #endif
         return file.path
     }
+    #if canImport(Glibc)
+    /// Linux does not run a file that somebody has open for writing, and a process that another test was
+    /// starting while we wrote keeps our descriptor for an instant. A read lease is only given without writers.
+    private func waitUntilNobodyWrites(_ path: String) throws {
+        let file = open(path, O_RDONLY | O_CLOEXEC)
+        guard file >= 0 else { throw AsterError(.storage, "cannot read " + path) }
+        defer { close(file) }
+        let setLease: Int32 = 1024 // F_SETLEASE, which Glibc does not show to Swift.
+        while fcntl(file, setLease, Int32(F_RDLCK)) != 0 {
+            guard errno == EAGAIN else { throw AsterError(.storage, "no lease for \(path): \(errno)") }
+            usleep(200)
+        }
+        _ = fcntl(file, setLease, Int32(F_UNLCK))
+    }
+    #endif
     /// What a program wrote with `echo … >> "$HOME/log"`.
     var log: [String] { ((try? String(contentsOf: url.appendingPathComponent("log"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
     var environment: [String: String] { ["HOME": url.path, "PATH": url.path + "/bin:/usr/bin:/bin", "SECRET_KEY": "no"] }

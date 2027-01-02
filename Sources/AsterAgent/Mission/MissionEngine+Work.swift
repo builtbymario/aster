@@ -34,11 +34,11 @@ extension MissionEngine {
         guard let mission = lives[id]?.mission, lives[id]?.replanning == false else { return }
         lives[id]?.replanning = true
         defer { lives[id]?.replanning = false }
-        let settled = mission.items.filter { $0.state != .pending }
-        guard let (items, _, answer) = try? await draft(mission, settled: settled) else { return }
+        guard let (items, _, answer) = try? await draft(mission, settled: mission.begun) else { return }
         charge(id, answer)
         guard var fresh = lives[id]?.mission, !items.isEmpty, fresh.status == mission.status else { return await save(id) }
-        fresh.items = fresh.items.filter { $0.state != .pending } + items
+        // A part may have failed for a moment while the planner was thinking: it is waiting, not new, and others count on it.
+        _ = fresh.setItems(fresh.begun + items)
         fresh.single = false
         lives[id]?.mission = fresh
         await save(id)

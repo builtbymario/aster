@@ -93,21 +93,29 @@ public actor MissionEngine {
         return mission
     }
 
-    /// Replaces the parts that have not started. The others stay as they are.
+    /// Replaces the parts that have not started. The others stay as they are, and one that was cut keeps
+    /// what it has unless its work changes.
     public func edit(_ id: UUID, items: [MissionItem]) async throws {
         var live = try await load(id)
         guard live.mission.status == .planned || live.mission.status == .paused else { throw AsterError(.invalidInput, L("Pausa la misión para cambiar su plan.")) }
         let fixed = live.mission.items.filter { $0.state != .pending }, fixedIDs = Set(fixed.map(\.id))
-        let plan = fixed + items.filter { !fixedIDs.contains($0.id) }.map {
-            MissionItem(id: $0.id, title: $0.title, brief: $0.brief, dependencies: $0.dependencies, tier: $0.tier, tools: $0.tools, expected: $0.expected, check: $0.check)
+        let plan = fixed + items.filter { !fixedIDs.contains($0.id) }.map { item in
+            guard var old = live.mission.item(item.id) else {
+                return MissionItem(id: item.id, title: item.title, brief: item.brief, dependencies: item.dependencies, tier: item.tier, tools: item.tools, expected: item.expected, check: item.check)
+            }
+            if old.asksTheSame(as: item) { return old }
+            old.title = item.title; old.brief = item.brief; old.dependencies = item.dependencies; old.tier = item.tier; old.tools = item.tools; old.expected = item.expected; old.check = item.check
+            old.restart()
+            return old
         }
         guard !plan.isEmpty, MissionGraph.problems(plan, maximum: .max).isEmpty else {
             throw AsterError(.invalidInput, L("El plan no se puede ejecutar: revisa que cada parte tenga título y encargo y que no se esperen en círculo."))
         }
-        live.mission.items = plan
+        let orphans = live.mission.setItems(plan)
         live.mission.single = false
         lives[id] = live
         await save(id)
+        for conversation in orphans { try await store.deleteConversation(conversation) }
     }
 
     public func setBudget(_ id: UUID, _ budget: MissionBudget) async throws {
