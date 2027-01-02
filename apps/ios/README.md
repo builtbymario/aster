@@ -15,7 +15,7 @@ Abre `Aster.xcodeproj` en Xcode 26 y elige el simulador. Para un iPhone de verda
 1. Instala el [relay](../../services/relay) y escribe su dirección en el Mac, en Ajustes › iPhone.
 2. Pulsa «Conectar un iPhone» y escanea el código con esta app.
 
-El código lleva la clave de cifrado. Trátalo como una contraseña: quien lo escanee antes que tú queda enlazado. En el Mac puedes desconectarlo cuando quieras, y el código deja de servir.
+El código lleva la clave de cifrado. Trátalo como una contraseña: quien lo tenga puede entrar. En el Mac puedes desconectarlo cuando quieras, y el código deja de servir.
 
 ## Cómo está hecho
 
