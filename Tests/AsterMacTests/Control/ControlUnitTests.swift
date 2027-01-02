@@ -48,6 +48,22 @@ private final class PretendApp {
     }
 }
 
+@Suite struct PendingNotificationsTests {
+    @Test func aBusyAppIsAskedAgainUntilItConfirmsThemAll() {
+        var pending = PendingNotifications(names: ["AXCreated", "AXMenuOpened", "AXMenuClosed"]), asked: [String] = []
+        pending.ask { asked.append($0); return .cannotComplete }
+        // One silence is enough to know that it is busy.
+        #expect(asked == ["AXCreated"]); #expect(Set(pending.names) == ["AXCreated", "AXMenuOpened", "AXMenuClosed"])
+        pending.ask { asked.append($0); return .success }
+        #expect(pending.names.isEmpty); #expect(asked.count == 4)
+    }
+    @Test func aNotificationThatTheAppDoesNotHaveDoesNotHoldTheOthers() {
+        var pending = PendingNotifications(names: ["AXSheetCreated", "AXMenuOpened"])
+        pending.ask { $0 == "AXSheetCreated" ? .notificationUnsupported : .success }
+        #expect(pending.names.isEmpty)
+    }
+}
+
 @Suite struct WindowTreeTests {
     private let app = PretendApp()
 

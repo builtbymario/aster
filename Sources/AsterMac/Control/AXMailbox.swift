@@ -47,6 +47,20 @@ final class AXMailbox: Sendable {
     func stopExpecting(_ shot: OneShot<AXError>) { state.withLock { $0.openings.removeAll { $0 === shot } } }
 }
 
+/// The notifications still to be confirmed by an app. One that is opening is too busy to confirm them,
+/// and a notification that was never confirmed never arrives: a menu would open without anybody knowing.
+struct PendingNotifications {
+    private(set) var names: [String]
+    /// Stops at the first silence, because each one holds the accessibility thread for a quarter of a
+    /// second. A notification that the app does not have is not asked for again.
+    mutating func ask(_ add: (String) -> AXError) {
+        while let name = names.first {
+            names.removeFirst()
+            guard add(name) != .cannotComplete else { return names.append(name) }
+        }
+    }
+}
+
 /// The notifications of one app, delivered to the mailbox. Created and ended on the accessibility thread.
 final class AXWatch {
     private final class Context { let mailbox: AXMailbox, pid: pid_t; init(_ mailbox: AXMailbox, _ pid: pid_t) { self.mailbox = mailbox; self.pid = pid } }
@@ -57,8 +71,7 @@ final class AXWatch {
     private let observer: AXObserver
     private let app: AXElement
     private let context: Unmanaged<Context>
-    /// Notifications that a busy app did not answer about. Without them it would change in silence.
-    private(set) var pending = AXWatch.names
+    private(set) var pending = PendingNotifications(names: AXWatch.names)
 
     init?(pid: pid_t, app: AXElement, mailbox: AXMailbox) {
         var created: AXObserver?
@@ -73,14 +86,7 @@ final class AXWatch {
         let source = AXObserverGetRunLoopSource(created)
         for mode in [CFRunLoopMode.defaultMode, RunLoopExecutor.observerMode] { CFRunLoopAddSource(CFRunLoopGetCurrent(), source, mode) }
     }
-    /// Asks for what is still pending; a notification that the app does not have is not asked for again.
-    /// It stops at the first silence, because each one holds the accessibility thread for a quarter of a second.
-    func register() {
-        while let name = pending.first {
-            pending.removeFirst()
-            guard AXObserverAddNotification(observer, app.raw, name as CFString, context.toOpaque()) != .cannotComplete else { return pending.append(name) }
-        }
-    }
+    func register() { pending.ask { AXObserverAddNotification(observer, app.raw, $0 as CFString, context.toOpaque()) } }
     func end() {
         CFRunLoopSourceInvalidate(AXObserverGetRunLoopSource(observer))
         let held = context.takeUnretainedValue()

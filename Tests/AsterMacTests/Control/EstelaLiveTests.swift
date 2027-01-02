@@ -301,12 +301,25 @@ struct EstelaLive {
         for round in 0..<8 {
             _ = try await NSWorkspace.shared.open([page], withApplicationAt: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: .init())
             func node(_ name: String, _ test: @escaping @Sendable (UINode) -> Bool) async throws -> UINode { try await Live.until(name, limit: .seconds(30)) { try await desktop.snapshot(of: nil, options: .init()).nodes.first(where: test) } }
+            // What Safari leaves unconfirmed while it opens, when the driver looks at it for the first time.
+            let opening = ContinuousClock.now, silence = Live.Notes()
+            let listening = Task.detached {
+                var last = 0
+                while !Task.isCancelled {
+                    if let app = await Live.desktop.frontmost(), app.bundleID == "com.apple.Safari" {
+                        let names = await Live.desktop.reader.unheard(pid: app.pid)
+                        if names.count != last { silence.add("+\(Int((ContinuousClock.now - opening).milliseconds)) ms: \(names.count) unconfirmed\(names.contains("AXMenuOpened") ? ", AXMenuOpened too" : "")"); last = names.count }
+                    }
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            defer { listening.cancel() }
             let email = try await node("Correo") { $0.role.isInteractive && $0.label.contains("Correo") }, list = try await node("Talla") { $0.role == .popUp }
             try await desktop.perform(.focus(email.id)); try await desktop.perform(.setValue(email.id, "x\(round)@ejemplo.es"))
             let start = ContinuousClock.now
             let (error, story) = await Live.watchingWindows { try await desktop.perform(.setValue(list.id, "Grande")); times.append((ContinuousClock.now - start).milliseconds) }
             let value = try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.role == .popUp }?.value ?? "-"
-            print("FACT list after email, round \(round): \(error.map { "FAILED \($0)" } ?? "chosen") value «\(value)» unheard", await desktop.reader.unheard(pid: await desktop.frontmost()?.pid ?? 0), story)
+            print("FACT list after email, round \(round): \(error.map { "FAILED \($0)" } ?? "chosen") value «\(value)»", story, "notifications:", silence.take())
             if error != nil || value != "Grande" { failures += 1; await Live.showFailure("lista-\(round)") }
             for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari") { app.forceTerminate() }
             try await Live.close("Safari", "com.apple.Safari")
