@@ -26,7 +26,7 @@ struct ModelPicker: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(menu.tiers, id: \.self) { tier in
-                            row(.automatic(tier), menu) { TierRow(tier: tier, selected: composer.currentRoute == .automatic(tier)) }
+                            row(.automatic(tier), menu) { TierRow(tier: tier, now: core.models.automatic[tier], selected: composer.currentRoute == .automatic(tier)) }
                         }
                         if !menu.favourites.isEmpty {
                             GroupHeader(title: L("Favoritos"))
@@ -54,6 +54,7 @@ struct ModelPicker: View {
         }
         .font(Theme.body).frame(width: 380, height: 460)
         .onAppear { searching = true }
+        .task(id: core.models.connections) { await core.models.findAutomatic(core.services.router) }
         .onKeyPress(.downArrow) { move(1, menu); return .handled }
         .onKeyPress(.upArrow) { move(-1, menu); return .handled }
         .onChange(of: query) { highlighted = nil }
@@ -85,18 +86,22 @@ struct ModelPicker: View {
 }
 
 private struct TierRow: View {
-    var tier: ModelTier, selected: Bool
+    @Environment(AppCore.self) private var core
+    var tier: ModelTier
+    /// The model that would answer now.
+    var now: ModelShelf.Automatic?
+    var selected: Bool
     var body: some View {
         HStack(spacing: Theme.Space.s) {
             Image(systemName: tier.symbol).foregroundStyle(Theme.inkSoft).frame(width: 20)
             VStack(alignment: .leading, spacing: 1) {
                 Text(tier.name).foregroundStyle(Theme.ink)
-                Text(tier.detail).font(Theme.caption).foregroundStyle(Theme.inkSoft).lineLimit(1)
+                Text([now.map { core.models.name($0.ref) }, tier.detail].compactMap(\.self).joined(separator: " · ")).font(Theme.caption).foregroundStyle(Theme.inkSoft).lineLimit(1)
             }
             Spacer(minLength: 0)
             if selected { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
         }
-        .frame(height: 44).accessibilityElement(children: .combine).accessibilityAddTraits(selected ? .isSelected : [])
+        .frame(height: 44).help(now?.reason ?? "").accessibilityElement(children: .combine).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

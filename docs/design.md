@@ -87,7 +87,7 @@ Compositor: campo que crece hasta 8 líneas; debajo, en una sola fila: adjuntar 
 Un chat con inspector: el plan como lista (hecho, en curso, pendiente, con quién lo hace), coste y archivos creados. Botones: «Pausar», «Parar».
 
 ### Selector de modelo
-Popover con búsqueda. Arriba, automático: Rápido, Equilibrado, Profundo, Solo en este Mac. Debajo, por conexión, todos los modelos en vivo: nombre, contexto, precio por millón o «incluido en tu plan», y lo que queda de la cuota. Favoritos con estrella.
+Popover con búsqueda. Arriba, automático: Rápido, Equilibrado, Profundo, Solo en este Mac, cada uno con el modelo que contestaría ahora y por qué. Debajo, por conexión, todos los modelos en vivo: nombre, contexto, precio por millón o «incluido en tu plan», y lo que queda de la cuota. Favoritos con estrella.
 
 ### Encargos
 Lista a la izquierda, detalle a la derecha: qué cuida, cuándo mira, hasta dónde puede llegar (cuatro niveles con una frase cada uno), modelo, notas de Lumi e historial. Crear: una frase en lenguaje normal y Lumi rellena el resto para revisar.
@@ -96,7 +96,7 @@ Lista a la izquierda, detalle a la derecha: qué cuida, cuándo mira, hasta dón
 Tres pestañas: **Registro** (qué se hizo, paso a paso, con tiempos), **Uso** (gasto y tokens por día, modelo y proyecto; cuotas) y **Auditoría** (cadena verificada, exportar).
 
 ### Ajustes
-Ventana de ajustes con lista: General · Modelos y planes · Lumi · Estela · Voz · Privacidad y permisos · Conectores · iPhone · Empresa. Lo que fija la empresa aparece bloqueado con «Lo gestiona {organización}».
+Ventana de ajustes con lista: General · Modelos y planes · Lumi · Estela · Voz · Privacidad y permisos · Conectores · iPhone · Empresa. Lo que fija la empresa aparece bloqueado con «Lo gestiona {organización}». En Privacidad están lo que Aster recuerda (corregir y olvidar) y lo archivado (recuperar y eliminar). Archivar y eliminar se pueden deshacer desde el aviso.
 
 ### Barra de Estela
 Panel flotante de 560 pt centrado en el tercio inferior, material del sistema, radio 16. Reposo: campo y micrófono. En acción: paso actual, app, tiempo y «Parar». Se pliega a una píldora mientras trabaja. En pantalla, un anillo de 2 pt de acento sobre el control que va a tocar, con su nombre; nada más.

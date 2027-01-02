@@ -23,6 +23,8 @@ nonisolated protocol ModelDirectory: Sendable {
     func connections() async -> [ModelConnection]
     /// Asks every connection again.
     func refresh() async
+    /// Why an automatic choice takes that model, in one sentence.
+    func reason(for ref: ModelRef, tier: ModelTier) async -> String?
     func changes() -> AsyncStream<Void>
 }
 

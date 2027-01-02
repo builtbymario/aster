@@ -7,6 +7,9 @@ import Observation
     private(set) var connections: [ModelConnection] = []
     private(set) var loaded = false
     private(set) var refreshing = false
+    /// What each automatic choice would use now.
+    private(set) var automatic: [ModelTier: Automatic] = [:]
+    nonisolated struct Automatic: Equatable, Sendable { var ref: ModelRef; var reason: String? }
     @ObservationIgnored private let directory: any ModelDirectory
     init(directory: any ModelDirectory) { self.directory = directory }
 
@@ -21,6 +24,15 @@ import Observation
         refreshing = true; defer { refreshing = false }
         await directory.refresh()
         connections = await directory.connections()
+    }
+    /// The router decides: it also knows the rules of the company and the plans that have run out.
+    func findAutomatic(_ router: any ModelRouting) async {
+        for tier in ModelTier.allCases {
+            let ref = try? await router.resolve(.automatic(tier))
+            var found: Automatic?
+            if let ref { found = Automatic(ref: ref, reason: await directory.reason(for: ref, tier: tier)) }
+            if automatic[tier] != found { automatic[tier] = found }
+        }
     }
     /// The connection whose plan the next message uses, when it has something to say about it. The router
     /// is asked about an automatic choice only if such a connection exists.

@@ -18,6 +18,7 @@ nonisolated struct LiveModels: ModelDirectory {
         await catalog.refresh(force: true)
         for listing in await catalog.all() { _ = try? await router.refreshQuota(listing.id) }
     }
+    func reason(for ref: ModelRef, tier: ModelTier) async -> String? { await catalog.picks(for: tier).first { $0.ref == ref }?.reason }
     func changes() -> AsyncStream<Void> {
         let models = catalog.changes(), quotas = router.quotaChanges()
         return AsyncStream { feed in

@@ -32,6 +32,7 @@ actor PreviewSecrets: SecretStore {
 nonisolated struct PreviewModels: ModelDirectory {
     func connections() async -> [ModelConnection] { PreviewData.connections }
     func refresh() async {}
+    func reason(for ref: ModelRef, tier: ModelTier) async -> String? { tier.detail }
     func changes() -> AsyncStream<Void> { AsyncStream { _ in } }
 }
 nonisolated struct PreviewAgenda: AgendaProviding {

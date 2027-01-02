@@ -8,6 +8,7 @@ import Testing
         var vendors: [String]
         func connections() async -> [ModelConnection] { vendors.map { ModelConnection(id: $0 + "-1", name: $0, vendor: $0, kind: .plan) } }
         func refresh() async {}
+        func reason(for ref: ModelRef, tier: ModelTier) async -> String? { ref.provider + " " + tier.rawValue }
         func changes() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
     }
     private nonisolated struct Router: ModelRouting {
@@ -25,6 +26,15 @@ import Testing
         return await shelf.plan(for: route, router: Router(provider: automatic))?.usagePage?.absoluteString
     }
 
+    @Test func theAutomaticChoicesSayWhatTheyWouldUse() async {
+        let shelf = ModelShelf(directory: Directory(vendors: ["openai"]))
+        await shelf.findAutomatic(Router(provider: "openai-1"))
+        #expect(shelf.automatic.count == ModelTier.allCases.count)
+        #expect(shelf.automatic[.fast] == .init(ref: .init(provider: "openai-1", model: "m"), reason: "openai-1 fast"))
+        // Without anything that can answer, it says nothing rather than something old.
+        await shelf.findAutomatic(Router(provider: ""))
+        #expect(shelf.automatic.isEmpty)
+    }
     /// Only a ChatGPT plan is announced: not OpenAI with a key, nor an automatic choice nobody knows yet.
     @Test func onlyTheChatGPTPlanIsAnnounced() async {
         let usage = "https://chatgpt.com/settings/usage"
