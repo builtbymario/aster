@@ -111,6 +111,7 @@ prepare() {
 
 stage tests tests
 stage hub scripts/ci/hub-live.sh
+stage relay scripts/ci/relay-live.sh
 stage build env CONFIGURATION="${CONFIGURATION:-release}" scripts/mac/build-app.sh
 if [ -d dist/Aster.app ]; then
   # Only on a runner: on somebody's Mac it would change their keychain and their Dock.

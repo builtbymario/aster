@@ -107,15 +107,17 @@ private actor Relay {
         let store = ShelfStore(), relay = Relay(), desk = Desk(), secrets = Pockets(), allowed = Protected(true)
         let folder = FileManager.default.temporaryDirectory.appending(path: "aster-remote-" + UUID().uuidString)
         let agent: EchoAgent, host: RemoteHost
-        init() {
-            let approvals = RemoteApprovals(desk)
+        let dial: RemoteConnection.Dial
+        init(dial: RemoteConnection.Dial? = nil) {
+            let approvals = RemoteApprovals(desk), dial = dial ?? relay.dial
+            self.dial = dial
             agent = EchoAgent(store: store, approvals: approvals)
-            host = RemoteHost(store: store, agent: agent, approvals: approvals, secrets: secrets, folder: folder, isAllowed: { [allowed] in allowed.withLock { $0 } }, isReady: { true }, dial: relay.dial, pause: RemoteHostTests.never)
+            host = RemoteHost(store: store, agent: agent, approvals: approvals, secrets: secrets, folder: folder, isAllowed: { [allowed] in allowed.withLock { $0 } }, isReady: { true }, dial: dial, pause: RemoteHostTests.never)
         }
         func phone() async throws -> Phone {
             let pairing: RemotePairing
             if let existing = try await host.pairing() { pairing = existing } else { pairing = try await host.pair(relay: "wss://relay.example", name: "Mac") }
-            let connection = RemoteConnection(pairing: pairing, role: .phone, dial: relay.dial, pause: RemoteHostTests.never)
+            let connection = RemoteConnection(pairing: pairing, role: .phone, dial: dial, pause: RemoteHostTests.never)
             await connection.start()
             return Phone(connection: connection)
         }
@@ -160,6 +162,21 @@ private actor Relay {
         #expect(try await phone.wait(.receipt, RemoteReceipt.self, skipping: 1).missionID == receipt.missionID)
         #expect(await world.store.conversations(kind: nil, project: nil, archived: false, limit: 10, before: nil).count == 1)
         #expect(await world.relay.traffic.allSatisfy { $0.range(of: Data("Hola".utf8)) == nil })
+        await world.host.halt()
+    }
+    /// The same through the real relay, with real sockets. scripts/ci/relay-live.sh starts it on this machine, where it needs no certificate.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["ASTER_RELAY"] != nil)) func aConversationThroughTheRealRelay() async throws {
+        let relay = try #require(ProcessInfo.processInfo.environment["ASTER_RELAY"])
+        let world = World { pairing, role in
+            let code = String(decoding: try JSONEncoder().encode(pairing), as: UTF8.self).replacingOccurrences(of: "relay.example", with: relay).replacingOccurrences(of: "wss:", with: "ws:")
+            return try WebSocketLink.open(JSONDecoder().decode(RemotePairing.self, from: Data(code.utf8)), role, allowLocal: true)
+        }
+        let phone = try await world.phone()
+        _ = try await phone.wait(.snapshot, RemoteSnapshot.self)
+        try await phone.send(RemoteCommand(operation: .chat, text: "Hola"))
+        let answer = try await phone.wait(.conversation, RemoteConversation.self) { $0.messages.count == 2 }
+        #expect(answer.messages.map(\.text) == ["Hola", "eco: Hola"])
+        await phone.connection.stop()
         await world.host.halt()
     }
     @Test func theIPhoneAnswersAPermission() async throws {
