@@ -57,6 +57,7 @@ real() {
     wait_window "$log" || { why_stuck "$pid"; kill "$pid"; return 1; }
     echo "real-$round $(grep launch-to-window "$log")"
     sleep 6
+    log show --last 30s --style compact --predicate 'subsystem == "com.aster.desktop" && category == "startup"' | sed -n 's/.*startup\] /  /p'
     if grep launch-failed "$log"; then kill "$pid"; return 1; fi
     mkdir -p dist/shots; screencapture -x -t jpg "dist/shots/real-$round.jpg" || echo "no screen capture here"
     before=$(cpu_ms "$pid"); sleep 10; after=$(cpu_ms "$pid")

@@ -171,8 +171,8 @@ nonisolated struct Modules: Sendable {
     }
 }
 
-/// How far the opening of the workspace got, in the system log: the only trace when it never ends.
+/// How far the launch got and when, in the system log: the only trace when it never ends.
 nonisolated enum Startup {
     private static let log = Logger(subsystem: "com.aster.desktop", category: "startup")
-    static func mark(_ step: StaticString) { log.notice("\(step.description, privacy: .public)") }
+    static func mark(_ step: StaticString) { log.notice("\(step.description, privacy: .public) \(Int((ProcessClock.sinceStart() ?? 0) * 1000)) ms") }
 }

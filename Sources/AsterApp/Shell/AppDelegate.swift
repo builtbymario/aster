@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-enum ProcessClock {
+nonisolated enum ProcessClock {
     /// Seconds since the kernel started this process.
     static func sinceStart() -> Double? {
         var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride

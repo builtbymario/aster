@@ -51,6 +51,7 @@ import SwiftUI
     }
 
     func begin() async {
+        Startup.mark("launched")
         do {
             let core = if let preferences { try await AppCore.live(preferences: preferences, folders: options.workspace.map { AsterFolders(root: $0) } ?? AsterFolders(), notifier: notifier) } else { await AppCore.preview() }
             core.start()
@@ -66,6 +67,7 @@ import SwiftUI
     func windowAppeared() {
         guard windowTime == nil else { return }
         windowTime = ProcessClock.sinceStart()
+        Startup.mark("window shown")
         // Read by scripts/ci/mac-app.sh; there is nothing personal in it.
         if options.measure { FileHandle.standardError.write(Data("launch-to-window-ms \(Int((windowTime ?? 0) * 1000))\n".utf8)) }
     }
