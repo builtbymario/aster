@@ -88,9 +88,20 @@ final class Audit: AuditLog {
 /// Lets a test act at an exact moment: right after the Mac accepts the nth action.
 struct HookedDriver: DesktopDriver {
     let base: SimulatedDesktop, count = Locked(0), hook = Locked<@Sendable (Int) async -> Void>({ _ in })
+    /// A slow app: each look at the window reads this many controls more. Never more than `limit`.
+    let reading = Locked<(step: Int, limit: Int, seen: Int)?>(nil)
     func frontmost() async -> AppRef? { await base.frontmost() }
     func apps() async -> [AppRef] { await base.apps() }
-    func snapshot(of app: AppRef?, options: SnapshotOptions) async throws -> UISnapshot { try await base.snapshot(of: app, options: options) }
+    func snapshot(of app: AppRef?, options: SnapshotOptions) async throws -> UISnapshot {
+        var shot = try await base.snapshot(of: app, options: options)
+        guard let seen = reading.withLock({ state -> Int? in
+            guard var now = state else { return nil }
+            now.seen = min(now.seen + now.step, now.limit); state = now
+            return now.seen
+        }), seen < shot.nodes.count else { return shot }
+        shot.nodes = Array(shot.nodes.prefix(seen)); shot.truncated = true; shot.revision = shot.revision &* 1000 &+ UInt64(seen)
+        return shot
+    }
     func events() -> AsyncStream<DesktopEvent> { base.events() }
     func perform(_ action: DriverAction) async throws { try await base.perform(action); await hook.current(count.withLock { $0 += 1; return $0 }) }
     func screenshot(maximumSide: Int) async throws -> Blob { try await base.screenshot(maximumSide: maximumSide) }

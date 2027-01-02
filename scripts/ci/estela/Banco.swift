@@ -1,6 +1,7 @@
 // A test app for Estela. `form`: ordinary controls with known behaviour. `target`: one target on a
 // 16x16 grid that jumps when hit, recording when each one was shown and when the hit arrived.
-// usage: Banco form | Banco target <seconds> <result.json>
+// `keys` presses keys from a process that is not Aster, like a person would.
+// usage: Banco form | Banco target <seconds> <result.json> | Banco keys <code>...
 import AppKit
 import QuartzCore
 
@@ -15,7 +16,9 @@ final class Target: NSView {
 
 final class Board: NSView {
     let target = Target(), seconds: Double, output: String
-    var latencies: [Double] = [], misses = 0, shown = 0.0, start = 0.0, cell = 0, isPending = true, link: CADisplayLink?, frames = 0
+    /// From the frame that showed the target, and from the moment its position was set: who reads the
+    /// position does not need to wait for the frame.
+    var latencies: [Double] = [], sinceMoved: [Double] = [], moved = 0.0, misses = 0, shown = 0.0, start = 0.0, cell = 0, isPending = true, link: CADisplayLink?, frames = 0
     init(frame: NSRect, seconds: Double, output: String) {
         self.seconds = seconds; self.output = output
         super.init(frame: frame)
@@ -34,16 +37,17 @@ final class Board: NSView {
         cell = next
         let side = bounds.width / 16
         target.frame = NSRect(x: CGFloat(cell % 16) * side, y: CGFloat(cell / 16) * side, width: side, height: side)
-        shown = link.targetTimestamp
+        shown = link.targetTimestamp; moved = CACurrentMediaTime()
         if start == 0 { start = shown }
     }
     func received() {
         guard !isPending else { return }
-        latencies.append((CACurrentMediaTime() - shown) * 1000); isPending = true
+        let now = CACurrentMediaTime()
+        latencies.append((now - shown) * 1000); sinceMoved.append((now - moved) * 1000); isPending = true
     }
     override func mouseDown(with event: NSEvent) { target.frame.contains(convert(event.locationInWindow, from: nil)) ? received() : (misses += 1) }
     func finish(_ link: CADisplayLink) {
-        let result: [String: Any] = ["latencies": latencies, "misses": misses, "seconds": seconds, "fps": Double(frames) / max(seconds, 0.001)]
+        let result: [String: Any] = ["latencies": latencies, "sinceMoved": sinceMoved, "misses": misses, "seconds": seconds, "fps": Double(frames) / max(seconds, 0.001)]
         try? JSONSerialization.data(withJSONObject: result).write(to: URL(fileURLWithPath: output), options: .atomic)
         link.invalidate(); NSApp.terminate(nil)
     }
@@ -91,7 +95,7 @@ final class Form: NSObject, NSApplicationDelegate, NSTextFieldDelegate, NSTableV
     @objc func picked(_ sender: NSPopUpButton) { say("Color \(sender.titleOfSelectedItem ?? "")") }
     @objc func slid(_ sender: NSSlider) { say("Volumen \(sender.integerValue)") }
     @objc func alert(_ sender: Any) { let alert = NSAlert(); alert.messageText = "¿Seguro?"; alert.addButton(withTitle: "Vale"); alert.runModal(); say("Aviso cerrado") }
-    @objc func hang(_ sender: Any) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { Thread.sleep(forTimeInterval: 3) } }
+    @objc func hang(_ sender: Any) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Thread.sleep(forTimeInterval: 3) } }
     @objc func command(_ sender: NSMenuItem) { say("Menú " + sender.title) }
     func controlTextDidChange(_ note: Notification) { changes += 1; edits.stringValue = "Cambios \(changes)" }
     func numberOfRows(in tableView: NSTableView) -> Int { 5000 }
@@ -115,6 +119,12 @@ final class Grid: NSObject, NSApplicationDelegate {
     }
 }
 
+if CommandLine.arguments.dropFirst().first == "keys" {
+    for code in CommandLine.arguments.dropFirst(2).compactMap({ UInt16($0) }) {
+        for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)?.post(tap: .cghidEventTap); usleep(20_000) }
+    }
+    exit(0)
+}
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let form = Form(), grid = Grid()

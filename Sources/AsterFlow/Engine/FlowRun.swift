@@ -130,23 +130,26 @@ struct FlowRun {
     /// Runs steps in order; returns the first that did not work.
     mutating func follow(_ steps: [FlowStep], _ source: FlowSource) async throws -> (outcome: StepOutcome, rest: [FlowStep])? {
         for (i, written) in steps.enumerated() {
-            let step = try await settled(written)
-            if let outcome = try await take(step, origin(source))?.outcome, !outcome.succeeded { return (outcome, Array(steps[i...])) }
+            for step in try await settled(written) {
+                if let outcome = try await take(step, origin(source))?.outcome, !outcome.succeeded { return (outcome, Array(steps[i...])) }
+            }
         }
         return nil
     }
     /// The whole sentence is read before its dialogs exist: "…, escribe Ana en Para" can only be told
     /// from a text that ends in "en Para" once «Para» is, or is not, on screen.
-    private mutating func settled(_ step: FlowStep) async throws -> FlowStep {
-        guard let clause = doubts[step] else { return step }
+    /// And "pulsa 7 por 8 igual" becomes four keys once there is a calculator.
+    private mutating func settled(_ step: FlowStep) async throws -> [FlowStep] {
+        guard let clause = doubts[step] else { return [step] }
         for attempt in 0..<2 {
             let seen = services.eyes.changes.current
-            guard let screen = try? await services.eyes.look() else { return step }
+            guard let screen = try? await services.eyes.look() else { return [step] }
             let reading = ReflexParser().parse(clause, context: ReflexContext(front: screen.snapshot.app, screen: screen))
-            if reading.understood, reading.steps.count == 1, reading.steps[0] != step { return reading.steps[0] }
+            let isSequence = reading.steps.count > 1 && reading.steps.allSatisfy { if case .press = $0 { true } else { false } }
+            if reading.understood, reading.steps.count == 1 || isSequence, reading.steps != [step] { return reading.steps }
             if attempt == 0 { await services.eyes.changes.wait(after: seen, atMost: executor.pace.patience, clock: services.clock) }
         }
-        return step
+        return [step]
     }
     func origin(_ source: FlowSource, refs: RefTable? = nil) -> StepOrigin {
         StepOrigin(source: source, exposed: caller.exposed || source == .model, request: caller.request.isEmpty ? command : caller.request, conversation: caller.conversation, autonomy: caller.autonomy,

@@ -13,7 +13,8 @@ limited() {
     for process in $(pgrep -f 'swiftpm-testing-helper|xctest'); do sample "$process" 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | grep -E 'Thread_|Aster' | cut -c1-200 | head -120; done
     pkill -f 'swiftpm-testing-helper|xctest'; kill "$command" ) 2>/dev/null & guard=$!
   wait "$command" || status=$?
-  pkill -P "$guard" 2>/dev/null || true; kill "$guard" 2>/dev/null || true
+  # Waiting for it keeps the shell's "Terminated" out of the pictures printed later.
+  pkill -P "$guard" 2>/dev/null || true; wait "$guard" 2>/dev/null || true
   return $status
 }
 swift build --build-tests 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]'
@@ -25,10 +26,10 @@ cat > "$work/Banco.app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aster.banco</string><key>CFBundleName</key><string>Banco</string><key>CFBundleExecutable</key><string>Banco</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>
 P
 codesign -s - --force "$work/Banco.app"
-cp scripts/ci/estela/pagina.html "$work/"
+cp scripts/ci/estela/*.html "$work/"
 case "$(git log -1 --format=%s)" in *Measure*) seconds=60 ;; *) seconds=8 ;; esac
 status=0
-ASTER_LIVE=1 ASTER_LIVE_WORK="$work" ASTER_LIVE_SECONDS=$seconds limited $((420 + 2 * seconds)) swift test --skip-build --filter EstelaLive || status=$?
+ASTER_LIVE=1 ASTER_LIVE_WORK="$work" ASTER_LIVE_SECONDS=$seconds limited $((600 + 2 * seconds)) swift test --skip-build --filter EstelaLive || status=$?
 for shot in "$work"/shots/*.jpg; do [ -e "$shot" ] && { echo "SHOT-BEGIN $(basename "$shot" .jpg)"; base64 < "$shot" | fold -w 4000; echo "SHOT-END"; }; done
 [ -f "$work/results.md" ] && cat "$work/results.md"
 exit $((unit + status))

@@ -205,7 +205,7 @@ struct ClauseReader {
 
     // MARK: Controls
 
-    private func press(_ object: Range<Int>, _ kind: ClickKind) -> Reading? {
+    private mutating func press(_ object: Range<Int>, _ kind: ClickKind) -> Reading? {
         var object = object, times = 1
         // "dos veces", "3 times".
         if object.count > 2, isWord(object.upperBound - 1, ["veces", "times"]), let count = Int(word(object.upperBound - 2)) ?? Lexicon.numbers[word(object.upperBound - 2)], (1...10).contains(count) {
@@ -218,6 +218,10 @@ struct ClauseReader {
         guard !object.isEmpty else { return nil }
         if kind == .single, let chord = key(object) { return ([.key(chord, times: times)], 1) }
         if kind == .single, let sequence = sequence(object) { return (sequence, 0.9) }
+        if kind == .single, looksLikeKeys(object) {
+            // Without the keys on screen it can only be read as one strange name: look, now or when its turn comes.
+            if case .found? = find(object, .press) {} else { doubtful = true; needsScreen = needsScreen || context.screen == nil }
+        }
         let name = tokens.text(object)
         return ([FlowStep](repeating: .press(Target(name), kind), count: times), 0.9)
     }
@@ -232,6 +236,14 @@ struct ClauseReader {
         let folded = tokens.folded(name)
         return said || !chord.modifiers.isEmpty || unmistakable.contains(folded) || folded.hasPrefix("flecha") || folded.hasSuffix("arrow") ? chord : nil
     }
+
+    /// Only numbers and the names of signs: "7 por 8 igual".
+    private func looksLikeKeys(_ object: Range<Int>) -> Bool {
+        func isNumber(_ i: Int) -> Bool { word(i).allSatisfy(\.isNumber) && !word(i).isEmpty }
+        guard object.contains(where: isNumber), object.count > 1 || word(object.lowerBound).count > 1 else { return false }
+        return object.allSatisfy { isNumber($0) || tokens.tokens[$0].kind == .comma || Lexicon.signs[tokens.tokens[$0].text] != nil || Self.signNames.contains(word($0)) }
+    }
+    private static let signNames = Set(Lexicon.signs.values.joined())
 
     /// "pulsa 12 más 3 igual" on a calculator: each word is a button of its own.
     private func sequence(_ object: Range<Int>) -> [FlowStep]? {

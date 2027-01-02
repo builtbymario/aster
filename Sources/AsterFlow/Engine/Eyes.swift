@@ -26,7 +26,15 @@ actor Eyes {
 
     func look(menus: Bool = false, everything: Bool = false) async throws -> ElementIndex {
         let generation = changes.current
-        let snapshot = try await driver.snapshot(of: nil, options: .init(includeMenus: menus, visibleOnly: !everything))
+        let options = SnapshotOptions(includeMenus: menus, visibleOnly: !everything)
+        var snapshot = try await driver.snapshot(of: nil, options: options)
+        // A window seen for the first time may need more than one look, and a button that was not read
+        // yet would seem not to exist. A window over the limit stops growing.
+        for _ in 0..<8 where snapshot.truncated {
+            let next = try await driver.snapshot(of: nil, options: options), grew = next.nodes.count > snapshot.nodes.count
+            snapshot = next
+            if !grew { break }
+        }
         let index = known.first { $0.snapshot.revision == snapshot.revision && $0.snapshot.app == snapshot.app && $0.snapshot.nodes.count == snapshot.nodes.count } ?? remember(ElementIndex(snapshot))
         return menus || !index.isMute ? index : await recognise(index, generation)
     }

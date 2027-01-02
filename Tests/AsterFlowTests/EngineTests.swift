@@ -28,6 +28,28 @@ private func presses(_ actions: [DriverAction]) -> Int { actions.filter { if cas
         #expect(run.result?.record.steps.count == 2 && run.result?.record.feature == "flow")
     }
 
+    @Test(arguments: ["pulsa 7 por 8 igual", "pulsa AC y pulsa 7 por 8 igual"]) func aSumIsPressedKeyByKey(_ command: String) async {
+        let stage = await Stage(front: "Calculadora")
+        let run = await stage.run(command)
+        #expect(run.status == .completed); #expect(run.state.display == "56")
+        #expect(run.reports.suffix(4).map(\.title) == ["Pulsar «7»", "Pulsar «×»", "Pulsar «8»", "Pulsar «=»"])
+    }
+    @Test func aSumWaitsForTheCalculatorToOpen() async {
+        let stage = await Stage(front: "Notas")
+        let run = await stage.run("abre la calculadora y pulsa 7 por 8 igual")
+        #expect(run.status == .completed); #expect(run.state.display == "56")
+    }
+    @Test func aWindowStillBeingReadIsReadToTheEnd() async {
+        let stage = await Stage(front: "Calculadora")
+        stage.driver.reading.withLock { $0 = (step: 4, limit: .max, seen: 0) }
+        let run = await stage.run("pulsa 7 por 8 igual")
+        #expect(run.status == .completed); #expect(run.state.display == "56")
+    }
+    @Test func aWindowTooBigToReadWholeIsNotWaitedFor() async {
+        let stage = await Stage(front: "Calculadora")
+        stage.driver.reading.withLock { $0 = (step: 4, limit: 8, seen: 0) }
+        #expect(await stage.run("pulsa 7 por 8 igual").status == .failed)
+    }
     @Test func aDeafLinkIsFollowedAnotherWay() async {
         let stage = await Stage(visit: "https://noticias.example")
         await stage.desktop.add(.deaf("Noticia 2"))

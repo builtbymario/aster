@@ -178,32 +178,50 @@ extension AXReader {
         throw AsterFailure.refused(target.node.label)
     }
 
-    /// Opens the menu of a pop-up button and picks the option by name.
+    /// Picks the option of a pop-up button by name.
     private func choose(_ text: String, _ target: Target) async throws {
-        let wanted = AXText.key(text)
-        if AXText.key(target.element.read("AXValue").string("AXValue")) == wanted { return }
-        _ = try await fire(target.element, "AXPress", target.session)
-        let deadline = ContinuousClock.now + .milliseconds(800)
+        let wanted = AXText.key(text), element = target.element
+        func isChosen() -> Bool { AXText.key(element.read("AXValue").string("AXValue")) == wanted }
+        if isChosen() { return }
+        // Pages list their options while closed and take a press on them. Opening the menu as well
+        // would leave it on the screen, holding the whole browser.
+        let listed = target.isInPage ? ownMenus(target).filter { !($0.read("AXChildren").elements("AXChildren") ?? []).isEmpty } : []
+        if !listed.isEmpty {
+            guard let option = option(wanted, in: listed) else { throw AsterFailure.menuMissing(text) }
+            guard option.read("AXEnabled").bool("AXEnabled") != false else { throw AsterFailure.disabled(text) }
+            _ = try await fire(option, "AXPress", target.session)
+            let end = ContinuousClock.now + .milliseconds(300)
+            while ContinuousClock.now < end {
+                if isChosen() { return }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        _ = try await fire(element, "AXPress", target.session)
+        let deadline = ContinuousClock.now + .seconds(2)
         while ContinuousClock.now < deadline {
             RunLoopExecutor.deliverPending()
-            if let option = option(wanted, target) {
+            // A page lists its options also while its menu is closed: only the open one counts here.
+            if let option = option(wanted, in: openMenus(target) + (listed.isEmpty ? ownMenus(target) : [])) {
                 _ = try await fire(option, "AXPress", target.session)
                 return
             }
             try await Task.sleep(for: .milliseconds(8))
         }
-        for menu in menus(of: target) { AXUIElementPerformAction(menu.raw, "AXCancel" as CFString) }
+        for menu in openMenus(target) + ownMenus(target) { AXUIElementPerformAction(menu.raw, "AXCancel" as CFString) }
         throw AsterFailure.menuMissing(text)
     }
-    private func menus(of target: Target) -> [AXElement] {
-        let own = (target.element.read("AXChildren").elements("AXChildren") ?? []).filter { $0.read("AXRole").string("AXRole") == "AXMenu" }
-        let open = mailbox.openMenus(pid: target.session.ref.pid)
-        return own + open.filter { !own.contains($0) }
+    private static let optionNames = AXAttributes(["AXTitle", "AXValue", "AXDescription"])
+    private func ownMenus(_ target: Target) -> [AXElement] {
+        (target.element.read("AXChildren").elements("AXChildren") ?? []).filter { $0.read("AXRole").string("AXRole") == "AXMenu" }
     }
-    private func option(_ wanted: String, _ target: Target) -> AXElement? {
-        for menu in menus(of: target) {
+    private func openMenus(_ target: Target) -> [AXElement] { mailbox.openMenus(pid: target.session.ref.pid) }
+    private func option(_ wanted: String, in menus: [AXElement]) -> AXElement? {
+        for menu in menus {
             let items = menu.read("AXChildren").elements("AXChildren") ?? []
-            if let item = items.first(where: { AXText.key($0.read("AXTitle").string("AXTitle")) == wanted }) { return item }
+            if let item = items.first(where: { item in
+                let reply = item.read(Self.optionNames)
+                return Self.optionNames.names.contains { AXText.key(reply.string($0)) == wanted }
+            }) { return item }
         }
         return nil
     }

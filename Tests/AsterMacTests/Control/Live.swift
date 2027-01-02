@@ -37,8 +37,7 @@ enum Live {
             do { if let value = try await body() { return value } } catch { last = error }
             try await Task.sleep(for: .milliseconds(1))
         }
-        if let shot = try? await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))) { dump(shot) }
-        try? await shoot("fallo-" + what.filter { $0.isASCII && $0.isLetter })
+        await showFailure(what)
         throw Late(description: "no llegó: \(what) \(last.map { "(\($0))" } ?? "")")
     }
 
@@ -48,6 +47,32 @@ enum Live {
         let end = ContinuousClock.now + .seconds(10)
         while !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(50)) }
         try await Task.sleep(for: .milliseconds(500))
+    }
+
+    /// What is needed to understand a failure without running it again: the controls, the windows in
+    /// front of each other and the whole screen.
+    static func showFailure(_ name: String) async {
+        if let shot = try? await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))) { dump(shot) }
+        showWindows()
+        let file = name.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        try? await shoot("fallo-" + file)
+        let folder = work.appendingPathComponent("shots"), picture = folder.appendingPathComponent("pantalla-\(file).jpg")
+        let camera = Process(); camera.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); camera.arguments = ["-x", "-t", "jpg", picture.path]
+        try? camera.run(); camera.waitUntilExit()
+    }
+    static func showWindows() {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for window in windows.prefix(14) { print("WINDOW layer", window[kCGWindowLayer as String] ?? "-", window[kCGWindowOwnerName as String] ?? "-", "«\(window[kCGWindowName as String] ?? "")»", window[kCGWindowBounds as String] ?? "-") }
+    }
+
+    /// Every test starts without the apps of the one before: what one leaves behind is not the next one's fault.
+    static func startClean() async throws {
+        for (name, id) in [("Safari", "com.apple.Safari"), ("TextEdit", "com.apple.TextEdit"), ("Calculadora", "com.apple.calculator"), ("Banco", "com.aster.banco"), ("Ajustes del Sistema", "com.apple.systempreferences")]
+        where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+            print("FACT \(name) was still open")
+            for app in NSRunningApplication.runningApplications(withBundleIdentifier: id) { app.forceTerminate() }
+            try await close(name, id)
+        }
     }
 
     static func launchBanco(_ arguments: [String]) async throws {
@@ -110,15 +135,15 @@ enum Live {
     /// Says yes to what the policy asks: here the test is the person.
     private struct Yes: ApprovalCenter { func ask(_ request: ApprovalRequest) async -> ApprovalDecision { .allowOnce } }
     private static let engine = FlowEngine(driver: desktop, gate: PolicyEngine(), approvals: Yes())
-    private static let commands = OSAllocatedUnfairLock<[(understand: Double, whole: Double, passed: Bool)]>(initialState: [])
+    private static let commands = OSAllocatedUnfairLock<[(kind: String, whole: Double, passed: Bool)]>(initialState: [])
 
     /// Runs one command and checks the final state by itself, without trusting what the engine reports.
-    static func command(_ text: String, cold: Bool = false, _ check: @escaping () async throws -> Bool) async {
+    static func command(_ text: String, kind: String, _ check: @escaping () async throws -> Bool) async {
         let start = ContinuousClock.now
-        var first: Double?, understood = 0.0, outcome = "sin final", steps: [String] = []
+        var first: Double?, outcome = "sin final", steps: [String] = []
         for await event in engine.run(text) {
             switch event {
-            case .understood(let source, let ms): understood = ms; steps.append("\(source.rawValue) \(String(format: "%.2f", ms)) ms")
+            case .understood(let source, let ms): steps.append("\(source.rawValue) \(String(format: "%.2f", ms)) ms")
             case .stepStarted: if first == nil { first = (ContinuousClock.now - start).milliseconds }
             case .stepFinished(let report): steps.append("\(report.title): \(report.outcome) [mirar \(Int(report.timing.find)) actuar \(Int(report.timing.act)) comprobar \(Int(report.timing.verify))]")
             case .question(let question): steps.append("pregunta: \(question.text)"); engine.answer(.cancel)
@@ -130,23 +155,29 @@ enum Live {
         }
         let whole = (ContinuousClock.now - start).milliseconds
         // Both must hold: the engine says that it worked, and the screen agrees.
-        let isDone = outcome.hasPrefix("completed"), passed = ((try? await check()) ?? false) && isDone
+        let passed = ((try? await check()) ?? false) && outcome.hasPrefix("completed")
         print("COMMAND \(passed ? "OK" : "FALLO") «\(text)» \(String(format: "%.1f", whole)) ms, primer paso a \(String(format: "%.1f", first ?? -1)) ms | \(outcome) | \(steps.joined(separator: " · "))")
-        if !passed { if let shot = try? await desktop.snapshot(of: nil, options: .init()) { dump(shot) }; try? await shoot("fallo-orden-\(commands.withLock { $0.count })") }
-        let heard = understood
-        if !cold { commands.withLock { $0.append((heard, whole, passed)) } }
+        if !passed { await showFailure("orden-\(commands.withLock { $0.count })") }
+        commands.withLock { $0.append((kind, whole, passed)) }
         #expect(passed, "\(text): \(outcome)")
     }
     static func reportCommands() {
         let all = commands.withLock { $0 }
-        add(BenchmarkResult(name: "Orden entera sin modelo, del texto al resultado comprobado", milliseconds: all.map(\.whole), note: "\(all.filter(\.passed).count) de \(all.count) correctas; órdenes distintas, una vez cada una; sin contar abrir una app cerrada"))
+        var kinds: [String] = []
+        for one in all where !kinds.contains(one.kind) { kinds.append(one.kind) }
+        for kind in kinds {
+            let runs = all.filter { $0.kind == kind }
+            add(BenchmarkResult(name: "Orden entera: \(kind)", milliseconds: runs.map(\.whole), note: "\(runs.filter(\.passed).count) de \(runs.count) correctas; sin modelo, del texto al efecto comprobado"))
+        }
     }
 
-    static func reportTarget(_ file: URL, name: String, note: String) throws {
+    /// `key` says from when each hit is counted.
+    static func reportTarget(_ file: URL, name: String, key: String, note: String) throws {
         guard let data = try? Data(contentsOf: file), let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Late(description: "sin resultado de la diana") }
-        let times = (result["latencies"] as? [Double]) ?? [], misses = result["misses"] as? Int ?? -1, fps = result["fps"] as? Double ?? 0
+        let times = (result[key] as? [Double]) ?? [], misses = result["misses"] as? Int ?? -1, fps = result["fps"] as? Double ?? 0
         let mean = times.isEmpty ? 0 : times.reduce(0, +) / Double(times.count)
-        add(BenchmarkResult(name: name, milliseconds: times, note: String(format: "%d aciertos, %d fallos en %d s, media %.1f ms, pantalla a %.0f Hz; %@", times.count, misses, seconds, mean, fps, note)))
+        let shown = BenchmarkResult(name: "", milliseconds: (result["latencies"] as? [Double]) ?? []).medianMS
+        add(BenchmarkResult(name: name, milliseconds: times, note: String(format: "%d aciertos, %d fallos en %d s, media %.1f ms, pantalla a %.0f Hz; desde el fotograma que la muestra, mediana %.1f ms; %@", times.count, misses, seconds, mean, fps, shown, note)))
     }
 
     /// The middle of the red square, in fractions of the picture. A plain colour detector.
@@ -172,6 +203,11 @@ enum Live {
                 last = spot; return true
             }
         }
+    }
+    final class Notes: Sendable {
+        private let stored = OSAllocatedUnfairLock<[String]>(initialState: [])
+        func add(_ text: String) { stored.withLock { $0.append(text) } }
+        func take() -> [String] { stored.withLock { lines in defer { lines = [] }; return lines } }
     }
     final class EventLog: Sendable {
         private let stored = OSAllocatedUnfairLock<[DesktopEvent]>(initialState: [])
