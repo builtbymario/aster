@@ -16,13 +16,16 @@ final class AXSession {
     var openMenus: [(menu: AXElement, nodes: [UINode])] = []
     var lastUse = ContinuousClock.now
     var lastAction: ContinuousClock.Instant?
+    private let launched: Date?
+    /// How long it may take to answer before it counts as hung. Opening keeps an app busy for longer.
+    var patience: Duration { launched.map { $0.timeIntervalSinceNow > -10 } ?? false ? .seconds(4) : .seconds(1) }
     /// It ran out of patience and has not answered since.
     var isStalled = false
     /// The last answers, returned again while nothing changes.
     var latest: [Bool: UISnapshot] = [:]
     private var switchedOn: String?
 
-    init(_ ref: AppRef) { self.ref = ref; app = .application(ref.pid); menus = MenuReader(app: app) }
+    init(_ ref: AppRef) { self.ref = ref; app = .application(ref.pid); menus = MenuReader(app: app); launched = NSRunningApplication(processIdentifier: ref.pid)?.launchDate }
 
     var isWatched: Bool { watch != nil }
     var tree: WindowTree? { window.flatMap { window in trees.first { $0.root.element == window } } }

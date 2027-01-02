@@ -64,6 +64,19 @@ public struct Redaction: Sendable, Hashable {
     }
 }
 
+/// What may leave the Mac in place of a file: the same one, its text with data hidden, or the picture
+/// with some lines covered.
+public struct FileRedaction: Sendable, Hashable {
+    public var file: Blob
+    public var replacements: [String: String]
+    public init(file: Blob, replacements: [String: String] = [:]) { self.file = file; self.replacements = replacements }
+    /// The file whose text was searched: the same one when there was nothing to hide, or else the text without it.
+    public init(_ file: Blob, type: String? = nil, hidden: Redaction) {
+        guard !hidden.replacements.isEmpty else { self.init(file: file); return }
+        self.init(file: Blob(name: file.name, mimeType: type ?? file.mimeType, data: Data(hidden.text.utf8)), replacements: hidden.replacements)
+    }
+}
+
 public protocol PolicyGate: Sendable {
     /// The merged company policy; empty when there is none.
     func managed() async -> ManagedPolicy
@@ -76,4 +89,13 @@ public protocol PolicyGate: Sendable {
     func refusal(model: ModelRef, vendor: String, kind: ConnectionKind) async -> String?
     /// Hides personal data and secrets when the policy or the person asks for it; otherwise returns the text as is.
     func redact(_ text: String) async -> Redaction
+    /// The same for a file. One that cannot be checked becomes a note that says so.
+    func redact(_ file: Blob) async -> FileRedaction
+}
+extension PolicyGate {
+    /// Only text files: looking inside the others takes more than a gate usually has.
+    public func redact(_ file: Blob) async -> FileRedaction {
+        guard let text = file.text else { return FileRedaction(file: file) }
+        return FileRedaction(file, hidden: await redact(text))
+    }
 }

@@ -199,24 +199,16 @@ public final class MacDesktop: DesktopDriver {
     }
 }
 
-/// Waits for an app to come to the front.
+/// Waits for an app to come to the front. It asks instead of waiting to be told: the notification can come
+/// late or not at all while the Mac is busy opening an app.
 private enum FrontWait {
     static func wait(for bundleID: String, limit: Duration) async -> Bool {
-        let shot = OneShot<Bool>(), center = NSWorkspace.shared.notificationCenter
-        let token = Token(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: nil) { note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            if app?.bundleIdentifier == bundleID { shot.resolve(true) }
-        })
-        defer { center.removeObserver(token.raw) }
-        // The notification can come late or not at all while the Mac is busy opening an app.
-        let looking = Task {
-            while !Task.isCancelled {
-                if FrontApp.isInFront(bundleID) { return shot.resolve(true) }
-                try await Task.sleep(for: .milliseconds(20))
-            }
+        let end = ContinuousClock.now + limit
+        while !FrontApp.isInFront(bundleID) {
+            guard ContinuousClock.now < end, !Task.isCancelled else { return false }
+            try? await Task.sleep(for: .milliseconds(10))
         }
-        defer { looking.cancel() }
-        return await shot.wait(limit, else: false)
+        return true
     }
 }
 /// An observer token: an opaque object that is only given back to its notification center.

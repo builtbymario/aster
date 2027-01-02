@@ -23,8 +23,6 @@ actor AXReader {
     private var pictures: [NodeID: UINode] = [:]
     /// How a refresh of a known window divides its time.
     static let slice = Duration.milliseconds(6), freshness = Duration.milliseconds(300)
-    /// An app may be busy for a moment, above all while it opens. Past this, it is hung.
-    static let patience = Duration.seconds(1)
 
     init(hub: EventHub) { self.hub = hub; AXElement.setProcessTimeout(0.25) }
 
@@ -49,11 +47,12 @@ actor AXReader {
     /// Asks again while the app is only busy. An app that used up its patience gets one try each time
     /// until it answers.
     private func patiently<Value>(_ session: AXSession, _ body: () throws(AXFault) -> Value) throws -> Value {
-        let end = ContinuousClock.now + Self.patience
+        let end = ContinuousClock.now + session.patience
         while true {
             do { let value = try body(); session.isStalled = false; return value } catch {
                 guard error == .unresponsive else { throw AsterFailure.from(error, app: session.ref.name) }
                 guard AXIsProcessTrusted() else { throw AsterFailure.noAccess }
+                guard !Task.isCancelled else { throw CancellationError() }
                 guard !session.isStalled, ContinuousClock.now < end else { session.isStalled = true; throw AsterFailure.hung(session.ref.name) }
                 // An app that is still opening refuses at once instead of running out of time.
                 Thread.sleep(forTimeInterval: 0.01)

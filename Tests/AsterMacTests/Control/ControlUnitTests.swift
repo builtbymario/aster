@@ -23,6 +23,57 @@ import Testing
     }
 }
 
+/// An app made of plain values, which can fail to answer.
+private final class PretendApp {
+    private var controls: [AXElement: [String: AnyObject]] = [:]
+    /// The errors that a control gives back before it answers.
+    var faults: [AXElement: [AXError]] = [:]
+    private var registry = NodeRegistry()
+
+    /// The element only serves as a name: nothing is ever sent to it.
+    func add(_ role: String, _ title: String = "", _ children: [AXElement] = []) -> AXElement {
+        let element = AXElement.application(pid_t(900_000 + controls.count))
+        controls[element] = ["AXRole": role as NSString, "AXTitle": title as NSString, "AXIdentifier": "id" as NSString, "AXChildren": children.map(\.raw) as NSArray]
+        return element
+    }
+    func tree(_ window: AXElement) -> WindowTree {
+        WindowTree(window: window, visibleOnly: true, registry: &registry) { [self] element, list in
+            if let error = faults[element]?.first { faults[element]?.removeFirst(); return AXReply(error: error, names: list.names, values: []) }
+            return AXReply(error: .success, names: list.names, values: list.names.map { controls[element]?[$0] ?? NSNull() })
+        }
+    }
+    func labels(_ tree: WindowTree) throws(AXFault) -> [String] {
+        _ = try tree.refresh(until: .now + .seconds(5), slice: .seconds(5), limit: 1000, focused: nil, registry: &registry)
+        return tree.nodes.map(\.label)
+    }
+}
+
+@Suite struct WindowTreeTests {
+    private let app = PretendApp()
+
+    @Test func aPageThatWasTooBusyToAnswerIsReadLater() throws {
+        let button = app.add("AXButton", "Enviar"), page = app.add("AXWebArea", "Pedido", [button]), window = app.add("AXWindow", "Banco", [app.add("AXGroup", "", [page])])
+        app.faults = [page: [.cannotComplete, .cannotComplete]]
+        let tree = app.tree(window)
+        for _ in 0..<2 { #expect(throws: AXFault.unresponsive) { try app.labels(tree) } }
+        #expect(try app.labels(tree).contains("Enviar"))
+    }
+    @Test func aPageThatFailedWhileLoadingIsAskedAgain() throws {
+        let button = app.add("AXButton", "Enviar"), page = app.add("AXWebArea", "Pedido", [button]), window = app.add("AXWindow", "Banco", [app.add("AXGroup", "", [page])])
+        app.faults = [page: [.failure]]
+        let tree = app.tree(window)
+        #expect(try !app.labels(tree).contains("Enviar"))
+        #expect(try app.labels(tree).contains("Enviar"))
+    }
+    @Test func aControlThatFailsOnceDoesNotDisappear() throws {
+        let button = app.add("AXButton", "Enviar"), page = app.add("AXWebArea", "Pedido", [button]), window = app.add("AXWindow", "Banco", [page])
+        let tree = app.tree(window)
+        #expect(try app.labels(tree).contains("Enviar"))
+        app.faults = [page: [.failure]]
+        for _ in 0..<2 { #expect(try app.labels(tree).contains("Enviar")) }
+    }
+}
+
 @Suite struct ControlEventTests {
     @Test func typingNeverCutsACharacter() {
         let text = String(repeating: "a", count: 19) + "👩‍👩‍👧‍👦" + "ñ\nfin\t."

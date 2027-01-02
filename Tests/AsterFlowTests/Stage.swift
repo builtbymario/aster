@@ -102,7 +102,9 @@ struct HookedDriver: DesktopDriver {
         shot.nodes = Array(shot.nodes.prefix(seen)); shot.truncated = true; shot.revision = shot.revision &* 1000 &+ UInt64(seen)
         return shot
     }
-    func events() -> AsyncStream<DesktopEvent> { base.events() }
+    /// An app, or a Mac, that does not tell when something changes.
+    let isSilent = Locked(false)
+    func events() -> AsyncStream<DesktopEvent> { isSilent.current ? AsyncStream { _ in } : base.events() }
     func perform(_ action: DriverAction) async throws { try await base.perform(action); await hook.current(count.withLock { $0 += 1; return $0 }) }
     func screenshot(maximumSide: Int) async throws -> Blob { try await base.screenshot(maximumSide: maximumSide) }
     func recognizeText() async throws -> [UINode] { await base.recognizeText() }

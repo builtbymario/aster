@@ -39,6 +39,13 @@ private func presses(_ actions: [DriverAction]) -> Int { actions.filter { if cas
         let run = await stage.run("abre la calculadora y pulsa 7 por 8 igual")
         #expect(run.status == .completed); #expect(run.state.display == "56")
     }
+    @Test func anAppThatComesToTheFrontUnannouncedIsNoticedSoon() async {
+        let stage = await Stage(front: "Notas", options: .init(launch: .milliseconds(600)))
+        stage.driver.isSilent.withLock { $0 = true }
+        let run = await stage.run("abre la calculadora")
+        #expect(run.status == .completed); #expect(run.reports.allSatisfy { $0.outcome == .verified })
+        #expect(stage.clock.now() < .seconds(1))
+    }
     @Test func aWindowStillBeingReadIsReadToTheEnd() async {
         let stage = await Stage(front: "Calculadora")
         stage.driver.reading.withLock { $0 = (step: 4, limit: .max, seen: 0) }

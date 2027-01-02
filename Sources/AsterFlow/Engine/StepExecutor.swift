@@ -324,7 +324,8 @@ struct StepExecutor {
         return .unverified(L("La app lo ha aceptado, pero no se ve ningún cambio."))
     }
 
-    /// Looks at once, again at every change and once more at the end.
+    /// Looks at once, at every change and now and then, because a change can arrive without notice: an app
+    /// that came to the front unannounced would cost all the time it had to open.
     mutating func settle(_ limit: Duration, until met: (ElementIndex) -> Bool) async throws -> Bool {
         let start = clock.now(), takeovers = control.takeoverCount
         defer { timing.verify += (clock.now() - start).milliseconds }
@@ -336,9 +337,10 @@ struct StepExecutor {
             guard control.takeoverCount == takeovers else { throw RunControl.Interrupted() }
             let left = limit - (clock.now() - start)
             guard left > .zero else { return false }
-            await eyes.changes.wait(after: seen, atMost: left, clock: clock)
+            let pause = min(left, .milliseconds(250))
+            await eyes.changes.wait(after: seen, atMost: pause, clock: clock)
             // Drawn windows change without telling: the last look has to read the picture again.
-            if eyes.changes.current == seen { eyes.changes.fire() }
+            if pause == left, eyes.changes.current == seen { eyes.changes.fire() }
         }
     }
 }

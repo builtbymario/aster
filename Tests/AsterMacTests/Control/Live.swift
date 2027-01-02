@@ -53,12 +53,26 @@ enum Live {
     /// front of each other and the whole screen.
     static func showFailure(_ name: String) async {
         if let shot = try? await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))) { dump(shot) }
-        showWindows(); await showFront()
+        showWindows(); await showFront(); await showRaw()
         let file = name.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
         try? await shoot("fallo-" + file)
         let folder = work.appendingPathComponent("shots"), picture = folder.appendingPathComponent("pantalla-\(file).jpg")
         let camera = Process(); camera.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); camera.arguments = ["-x", "-t", "jpg", picture.path]
         try? camera.run(); camera.waitUntilExit()
+    }
+    /// The first controls of the front window, asked directly: tells what the app does not give from what the driver lost.
+    static func showRaw() async {
+        guard let front = await desktop.frontmost(), let window = AXElement.application(front.pid).read("AXFocusedWindow").element("AXFocusedWindow") else { return }
+        var level = [window], shown = 0
+        while !level.isEmpty, shown < 60 {
+            var next: [AXElement] = []
+            for element in level.prefix(60 - shown) {
+                let reply = element.read(AXAttributes(["AXRole", "AXIdentifier", "AXChildren"])), children = reply.elements("AXChildren") ?? []
+                print("RAW", reply.string("AXRole"), reply.string("AXIdentifier").prefix(40), "error \(reply.error.rawValue) children \(children.count)")
+                shown += 1; next += children.prefix(20)
+            }
+            level = next
+        }
     }
     /// Who is in front, according to each one that should know.
     static func showFront() async {

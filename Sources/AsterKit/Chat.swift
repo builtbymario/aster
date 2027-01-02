@@ -9,6 +9,17 @@ public struct Blob: Sendable, Codable, Hashable {
     public var mimeType: String
     public var data: Data
     public init(name: String, mimeType: String, data: Data) { self.name = name; self.mimeType = mimeType; self.data = data }
+
+    private static let textTypes: Set<String> = ["application/json", "application/xml", "application/yaml", "application/x-yaml", "application/toml", "application/javascript",
+                                                 "application/x-sh", "application/sql", "application/x-ndjson", "application/rtf", "image/svg+xml"]
+    /// What a text file says. nil for pictures, PDFs and every other format. What is sent as text and
+    /// what is searched for personal data is decided here, so that nothing is one and not the other.
+    public var text: String? {
+        let type = mimeType.lowercased(), isUnknown = type.isEmpty || type == "application/octet-stream"
+        guard type.hasPrefix("text/") || Self.textTypes.contains(type) || isUnknown else { return nil }
+        if isUnknown, data.contains(0) { return nil }
+        return String(data: data, encoding: .utf8) ?? (isUnknown ? nil : String(data: data, encoding: .isoLatin1))
+    }
 }
 
 public struct ToolCall: Sendable, Codable, Hashable, Identifiable {

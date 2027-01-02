@@ -101,18 +101,18 @@ actor AppIndex {
 
 /// The app in front, never Aster itself: with Aster's bar open, the person means the app behind it.
 enum FrontApp {
+    /// The workspace can go on naming the previous app for seconds after another one came to the front.
+    /// The window server and the app itself know at once.
     static func current() -> AppRef? {
         let named = NSWorkspace.shared.frontmostApplication.flatMap(reference)
         guard let seen = ownerOfFirstWindow(), seen.pid != named?.pid else { return named }
         guard let named else { return seen }
         return isActive(seen) ? seen : named
     }
-    /// The workspace can go on naming the previous app for seconds after another one came to the front.
-    /// The window server and the app itself know at once.
+    /// Whether the app has the keyboard, and not only the first window behind Aster's.
     static func isInFront(_ bundleID: String) -> Bool {
-        if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID { return true }
-        guard let seen = ownerOfFirstWindow(), seen.bundleID == bundleID else { return false }
-        return isActive(seen)
+        guard let app = current(), app.bundleID == bundleID else { return false }
+        return NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid || isActive(app)
     }
     /// An app can be active without windows, like Finder on an empty desktop: a window in front is not enough.
     private static func isActive(_ app: AppRef) -> Bool { AXElement.application(app.pid).read("AXFrontmost").bool("AXFrontmost") == true }

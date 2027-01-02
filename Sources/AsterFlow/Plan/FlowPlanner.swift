@@ -49,7 +49,12 @@ struct FlowPlanner: Sendable {
         shown = index
         let hidden = await gate.redact(text)
         replacements.merge(hidden.replacements) { $1 }
-        messages.append(ChatMessage(role: .user, parts: [.text(hidden.text)] + (picture.map { [.image($0)] } ?? [])))
+        var parts = [ContentPart.text(hidden.text)]
+        if let picture {
+            let shown = await gate.redact(picture).file
+            parts.append(shown.text.map(ContentPart.text) ?? .image(shown))
+        }
+        messages.append(ChatMessage(role: .user, parts: parts))
     }
 
     func stream() -> AsyncThrowingStream<ModelEvent, Error> {

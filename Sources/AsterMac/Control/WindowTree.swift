@@ -23,6 +23,8 @@ final class WindowTree {
         /// The part of the screen where its children can be seen.
         var clip = UIRect(x: 0, y: 0, width: 0, height: 0)
         var isRead = false, isIgnored = false, isAlive = true
+        /// Its first read failed, as in a page that is still loading: unknown, not uninteresting.
+        var isUnanswered = false
         /// A popover or sheet: it may hang outside its window.
         var floats = false
         var lastRead: UInt64 = 0
@@ -57,8 +59,10 @@ final class WindowTree {
     /// Messages sent, for measuring.
     private(set) var messages = 0
     var count: Int { entries.count }
+    private let ask: (AXElement, AXAttributes) -> AXReply
 
-    init(window: AXElement, visibleOnly: Bool, registry: inout NodeRegistry) {
+    init(window: AXElement, visibleOnly: Bool, registry: inout NodeRegistry, ask: @escaping (AXElement, AXAttributes) -> AXReply = { $0.read($1) }) {
+        self.ask = ask
         root = Entry(window, id: registry.id(for: window), parent: nil)
         self.visibleOnly = visibleOnly
         entries[window] = root; unread = [root]
@@ -98,8 +102,9 @@ final class WindowTree {
         var index = 0
         defer { urgent.removeFirst(min(index, urgent.count)) }
         while index < urgent.count, clock.now < deadline {
-            let entry = urgent[index]; index += 1
+            let entry = urgent[index]
             if entry.lastRead != pass { try visit(entry, announced: entry.restless == 0, &registry) }
+            index += 1
         }
         try readPending(until: deadline, limit: limit, &registry)
         if clock.now < deadline {
@@ -118,8 +123,11 @@ final class WindowTree {
         defer { unread.removeFirst(head); isTruncated = !unread.isEmpty }
         // Breadth first: when time runs out, what is missing is detail and not a whole side of the window.
         while head < unread.count, entries.count - unread.count + head < limit, clock.now < deadline {
-            let entry = unread[head]; head += 1
+            let entry = unread[head]
+            // When the app is too busy to answer, it stays first in the queue. Nothing else would ask for
+            // it again, and what it contains, often a whole page, would be missing for good.
             if entry.isAlive, !entry.isRead { try visit(entry, announced: true, &registry) }
+            head += 1
         }
     }
 
@@ -140,12 +148,12 @@ final class WindowTree {
     private func visit(_ entry: Entry, announced: Bool, _ registry: inout NodeRegistry) throws(AXFault) {
         guard entry.isAlive else { return }
         entry.lastRead = pass
-        let before = entry.node, children = entry.reported.count, wasRead = entry.isRead
+        let before = entry.node, children = entry.reported.count, wasRead = entry.isRead, wasIgnored = entry.isIgnored
         do { try load(entry, &registry) } catch {
             guard error == .gone, entry !== root else { throw error }
             return remove(entry)
         }
-        let differs = before != entry.node || children != entry.reported.count
+        let differs = before != entry.node || children != entry.reported.count || wasIgnored != entry.isIgnored
         if differs || !wasRead { changed = true }
         if differs, wasRead, !announced { entry.restless = 40 } else if entry.restless > 0 { entry.restless = differs ? 40 : entry.restless - 1 }
     }
@@ -161,10 +169,14 @@ final class WindowTree {
         let once = entry.isRead && !entry.isIgnored && !AXRoles.isText(old.role) && old.role != .secureField
         let key = ListKey(role: old.role, titled: !entry.subrole.isEmpty, labelled: !old.label.isEmpty && entry.borrowed == nil, scrolled: scrolled)
         let extra = once ? list(key, base, entry.subrole) : nil
-        guard let reply = try read(entry.element, extra ?? base) else { entry.isRead = true; entry.isIgnored = true; return }
+        guard let reply = try read(entry.element, extra ?? base) else {
+            // What is already known of it stays until it answers or its container drops it.
+            if !entry.isRead { entry.isRead = true; entry.isIgnored = true; entry.isUnanswered = true }
+            return
+        }
 
         let raw = reply.string("AXRole")
-        entry.isRead = true
+        entry.isRead = true; entry.isUnanswered = false
         entry.isIgnored = AXRoles.ignored.contains(raw) || raw == "AXMenu" || raw == "AXMenuBar"
         guard !entry.isIgnored else { return adopt([], entry, &registry) }
         entry.subrole = reply.string("AXSubrole")
@@ -191,7 +203,7 @@ final class WindowTree {
 
     private func read(_ element: AXElement, _ list: AXAttributes) throws(AXFault) -> AXReply? {
         messages += 1
-        let reply = element.read(list)
+        let reply = ask(element, list)
         if let fault = AXFault(reply.error) { throw fault }
         return reply.error == .success ? reply : nil
     }
@@ -359,8 +371,9 @@ final class WindowTree {
         var visited: [Entry] = []; visited.reserveCapacity(order.count + 16)
         let focus = focused.flatMap { entries[$0]?.id }
         func emit(_ entry: Entry, _ parent: NodeID?) {
-            guard entry.isRead, !entry.isIgnored else { return }
+            guard entry.isRead, !entry.isIgnored || entry.isUnanswered else { return }
             visited.append(entry)
+            guard !entry.isIgnored else { return }
             let keeps = isWorthShowing(entry)
             if keeps {
                 var node = entry.node
