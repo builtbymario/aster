@@ -128,6 +128,10 @@ extension ModelConnection {
     }
 }
 
+extension ManagedPolicy {
+    nonisolated func offers(_ preset: ProviderPreset) -> Bool { allowedProviders?.contains(preset.id) ?? true }
+}
+
 // MARK: Add a connection
 
 /// Pick a vendor, say how to pay for it, try it, and see what it brings.
@@ -212,10 +216,7 @@ private struct ProviderList: View {
         .task { focused = true; plans = await core.panels.connections.plans(); found = await core.panels.connections.discover() }
     }
     private var presets: [ProviderPreset] {
-        let allowed = ProviderPreset.builtIn.filter { preset in
-            guard preset.kind != .hub, preset.kind != .plan else { return false }
-            return managed.allowedProviders?.contains(preset.id) ?? true
-        }
+        let allowed = ProviderPreset.builtIn.filter { $0.kind != .hub && $0.kind != .plan && managed.offers($0) }
         return Fuzzy.rank(allowed, query: query) { $0.name }
     }
     private func open(_ item: FoundProvider) {

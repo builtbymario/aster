@@ -83,10 +83,12 @@ struct OnboardingView: View {
     }
 }
 
-/// What is already on this Mac, first; the rest behind one button.
+/// What is already on this Mac, first; then, while nothing is connected, what most people have; the rest behind one button.
 private struct ConnectStep: View {
     @Environment(AppCore.self) private var core
     @State private var found: [FoundProvider]?
+    @State private var plans: [PlanEntry] = []
+    @State private var managed = ManagedPolicy()
     @State private var busy: String?
     @State private var sheet: Opening?
     @State private var problem: String?
@@ -99,12 +101,12 @@ private struct ConnectStep: View {
             ScrollView { rows.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: height)
             HStack(spacing: Theme.Space.s) {
                 Button(L("Otra IA…")) { sheet = Opening(step: .choose) }.buttonStyle(.secondary)
-                Button(L("Usar la clave que he copiado"), action: paste).buttonStyle(.secondary).help(L("Aster solo mira el portapapeles cuando pulsas aquí."))
+                if managed.allowPersonalKeys != false { Button(L("Usar la clave que he copiado"), action: paste).buttonStyle(.secondary).help(L("Aster solo mira el portapapeles cuando pulsas aquí.")) }
             }
             if let problem { StatusLabel(problem, symbol: "exclamationmark.triangle", tone: .warning) }
         }
-        .task { found = await core.panels.connections.discover() }
-        .sheet(item: $sheet, onDismiss: { Task { await core.models.refresh() } }) { opening in AddConnectionSheet(managed: ManagedPolicy(), step: opening.step) }
+        .task { managed = await core.panels.managed(); plans = await core.panels.connections.plans(); found = await core.panels.connections.discover() }
+        .sheet(item: $sheet, onDismiss: { Task { await core.models.refresh() } }) { opening in AddConnectionSheet(managed: managed, step: opening.step) }
     }
     private var rows: some View {
         VStack(spacing: 0) {
@@ -115,6 +117,11 @@ private struct ConnectStep: View {
                 }
             }
             if found == nil { row("magnifyingglass", L("Buscando en este Mac…"), "") { ProgressView().controlSize(.small) } }
+            if core.models.connections.isEmpty {
+                ForEach(UsualProvider.all(plans: plans, managed: managed)) { item in
+                    row(item.symbol, item.name, item.detail) { Button(item.action) { sheet = Opening(step: item.step) }.buttonStyle(.secondary).disabled(busy != nil).accessibilityLabel(LF("Usar %@", item.name)) }
+                }
+            }
         }
     }
     private func row(_ symbol: String, _ name: String, _ detail: String, @ViewBuilder trailing: () -> some View) -> some View {
@@ -150,6 +157,27 @@ private struct ConnectStep: View {
 
 private extension FoundProvider {
     var useTitle: String { if case .plan(let entry) = way, entry.id == PlanEntry.chatGPT { entry.connectTitle } else { L("Usar") } }
+}
+
+/// An AI most people already have, offered even when nothing of it is on this Mac.
+struct UsualProvider: Identifiable {
+    var id: String
+    var name: String
+    var detail: String
+    var symbol: String
+    var action: String
+    var step: AddConnectionSheet.Step
+
+    static func all(plans: [PlanEntry], managed: ManagedPolicy) -> [UsualProvider] {
+        let plan = managed.allowPlans == false ? [] : plans.filter { $0.id == PlanEntry.chatGPT && $0.connection == nil && $0.isAllowed }.map {
+            UsualProvider(id: $0.id, name: $0.name, detail: $0.line, symbol: $0.symbol, action: $0.connectTitle, step: .plan($0))
+        }
+        let keys = managed.allowPersonalKeys == false ? [] : [("anthropic", "Claude"), ("openai", "OpenAI"), ("gemini", "Gemini")].compactMap { id, name -> UsualProvider? in
+            guard let preset = ProviderPreset.builtIn(id), managed.offers(preset) else { return nil }
+            return UsualProvider(id: id, name: name, detail: LF("Con una clave de %@", preset.name), symbol: preset.kind.symbol, action: L("Conectar"), step: .key(preset, Connection(preset: preset)))
+        }
+        return plan + keys
+    }
 }
 
 /// Which vendor a key belongs to, by how it begins.

@@ -125,6 +125,16 @@ struct SettingsLogicTests {
         #expect(KeyGuess.preset(for: "sk-ant- esto es una frase cualquiera") == nil)
         #expect(KeyGuess.preset(for: "contraseña-de-otra-cosa-larga") == nil)
     }
+    @Test func theWelcomeOffersWhatMostPeopleHave() async {
+        let plans = await DemoConnections().plans()
+        func offered(_ change: (inout ManagedPolicy) -> Void = { _ in }) -> [String] {
+            var managed = ManagedPolicy(); change(&managed)
+            return UsualProvider.all(plans: plans, managed: managed).map(\.id)
+        }
+        #expect(offered() == ["chatgpt", "anthropic", "openai", "gemini"])
+        #expect(offered { $0.allowPlans = false; $0.allowedProviders = ["openai"] } == ["openai"], "Only what the company allows")
+        #expect(offered { $0.allowPersonalKeys = false } == ["chatgpt"])
+    }
     @Test func splitsACommandLikeATerminal() {
         #expect(CommandWords.split("npx -y  \"@empresa/mi servidor\" --name ''") == ["npx", "-y", "@empresa/mi servidor", "--name", ""])
         #expect(CommandWords.split("   ").isEmpty)
