@@ -1,4 +1,5 @@
 import AppKit
+import AsterAgent
 import AsterKit
 import AsterMac
 import Foundation
@@ -17,6 +18,14 @@ struct PanelFormatTests {
         #expect(moment(72) == "el domingo a las 12:00")
         #expect(PanelFormat.limit(now.addingTimeInterval(9000), now: now, zone: zone) == "las 14:30" && PanelFormat.limit(now.addingTimeInterval(72_000), now: now, zone: zone) == moment(20))
         #expect(PanelFormat.day(now.addingTimeInterval(20 * 86_400), now: now, zone: zone).hasPrefix("el 20 ene"))
+    }
+    @Test func onlyWhatIsNotAstersHasToBeAccepted() throws {
+        func accept(_ state: SkillEntry.State?, builtIn: Bool = false, from source: String? = nil) throws -> String? {
+            let skill = try Skill(parsing: "---\nname: tarifas\ndescription: Calcula tarifas\n---\nUsa la tabla.", isBuiltIn: builtIn)
+            return SkillSheet.Subject(skill: skill, source: source.map { URL(filePath: $0) }, state: state).accept
+        }
+        #expect(try accept(nil, from: "/tmp/tarifas") == "Añadir" && accept(.on, from: "/tmp/tarifas") == "Sustituir")
+        #expect(try accept(.changed) == "Activar" && accept(.off) == "Activar" && accept(.on) == nil && accept(.off, builtIn: true) == nil)
     }
     @Test func triggersInPlainLanguage() {
         #expect(PanelFormat.trigger(.schedule(hour: 8, minute: 5, weekdays: [2, 3, 4, 5, 6], timeZone: "Europe/Madrid")) == "De lunes a viernes a las 8:05")

@@ -93,9 +93,20 @@ nonisolated struct SkillInfo: Identifiable, Hashable, Sendable {
     var title: String
     var summary: String
 }
+/// A request that a connector offers ready to send, also called with "/".
+nonisolated struct ReadyRequest: Hashable, Sendable {
+    var connector: UUID
+    var name: String
+    var title: String
+    var summary: String
+}
 nonisolated protocol SkillListing: Sendable {
     func skills() async -> [SkillInfo]
     func instructions(for skill: String) async -> String?
+    /// Those of the connectors that are on.
+    func requests() async -> [ReadyRequest]
+    /// For the message box: somebody else wrote it, so the person reads it before sending it.
+    func text(of request: ReadyRequest) async throws -> String
 }
 
 nonisolated protocol Dictating: Sendable {

@@ -110,9 +110,17 @@ nonisolated extension MissionItem.State {
 }
 
 nonisolated struct LiveSkills: SkillListing {
-    let library: SkillLibrary
+    let library: SkillLibrary, connectors: MCPManager
     func skills() async -> [SkillInfo] { await library.skills().map { SkillInfo(id: $0.name, title: $0.title, summary: $0.summary) } }
     func instructions(for skill: String) async -> String? { await library.instructions(for: skill) }
+    func requests() async -> [ReadyRequest] {
+        var found: [ReadyRequest] = []
+        for status in await connectors.status() where status.server.enabled {
+            found += ((try? await connectors.prompts(status.id)) ?? []).map { ReadyRequest(connector: $0.server, name: $0.name, title: $0.title, summary: status.server.name) }
+        }
+        return found
+    }
+    func text(of request: ReadyRequest) async throws -> String { try await connectors.text(of: request.name, from: request.connector) }
 }
 
 nonisolated struct LiveAgenda: AgendaProviding {

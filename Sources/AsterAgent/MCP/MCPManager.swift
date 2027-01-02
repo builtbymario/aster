@@ -2,10 +2,7 @@ import AsterKit
 import AsterPolicy
 import Foundation
 
-public struct MCPPrompt: Sendable, Hashable {
-    public struct Argument: Sendable, Hashable { public var name: String, description: String, required: Bool }
-    public var server: UUID, name: String, title: String, description: String, arguments: [Argument]
-}
+public struct MCPPrompt: Sendable, Hashable { public var server: UUID, name: String, title: String }
 
 public struct MCPStatus: Sendable, Hashable, Identifiable {
     public enum State: Sendable, Hashable { case off, idle, connecting, ready, needsSignIn, failed(String) }
@@ -324,20 +321,20 @@ public actor MCPManager: ToolProviding {
     private func request(_ id: UUID, _ method: String, _ params: JSONValue, name: String) async throws -> JSONValue {
         do { return try await session(try await server(id)).call(method, params, name: name) } catch { throw note(id, error) }
     }
-    /// The ready-made requests of a server, for the person to pick from the `/` menu.
+    /// The ready-made requests of a server, for the person to pick from the `/` menu. Those that need data
+    /// to be filled in have no place in a menu and are left out.
     public func prompts(_ id: UUID) async throws -> [MCPPrompt] {
         guard catalogs[id]?.hasPrompts == true else { return [] }
         let items: [JSONValue]
         do { items = try await session(try await server(id)).list("prompts/list", "prompts", limit: 200).items } catch { throw note(id, error) }
         return items.compactMap { item in
-            guard let name = item["name"]?.string else { return nil }
-            let arguments = item["arguments"]?.array?.compactMap { argument in argument["name"]?.string.map { MCPPrompt.Argument(name: $0, description: MCPText.clean(argument["description"]?.string ?? "", limit: 200), required: argument["required"]?.bool == true) } } ?? []
-            return MCPPrompt(server: id, name: name, title: MCPText.clean(item["title"]?.string ?? name, limit: 80).oneLine, description: MCPText.clean(item["description"]?.string ?? "", limit: 300), arguments: arguments)
+            guard let name = item["name"]?.string, !(item["arguments"]?.array ?? []).contains(where: { $0["required"]?.bool == true }) else { return nil }
+            return MCPPrompt(server: id, name: name, title: MCPText.clean(item["title"]?.string ?? name, limit: 80).oneLine)
         }
     }
     /// The text of one of them, to put in the message box: the person reads it before sending it.
-    public func text(of prompt: MCPPrompt, arguments: [String: String]) async throws -> String {
-        let result = try await request(prompt.server, "prompts/get", ["name": .string(prompt.name), "arguments": .object(arguments.mapValues(JSONValue.string))], name: prompt.name)
+    public func text(of prompt: String, from id: UUID) async throws -> String {
+        let result = try await request(id, "prompts/get", ["name": .string(prompt)], name: prompt)
         return MCPText.clean((result["messages"]?.array ?? []).compactMap { $0.at("content", "text")?.string }.joined(separator: "\n\n"), limit: 20_000)
     }
 }

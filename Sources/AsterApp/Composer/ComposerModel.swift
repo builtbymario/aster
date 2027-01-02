@@ -67,7 +67,7 @@ nonisolated struct ComposerToken: Hashable, Sendable {
 }
 
 nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
-    enum Value: Hashable, Sendable { case skill(SkillInfo), mention(Mention) }
+    enum Value: Hashable, Sendable { case skill(SkillInfo), request(ReadyRequest), mention(Mention) }
     var id: String
     var title: String
     var detail: String
@@ -97,6 +97,7 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
     @ObservationIgnored private var lookup: Task<Void, Never>?
     @ObservationIgnored private var dictation: Task<Void, Never>?
     @ObservationIgnored private var dismissed: Range<Int>?
+    @ObservationIgnored private var requests: [ReadyRequest] = []
     init(core: AppCore) { self.core = core }
 
     var currentRoute: ModelRoute { route ?? core.preferences.route }
@@ -106,7 +107,7 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
 
     func take() -> ComposerDraft {
         let taken = draft
-        draft = ComposerDraft(); caretRequest = 0; close(); problem = nil
+        draft = ComposerDraft(); caretRequest = 0; close(); dismissed = nil; problem = nil
         return taken
     }
     func edited(_ text: String, caret: Int) {
@@ -145,18 +146,32 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
         guard found != token else { return }
         token = found
         guard let found, found.range.lowerBound != dismissed?.lowerBound else { lookup?.cancel(); suggestions = []; return }
+        highlighted = 0
+        if found.kind == .skill, found.query.isEmpty { askConnectors() }
+        look(for: found)
+    }
+    /// They may take a while to answer, so Aster's own skills do not wait for them.
+    private func askConnectors() {
+        Task {
+            let found = await core.services.skills.requests()
+            guard found != requests else { return }
+            requests = found
+            if let token, token.kind == .skill, token.range.lowerBound != dismissed?.lowerBound { look(for: token) }
+        }
+    }
+    private func look(for found: ComposerToken) {
         lookup?.cancel()
         lookup = Task {
             let options = await options(for: found.kind)
             guard !Task.isCancelled else { return }
             suggestions = Array(Fuzzy.rank(options, query: found.query) { $0.title + " " + $0.detail }.prefix(7))
-            highlighted = 0
         }
     }
     private func options(for kind: ComposerToken.Kind) async -> [ComposerSuggestion] {
         switch kind {
         case .skill:
             return await core.services.skills.skills().map { .init(id: $0.id, title: $0.id, detail: $0.title, symbol: "text.badge.star", value: .skill($0)) }
+                + requests.map { .init(id: $0.connector.uuidString + $0.name, title: $0.title, detail: $0.summary, symbol: "puzzlepiece.extension", value: .request($0)) }
         case .mention:
             let projects = core.library.projects
             var files: [FileEntry] = []
@@ -177,6 +192,7 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
         let inserted: String
         switch suggestion.value {
         case .skill(let skill): inserted = "/" + skill.id + " "
+        case .request(let request): return fill(in: request)
         case .mention(let mention): inserted = "@" + mention.title + " "; draft.mentions.append(mention)
         }
         var units = Array(draft.text.utf16)
@@ -185,6 +201,20 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
         caret = token.range.lowerBound + inserted.utf16.count
         caretRequest = caret
         close()
+    }
+    private func fill(in request: ReadyRequest) {
+        let command = token.map { String(decoding: Array(draft.text.utf16)[$0.range.clamped(to: 0..<draft.text.utf16.count)], as: UTF16.self) } ?? ""
+        dismissSuggestions()
+        problem = nil; reading += 1
+        Task {
+            defer { reading -= 1 }
+            do {
+                let text = try await core.services.skills.text(of: request)
+                // What the person has written meanwhile stays.
+                let rest = (draft.text.hasPrefix(command) ? String(draft.text.dropFirst(command.count)) : draft.text).trimmingCharacters(in: .whitespacesAndNewlines)
+                replaceText(rest.isEmpty ? text : text + "\n\n" + rest)
+            } catch { problem = error.localizedDescription }
+        }
     }
     func dismissSuggestions() { dismissed = token?.range; close() }
     private func close() { lookup?.cancel(); token = nil; suggestions = []; highlighted = 0 }

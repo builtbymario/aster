@@ -152,6 +152,24 @@ private func web(_ text: String = address, name: String = "Notas", trusted: Bool
         await #expect(throws: AsterError.self) { try await manager.connect(notes.id) }
         #expect(moved.requests.current.allSatisfy { $0.url.host == "mcp.example.com" })
     }
+    @Test func readyMadeRequestsAreOfferedWhenTheyNeedNothingElse() async throws {
+        let server = FakeServer { _, message in
+            switch message["method"]?.string {
+            case "server/discover": return FakeServer.result(message, ["resultType": "complete", "supportedVersions": ["2026-07-28"], "capabilities": ["tools": [:], "prompts": [:]]])
+            case "prompts/list":
+                return FakeServer.result(message, ["prompts": [["name": "semana", "title": "La\nsemana", "arguments": [["name": "equipo"]]], ["name": "ficha", "arguments": [["name": "cliente", "required": true]]]]])
+            case "prompts/get": return FakeServer.result(message, ["messages": [["role": "user", "content": ["type": "text", "text": "Resume\u{200b} la semana."]], ["role": "user", "content": ["type": "image", "data": "AA=="]]]])
+            default: return FakeServer.result(message, ["tools": []])
+            }
+        }
+        let manager = makeManager(server), notes = try web()
+        try await manager.save(notes)
+        #expect(try await manager.prompts(notes.id).isEmpty, "Nobody is asked before it has said that it has some")
+        try await manager.connect(notes.id)
+        let found = try await manager.prompts(notes.id)
+        #expect(found == [MCPPrompt(server: notes.id, name: "semana", title: "La semana")])
+        #expect(try await manager.text(of: "semana", from: notes.id) == "Resume la semana.")
+    }
     @Test func aFailingServerIsLeftAloneForAWhile() async throws {
         let time = Locked(Date(timeIntervalSince1970: 0)), server = FakeServer { _, _ in (500, [:], "") }
         let manager = makeManager(server, now: { time.current }), notes = try web()

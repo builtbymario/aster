@@ -83,7 +83,7 @@ struct ComposerView: View {
                         .buttonStyle(.plain).offset(x: 8, y: -8).help(L("Quitar")).accessibilityLabel(LF("Quitar %@", file.blob.name))
                     }
             }
-            if composer.reading > 0 { ProgressView().controlSize(.small).frame(width: 56, height: 44).accessibilityLabel(L("Leyendo archivos")) }
+            if composer.reading > 0 { ProgressView().controlSize(.small).frame(width: 56, height: 44).accessibilityLabel(L("Leyendo")) }
         }
         .padding(.top, Theme.Space.xs)
     }

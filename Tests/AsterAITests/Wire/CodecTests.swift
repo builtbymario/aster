@@ -139,7 +139,6 @@ import Testing
         let events = try ChatCodec(provider: "c").decode(call)
         let broken = try #require(events.calls.first)
         #expect(broken.arguments == .string("{\"city\": "))
-        #expect(broken.argumentsProblem != nil)
         // And the history stays valid for every provider.
         for (_, codec) in Self.codecs {
             let body = try codec.encode(ModelRequest(model: "m", messages: [ChatMessage(role: .user, text: "x"), events.message]), record: nil)

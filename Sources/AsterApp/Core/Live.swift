@@ -23,10 +23,11 @@ extension AppCore {
         let services = Services(
             store: store, router: modules.router, policy: modules.gate, agent: LiveAgent(agent: modules.turns, missions: modules.missions, store: store, voice: voice), audit: modules.audit,
             secrets: modules.secrets, models: LiveModels(catalog: modules.catalog, router: modules.router), missions: LiveMissions(missions: modules.missions, folder: folders.files),
-            agenda: LiveAgenda(events: modules.events), files: shelf, skills: LiveSkills(library: modules.skills), dictation: LiveDictation(voice: voice), describe: modules.describe)
+            agenda: LiveAgenda(events: modules.events), files: shelf, skills: LiveSkills(library: modules.skills, connectors: modules.connectors), dictation: LiveDictation(voice: voice), describe: modules.describe)
         let panels = PanelServices(
             lumi: LiveLumi(lumi: modules.lumi, hub: modules.hubWork), estela: modules.flow,
             estelaSettings: LiveEstelaSettings(flow: modules.flow, limits: modules.limits, store: store, desktop: modules.desktop, recipes: modules.recipes),
+            skills: modules.skills,
             connections: LiveConnections(store: modules.connections, catalog: modules.catalog, router: modules.router, directory: modules.planDirectory), access: LiveAccess(host: modules.host), system: system, voice: voice,
             privacy: privacy, connectors: LiveConnectors(manager: modules.connectors), search: LiveSearch(store: store, secrets: modules.secrets), phone: LivePhone(host: modules.remote, store: store),
             company: LiveCompany(hub: modules.hub, managed: modules.managed, policy: modules.policy, connections: modules.connections, catalog: modules.catalog, audit: modules.audit, follower: modules.follower, work: modules.hubWork, version: Modules.version, openPage: openPage),

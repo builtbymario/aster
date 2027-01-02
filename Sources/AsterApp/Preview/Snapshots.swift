@@ -22,7 +22,7 @@ enum Snapshots {
     private static var passes: [Pass] {
         if Localization.language != "es" { return [Pass(name: Localization.language, appearance: .light)] }
         return [Pass(name: "light", appearance: .light), Pass(name: "dark", appearance: .dark),
-                Pass(name: "narrow", appearance: .light, size: NSSize(width: 760, height: 520), only: ["today", "chat", "mission", "empty-chat", "models", "project", "palette", "responsibilities", "activity-usage"])]
+                Pass(name: "narrow", appearance: .light, size: NSSize(width: 760, height: 572), only: ["today", "chat", "mission", "empty-chat", "models", "project", "palette", "responsibilities", "activity-usage"])]
     }
     static func run(core: AppCore, folder: URL) async {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

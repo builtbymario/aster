@@ -52,16 +52,19 @@ public actor SkillLibrary: ToolProviding, TurnHook {
 
     // MARK: Changes
 
-    public func setEnabled(_ enabled: Bool, _ name: String) async throws {
-        let skill = try find(name)
+    /// Turning on one of the folder accepts its files as they are in `skill`, which the person has just read.
+    public func setEnabled(_ enabled: Bool, _ skill: Skill) async throws {
+        let name = skill.name, current = try find(name)
+        guard !enabled || current.fingerprint == skill.fingerprint else { throw Self.changed(name) }
         var choices = try await savedChoices()
         if enabled { choices.off.remove(name) } else { choices.off.insert(name) }
         if enabled, !skill.isBuiltIn { choices.accepted[name] = skill.fingerprint }
         try await store.set(choices, for: Self.key)
     }
-    /// Copies a folder with a SKILL.md and turns it on. The person must have seen the text (`preview`) and agreed.
-    @discardableResult public func add(from source: URL, replacing: Bool = false) async throws -> Skill {
+    /// Copies a folder with a SKILL.md and turns it on. `seen` is what `preview` gave and the person agreed to.
+    public func add(_ seen: Skill, from source: URL, replacing: Bool = false) async throws {
         let (skill, contents) = try Self.read(source)
+        guard skill.fingerprint == seen.fingerprint else { throw Self.changed(skill.name) }
         guard !builtIn.contains(where: { $0.name == skill.name }) else { throw AsterError(.invalidInput, LF("Aster ya trae una habilidad «%@». Cambia «name» en SKILL.md y vuelve a importarla.", skill.name)) }
         let target = folder.appendingPathComponent(skill.name), files = FileManager.default
         let exists = files.fileExists(atPath: target.path)
@@ -79,11 +82,10 @@ public actor SkillLibrary: ToolProviding, TurnHook {
             do { try files.moveItem(at: draft, to: target) } catch { if exists { try? files.moveItem(at: old, to: target) }; throw error }
         } catch { throw AsterError(.storage, L("No se ha podido guardar la habilidad. Comprueba que queda espacio en el disco.")) }
         loaded = nil
-        try await setEnabled(true, skill.name)
-        return skill
+        try await setEnabled(true, skill)
     }
     /// What a folder holds, to show it before adding it.
-    public nonisolated func preview(_ source: URL) throws -> Skill { try Self.read(source).skill }
+    public func preview(_ source: URL) throws -> Skill { try Self.read(source).skill }
 
     public func remove(_ name: String) async throws {
         guard try !find(name).isBuiltIn else { throw AsterError(.unsupported, L("Las habilidades de Aster no se borran. Puedes desactivarla.")) }
@@ -123,7 +125,7 @@ public actor SkillLibrary: ToolProviding, TurnHook {
         guard let hash = skill.files[file] else { throw AsterError(.notFound, LF("La habilidad no tiene el archivo «%@».", file)) }
         guard let data = try? Data(contentsOf: folder.appendingPathComponent(skill.name).appendingPathComponent(file)), SHA256.hex(data) == hash else {
             loaded = nil
-            throw AsterError(.denied, LF("Los archivos de la habilidad «%@» han cambiado. Revísala en Ajustes y vuelve a activarla.", name))
+            throw Self.changed(name)
         }
         guard let text = String(data: data, encoding: .utf8) else { throw AsterError(.unsupported, LF("«%@» no es un archivo de texto.", file)) }
         return ToolOutput(text)
@@ -144,6 +146,7 @@ public actor SkillLibrary: ToolProviding, TurnHook {
         guard !skill.isBuiltIn, choices.accepted[skill.name] != skill.fingerprint else { return .on }
         return choices.accepted[skill.name] == nil ? .off : .changed
     }
+    private static func changed(_ name: String) -> AsterError { AsterError(.denied, LF("Los archivos de la habilidad «%@» han cambiado. Revísala en Ajustes y vuelve a activarla.", name)) }
     private func find(_ name: String) throws -> Skill {
         guard let skill = (builtIn + load().skills).first(where: { $0.name == name }) else { throw AsterError(.notFound, LF("No existe la habilidad «%@».", name)) }
         return skill

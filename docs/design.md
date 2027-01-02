@@ -96,7 +96,7 @@ Lista a la izquierda, detalle a la derecha: qué cuida, cuándo mira, hasta dón
 Tres pestañas: **Registro** (qué se hizo, paso a paso, con tiempos), **Uso** (gasto y tokens por día, modelo y proyecto; cuotas) y **Auditoría** (cadena verificada, exportar).
 
 ### Ajustes
-Ventana de ajustes con lista: General · Modelos y planes · Lumi · Estela · Voz · Privacidad y permisos · Conectores · iPhone · Empresa. Lo que fija la empresa aparece bloqueado con «Lo gestiona {organización}». En Privacidad están lo que Aster recuerda (corregir y olvidar) y lo archivado (recuperar y eliminar). Archivar y eliminar se pueden deshacer desde el aviso.
+Ventana de ajustes con lista: General · Modelos y planes · Lumi · Estela · Voz · Privacidad y permisos · Conectores · iPhone · Empresa. Lo que fija la empresa aparece bloqueado con «Lo gestiona {organización}». En Privacidad están lo que Aster recuerda (corregir y olvidar) y lo archivado (recuperar y eliminar). Archivar y eliminar se pueden deshacer desde el aviso. En Conectores están también el buscador y las habilidades; una que no es de Aster se lee entera antes de aceptarla, y otra vez si sus archivos cambian. El menú «/» del compositor ofrece las habilidades y las peticiones ya preparadas de los conectores, que se escriben en el mensaje para leerlas antes de enviarlas.
 
 ### Barra de Estela
 Panel flotante de 560 pt centrado en el tercio inferior, material del sistema, radio 16. Reposo: campo y micrófono. En acción: paso actual, app, tiempo y «Parar». Se pliega a una píldora mientras trabaja. En pantalla, un anillo de 2 pt de acento sobre el control que va a tocar, con su nombre; nada más.

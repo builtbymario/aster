@@ -1,14 +1,9 @@
 import Foundation
 
 // Models sometimes write arguments that are not a JSON object. Adapters keep that text as a string
-// instead of failing the whole answer, and whoever runs the tool answers with `argumentsProblem` so
-// the model can correct itself.
+// instead of failing the whole answer: the check against the tool's schema refuses it and the model
+// can correct itself.
 extension ToolCall {
-    /// What to tell the model when its arguments cannot be used; nil when they are an object.
-    public var argumentsProblem: String? {
-        if case .object = arguments { return nil }
-        return "The arguments of \(name) were not a valid JSON object, so the tool did not run. Call it again with a complete JSON object that follows its schema."
-    }
     /// Reads streamed arguments. Empty text is an empty object; an object written inside a string is
     /// unwrapped; anything else stays as `.string` with the original text.
     public static func arguments(from text: String) -> JSONValue {

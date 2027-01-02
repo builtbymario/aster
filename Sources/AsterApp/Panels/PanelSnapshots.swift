@@ -1,4 +1,5 @@
 import AppKit
+import AsterAgent
 import AsterAI
 import AsterFlow
 import AsterKit
@@ -55,9 +56,13 @@ enum PanelSnapshots {
             scene("responsibility-hub") { ResponsibilitySheet(model: model, draft: ResponsibilityDraft(item: watched)) },
             scene("connect") { AddConnectionSheet(managed: ManagedPolicy()) },
             scene("connector-new") { AddConnectorSheet(known: []) },
+            scene("skills") { PaneForm { SkillsSection() }.frame(width: 560, height: 560).background(Theme.canvas) },
         ]
         if let preset = ProviderPreset.builtIn("anthropic") { all.append(scene("connect-key") { AddConnectionSheet(managed: ManagedPolicy(), step: .key(preset, Connection(preset: preset))) }) }
         all += [scene("connect-plan") { AddConnectionSheet(managed: ManagedPolicy(), step: .plan(DemoConnections.sample)) }, scene("connect-forbidden") { AddConnectionSheet(managed: ManagedPolicy(), step: .plan(DemoConnections.forbidden)) }]
+        if let skill = try? Skill(parsing: "---\nname: tarifas\ndescription: Calcula la tarifa de un cliente con el margen de la casa.\n---\n1. Busca el precio en precios.csv.\n2. Aplica el margen del cliente; si no tiene, un 32 %.\n3. Enseña el cálculo en una tabla y el total sin IVA.", files: ["precios.csv": "0"]) {
+            all.append(scene("skill-review") { SkillSheet(subject: .init(skill: skill, source: URL(filePath: "/"), state: nil)) { _ in } })
+        }
         all.append(scene("connector-review") { ReviewSheet(item: DemoConnectors.sample) { _ in } })
         for step in 0..<3 { all.append(scene("welcome-\(step + 1)") { OnboardingView(step: step) }) }
         return all

@@ -40,8 +40,11 @@ nonisolated struct PreviewAgenda: AgendaProviding {
     func changes() -> AsyncStream<Void> { AsyncStream { _ in } }
 }
 nonisolated struct PreviewSkills: SkillListing {
+    private static let connector = UUID()
     func skills() async -> [SkillInfo] { PreviewData.skills }
     func instructions(for skill: String) async -> String? { PreviewData.skills.first { $0.id == skill }?.summary }
+    func requests() async -> [ReadyRequest] { [ReadyRequest(connector: Self.connector, name: "weekly", title: "Resumen de la semana", summary: "Linear")] }
+    func text(of request: ReadyRequest) async throws -> String { "Resume lo que el equipo ha cerrado esta semana y lo que sigue abierto." }
 }
 actor PreviewMissions: MissionControlling {
     private nonisolated let hub = Broadcast<UUID>()

@@ -25,6 +25,7 @@ struct ConnectorsPane: View {
                 }
             }
             SearchSection()
+            SkillsSection()
         }
         .task { await load() }
         .sheet(item: $reviewing) { item in ReviewSheet(item: item, perform: perform) }

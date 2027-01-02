@@ -70,6 +70,18 @@ import Testing
         finder.query = ""
         #expect(finder.hits.isEmpty && !finder.searching)
     }
+    @Test func aReadyMadeRequestIsReadBeforeItIsSent() async throws {
+        let composer = ComposerModel(core: await AppCore.preview(pace: .zero, sample: .init()))
+        composer.edited("/", caret: 1)
+        #expect(await eventually { composer.suggestions.contains { if case .skill = $0.value { true } else { false } } })
+        composer.edited("/semana", caret: 7)
+        #expect(await eventually { composer.suggestions.first?.title == "Resumen de la semana" })
+        composer.acceptHighlighted()
+        #expect(composer.suggestions.isEmpty && !composer.canSend)
+        composer.edited("/semana solo de ventas", caret: 22)
+        #expect(await eventually { composer.canSend })
+        #expect(composer.draft.text.hasPrefix("Resume lo que el equipo") && composer.draft.text.hasSuffix("\n\nsolo de ventas"))
+    }
     @Test func thePlanOfAMissionWaitsInANarrowWindow() async {
         let core = await AppCore.preview(pace: .zero, sample: .init())
         core.isNarrow = true
