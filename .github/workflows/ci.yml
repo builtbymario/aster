@@ -80,8 +80,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
+      - run: python3 scripts/ci/translations.py
       - run: node --test
         working-directory: services/hub
-        if: hashFiles('services/hub/package.json') != ''
       - run: npm install --no-audit --no-fund --no-package-lock && npm test
         working-directory: services/relay
