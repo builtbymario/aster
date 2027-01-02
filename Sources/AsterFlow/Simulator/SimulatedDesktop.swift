@@ -11,8 +11,6 @@ public actor SimulatedDesktop: DesktopDriver {
         /// Messages in the inbox: each is three nodes, to make big windows.
         public var messages: Int
         public init(latency: Duration = .zero, reaction: Duration = .zero, launch: Duration = .zero, messages: Int = 3) { self.latency = latency; self.reaction = reaction; self.launch = launch; self.messages = messages }
-        /// Close to how a Mac feels, for the demo.
-        public static let lifelike = Options(latency: .milliseconds(8), reaction: .milliseconds(60), launch: .milliseconds(400))
     }
     /// Ways in which real apps misbehave.
     public enum Fault: Sendable, Hashable {
@@ -71,7 +69,6 @@ public actor SimulatedDesktop: DesktopDriver {
     public func visit(_ url: String) { browser.go(url); front = browser.ref.bundleID; running.insert(front); changed(window: true) }
     /// Returns when every accepted action has had its effect.
     public func settled() async { await pending?.value }
-    public func showTarget() { target.visible = true; changed() }
     /// The target appears somewhere else as soon as it is hit, this many times.
     public func jump(times: Int) { jumps = times }
     public func firstAction(after start: ContinuousClock.Instant) -> Duration? { arrivals.first { $0 >= start }.map { start.duration(to: $0) } }

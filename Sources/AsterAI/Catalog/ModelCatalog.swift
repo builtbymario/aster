@@ -1,8 +1,8 @@
 import AsterKit
 import Foundation
 
-/// Every model of every connection, asked live and kept for a few hours, plus the person's favourites
-/// and which model does each kind of work.
+/// Every model of every connection, asked live and kept for a few hours, plus which
+/// model does each kind of work.
 public actor ModelCatalog {
     /// One connection and what it offers now.
     public struct Listing: Sendable, Hashable, Identifiable {
@@ -40,7 +40,6 @@ public actor ModelCatalog {
     private var attempts: [String: Date] = [:]
     private var preferences: Preferences?
     private struct Preferences: Codable, Sendable {
-        var favourites: [ModelRef] = []
         var tiers: [String: ModelRef] = [:]
     }
     private static let preferencesKey = "ai.models.preferences"
@@ -56,7 +55,7 @@ public actor ModelCatalog {
 
     // MARK: Models
 
-    /// Listings, models, favourites or tiers changed.
+    /// Listings, models or tiers changed.
     public nonisolated func changes() -> AsyncStream<Void> { broadcast.stream() }
 
     /// What is known now, without the network. `everything` adds models that do not chat.
@@ -172,12 +171,8 @@ public actor ModelCatalog {
         ["gemini": "google", "xai": "x-ai", "mistral": "mistralai", "moonshot": "moonshotai", "zai": "z-ai", "alibaba": "qwen"][preset] ?? preset
     }
 
-    // MARK: Favourites and kinds of work
+    // MARK: Kinds of work
 
-    public func favourites() async -> [ModelRef] { await loadPreferences().favourites }
-    public func setFavourite(_ ref: ModelRef, _ isFavourite: Bool) async throws {
-        try await changePreferences { $0.favourites.removeAll { $0 == ref }; if isFavourite { $0.favourites.append(ref) } }
-    }
     /// The model the person wants for a kind of work; nil goes back to the automatic pick.
     public func choose(_ ref: ModelRef?, for tier: ModelTier) async throws { try await changePreferences { $0.tiers[tier.rawValue] = ref } }
     public func pick(for tier: ModelTier) async -> Pick? { await picks(for: tier).first }

@@ -27,7 +27,6 @@ struct RemoteSnapshot: Codable, Sendable {
     var approvals: [RemoteApproval]?
 }
 
-struct RemoteFrame: Codable, Sendable { var id = UUID(); var width: Int; var height: Int; var jpeg: Data; var time = Date() }
 struct RemotePoint: Codable, Sendable { var x: Double; var y: Double }
 struct RemoteInput: Codable, Sendable {
     var action: String; var frameID: UUID?; var x: Double?; var y: Double?; var text: String?; var key: String?; var direction: String?; var app: String?; var path: [RemotePoint]?

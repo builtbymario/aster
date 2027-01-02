@@ -7,7 +7,6 @@ public struct ReflexContext: Sendable {
     public var front: AppRef?
     public var screen: ElementIndex?
     public init(apps: [AppRef] = [], front: AppRef? = nil, screen: ElementIndex? = nil) { self.apps = apps; self.front = front; self.screen = screen }
-    var frontIsBrowser: Bool { front.map { Places.browsers.contains($0.bundleID) } ?? false }
 }
 
 public struct ReflexResult: Sendable, Hashable {

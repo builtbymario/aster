@@ -10,8 +10,6 @@ import Security
 /// keychain an unsigned build makes macOS ask the person before the first read of each item.
 public final class KeychainSecrets: SecretStore {
     public static let defaultService = "com.aster.desktop.secrets"
-    /// Where version 0.6 kept its keys, for the one-time import.
-    public static let legacyService = "com.aster.private-credentials"
 
     private let service: String
     private let keychain: any KeychainBackend

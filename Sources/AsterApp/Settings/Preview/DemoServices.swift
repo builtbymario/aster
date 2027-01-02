@@ -15,20 +15,20 @@ actor DemoLumi: LumiControlling {
     private let store: any WorkspaceStore
     private var chosen = LumiPreferences()
     private var paused = false
-    private let wake = Date().addingTimeInterval(3 * 3600)
     init(store: any WorkspaceStore) {
         self.store = store
         chosen.tone = "Breve y directo"
         chosen.actions = [.mail: .ask, .calendar: .allowWhenRequested, .reminders: .allow, .purchases: .handOff]
     }
-    func status() -> LumiStatus {
-        LumiStatus(phase: !chosen.enabled ? .off : paused ? .paused : .resting, nextWake: paused || !chosen.enabled ? nil : wake, spentToday: 0.12, dailyBudget: chosen.dailyBudget)
+    func status() async -> LumiStatus {
+        let wake = (try? await store.responsibilities())?.filter { $0.enabled && $0.hub != true }.compactMap(\.nextRun).min()
+        return LumiStatus(phase: !chosen.enabled ? .off : paused ? .paused : .resting, nextWake: paused || !chosen.enabled ? nil : wake, spentToday: 0.12, dailyBudget: chosen.dailyBudget)
     }
     func events() -> AsyncStream<LumiEvent> { hub.stream() }
     func currentPreferences() -> LumiPreferences { chosen }
-    func update(_ preferences: LumiPreferences) { chosen = preferences; hub.send(.status(status())) }
-    func pause(until: Date?) { paused = true; hub.send(.status(status())) }
-    func resume() { paused = false; hub.send(.status(status())) }
+    func update(_ preferences: LumiPreferences) async { chosen = preferences; hub.send(.status(await status())) }
+    func pause(until: Date?) async { paused = true; hub.send(.status(await status())) }
+    func resume() async { paused = false; hub.send(.status(await status())) }
     func draft(from sentence: String) -> Responsibility {
         Responsibility(title: "Facturas sin pagar", brief: sentence, trigger: .schedule(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6], timeZone: "Europe/Madrid"), autonomy: .prepare)
     }

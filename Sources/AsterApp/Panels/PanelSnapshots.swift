@@ -36,7 +36,10 @@ enum PanelSnapshots {
                 window.isReleasedWhenClosed = false
                 window.setContentSize(size); window.setFrameOrigin(NSPoint(x: 60, y: 60)); window.makeKeyAndOrderFront(nil)
                 shown.window = window
-                await pause(500)
+                await pause(300)
+                // A real sheet grows with what it loads.
+                window.setContentSize(controller.sizeThatFits(in: NSSize(width: 800, height: 640)))
+                await pause(200)
             }, window: { shown.window }, finish: { shown.window?.close(); shown.window = nil })
         }
         let model = ResponsibilitiesModel(store: core.services.store, lumi: core.panels.lumi)

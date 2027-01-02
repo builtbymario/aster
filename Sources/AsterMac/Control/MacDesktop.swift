@@ -48,23 +48,6 @@ public final class MacDesktop: DesktopDriver {
     /// Turns off what Aster switched on in other apps. Call it before quitting.
     public func shutdown() async { await reader.releaseAll() }
 
-    /// Areas of the front window whose pixels change, for apps without accessibility. It keeps the
-    /// screen capture on while somebody listens: use it for one task, never at rest.
-    public func screenChanges(framesPerSecond: Double = 4) -> AsyncThrowingStream<[UIRect], any Error> {
-        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(8)) { continuation in
-            let task = Task {
-                do {
-                    guard let app = FrontApp.current() else { throw AsterFailure.noApp }
-                    let stop = try await ScreenChanges.start(pid: app.pid, framesPerSecond: framesPerSecond) { rects, _ in if !rects.isEmpty { continuation.yield(rects) } }
-                    // Waits until the listener leaves.
-                    while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
-                    await stop()
-                } catch { continuation.finish(throwing: error) }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-
     private func resolve(_ app: AppRef?) throws -> AppRef {
         guard let app else {
             guard let front = FrontApp.current() else { throw AsterFailure.noApp }

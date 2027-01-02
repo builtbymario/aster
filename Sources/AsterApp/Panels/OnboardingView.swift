@@ -21,7 +21,7 @@ struct OnboardingView: View {
                     Text(message).font(Theme.reading).foregroundStyle(Theme.inkSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 switch step {
-                case 0: ConnectStep()
+                case 0: ConnectStep().layoutPriority(1)
                 case 1: care
                 default: permissions
                 }
@@ -91,20 +91,12 @@ private struct ConnectStep: View {
     @State private var sheet: Opening?
     @State private var problem: String?
     private struct Opening: Identifiable { let id = UUID(); var step: AddConnectionSheet.Step }
+    /// Many connections scroll; a few take only the room they need.
+    @State private var height = CGFloat.infinity
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            VStack(spacing: 0) {
-                ForEach(core.models.connections) { connection in
-                    row(connection.kind.symbol, connection.name, connection.summary) { StatusLabel(L("Conectada"), symbol: "checkmark", tone: .positive) }
-                }
-                ForEach((found ?? []).filter { item in !core.models.connections.contains { $0.id == item.id } }) { item in
-                    row("laptopcomputer", item.name, item.detail) {
-                        if busy == item.id { ProgressView().controlSize(.small) } else { Button(item.useTitle) { use(item) }.buttonStyle(.secondary).disabled(busy != nil).accessibilityLabel(LF("Usar %@", item.name)) }
-                    }
-                }
-                if found == nil { row("magnifyingglass", L("Buscando en este Mac…"), "") { ProgressView().controlSize(.small) } }
-            }
+            ScrollView { rows.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: height)
             HStack(spacing: Theme.Space.s) {
                 Button(L("Otra IA…")) { sheet = Opening(step: .choose) }.buttonStyle(.secondary)
                 Button(L("Usar la clave que he copiado"), action: paste).buttonStyle(.secondary).help(L("Aster solo mira el portapapeles cuando pulsas aquí."))
@@ -113,6 +105,17 @@ private struct ConnectStep: View {
         }
         .task { found = await core.panels.connections.discover() }
         .sheet(item: $sheet, onDismiss: { Task { await core.models.refresh() } }) { opening in AddConnectionSheet(managed: ManagedPolicy(), step: opening.step) }
+    }
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(core.models.connections) { connection in row(connection.kind.symbol, connection.name, connection.summary) { ConnectionStatus(connection.status) } }
+            ForEach((found ?? []).filter { item in !core.models.connections.contains { $0.id == item.id } }) { item in
+                row("laptopcomputer", item.name, item.detail) {
+                    if busy == item.id { ProgressView().controlSize(.small) } else { Button(item.useTitle) { use(item) }.buttonStyle(.secondary).disabled(busy != nil).accessibilityLabel(LF("Usar %@", item.name)) }
+                }
+            }
+            if found == nil { row("magnifyingglass", L("Buscando en este Mac…"), "") { ProgressView().controlSize(.small) } }
+        }
     }
     private func row(_ symbol: String, _ name: String, _ detail: String, @ViewBuilder trailing: () -> some View) -> some View {
         HStack(spacing: Theme.Space.m) {

@@ -58,8 +58,6 @@ private let anthropic: JSONValue = ["data": [
         #expect(await catalog.pick(for: .deep)?.isChosen == true)
         try await store.remove("openai")
         #expect(await catalog.pick(for: .deep)?.ref.provider == "anthropic")
-        try await catalog.setFavourite(sol, true); try await catalog.setFavourite(sol, true)
-        #expect(await catalog.favourites() == [sol])
     }
 
     @Test func versionsAreComparedAsNumbers() {

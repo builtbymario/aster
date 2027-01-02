@@ -36,11 +36,7 @@ struct ModelsPane: View {
                     Image(systemName: connection.kind.symbol).foregroundStyle(Theme.inkSoft).frame(width: 20).accessibilityHidden(true)
                     Explained(connection.name, connection.summary)
                     Spacer(minLength: Theme.Space.s)
-                    switch connection.status {
-                    case .ready: StatusLabel(L("Lista"), symbol: "checkmark", tone: .positive)
-                    case .checking: ProgressView().controlSize(.small)
-                    case .failed: StatusLabel(L("No responde"), symbol: "exclamationmark.triangle", tone: .warning)
-                    }
+                    ConnectionStatus(connection.status)
                     if connection.kind == .hub { Image(systemName: "lock").foregroundStyle(Theme.inkSoft).help(LF("Lo gestiona %@", managed.managerName)) } else {
                         IconButton(LF("Quitar %@", connection.name), symbol: "trash") { removing = connection }
                     }
@@ -326,6 +322,18 @@ private struct KeyForm: View {
                 try await service.add(connection, key: clean.isEmpty ? nil : clean)
                 go(.done(name: preset.name, models: models))
             } catch { problem = error.localizedDescription; busy = false }
+        }
+    }
+}
+
+struct ConnectionStatus: View {
+    var status: ModelConnection.Status
+    init(_ status: ModelConnection.Status) { self.status = status }
+    var body: some View {
+        switch status {
+        case .ready: StatusLabel(L("Lista"), symbol: "checkmark", tone: .positive)
+        case .checking: ProgressView().controlSize(.small)
+        case .failed: StatusLabel(L("No responde"), symbol: "exclamationmark.triangle", tone: .warning)
         }
     }
 }

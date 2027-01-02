@@ -3,7 +3,6 @@ import AsterFlow
 
 extension UIRect {
     init(_ rect: CGRect) { self.init(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height) }
-    var cgRect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
     var isEmpty: Bool { width <= 0 || height <= 0 }
     func intersects(_ other: UIRect) -> Bool { x < other.x + other.width && other.x < x + width && y < other.y + other.height && other.y < y + height }
     func intersection(_ other: UIRect) -> UIRect {

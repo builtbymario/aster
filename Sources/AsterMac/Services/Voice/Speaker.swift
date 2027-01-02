@@ -99,8 +99,6 @@ import NaturalLanguage
     }
     /// Quality first, then the person's own accent.
     private nonisolated static func score(_ voice: AVSpeechSynthesisVoice, _ region: String) -> Int { voice.quality.rawValue * 2 + (!region.isEmpty && voice.language.hasSuffix(region) ? 1 : 0) }
-    /// False when macOS only has the basic voice: Settings can then suggest downloading a better one.
-    public nonisolated static func hasNaturalVoice(for language: String) -> Bool { (bestVoice(for: language)?.quality ?? .default) != .default }
 
     /// macOS calls it from any thread.
     private final class Observer: NSObject, AVSpeechSynthesizerDelegate, Sendable {
