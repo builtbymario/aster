@@ -40,6 +40,7 @@ private actor WorkHub: HTTPTransport {
         case ("POST", "responsibilities") where parts.count == 4: looks(self, key); return (200, [:])
         case ("POST", "responsibilities"), ("PATCH", "responsibilities"):
             guard sent["brief"]?.string?.contains("https://") == true else { return (400, ["error": ["code": "invalid_input", "message": "Añade una dirección web."]]) }
+            for name in ["title", "brief", "notes"] { if let text = sent[name]?.string { sent[name] = .string(text.trimmingCharacters(in: .whitespacesAndNewlines)) } }
             let id = sent["id"]?.string ?? key, next: JSONValue = "2027-01-01T10:00:00Z"
             items[id] = (items[id] ?? [:]).merging(sent) { $1 }.merging(["nextRun": next]) { $1 }.filter { $1 != .null }
             return (200, .object(items[id] ?? [:]))
@@ -115,6 +116,18 @@ private struct Token: SecretStore {
         try await mac.change(item.id) { $0.notes = "" }
         try await mac.work.sync()
         #expect(await hub.items[item.id.uuidString]?["notes"] == "")
+    }
+
+    @Test func whoeverIsWritingIsNotInterrupted() async throws {
+        let hub = WorkHub(), mac = try await Mac(hub), item = assignment()
+        try await mac.store.save(item); try await mac.work.sync()
+        try await mac.change(item.id) { $0.brief += " y " }
+        try await mac.work.push()
+        #expect(try await mac.item(item.id)?.brief == item.brief + " y ")
+        #expect(await hub.items[item.id.uuidString]?["brief"]?.string == item.brief + " y")
+        _ = await hub.forgetCalls()
+        try await mac.work.push()
+        #expect(await hub.calls.isEmpty, "A space at the end is not a change")
     }
 
     @Test func deletingHereOrBringingItBackDeletesThere() async throws {

@@ -14,7 +14,7 @@ public actor HubWork {
     }
     private let hub: HubClient, store: any WorkspaceStore, storage: PolicyStorage<Agreement>
     private let sleep: @Sendable (TimeInterval) async throws -> Void, deliver: @Sendable ([FeedCard]) async -> Void
-    private var last: Task<Void, any Error>?
+    private var last: Task<Void, any Error>?, soon: Task<Void, Never>?
 
     /// `deliver` shows the cards that the Hub made, which are not in the store yet.
     public init(hub: HubClient, store: any WorkspaceStore, storage: PolicyStorage<Agreement>, sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
@@ -29,7 +29,13 @@ public actor HubWork {
         last = round
         try await round.value
     }
-    /// Sends what the person has just changed. Costs nothing when that is not in the Hub.
+    /// Something changed here. It waits for the person to stop writing: the Hub looks at a new address at once.
+    /// Without network the next round sends it.
+    public func changed() {
+        soon?.cancel()
+        soon = Task { [sleep] in if (try? await sleep(4)) != nil, !Task.isCancelled { try? await push() } }
+    }
+    /// Sends what the person has changed. Costs nothing when that is not in the Hub.
     public func push() async throws {
         let mine = try await ours(), agreed = try await storage.load()?.items ?? [:]
         guard Set(mine.keys) != Set(agreed.keys) || mine.contains(where: { id, item in agreed[id].map(item.isEdited) ?? true }) else { return }
@@ -94,6 +100,11 @@ public actor HubWork {
     private func keep(_ theirs: Responsibility, over here: Responsibility?) async throws -> Responsibility {
         var item = theirs
         item.hub = true; item.project = here?.project
+        // The Hub trims; the space somebody has just typed stays.
+        if let here {
+            if here.title.trimmed == item.title { item.title = here.title }
+            if here.brief.trimmed == item.brief { item.brief = here.brief }
+        }
         let now = try await store.responsibilities().first { $0.id == item.id }
         if now == here, now != item { try await store.save(item) }
         return item
@@ -127,7 +138,12 @@ public actor HubWork {
 private extension Responsibility {
     /// Whether the person changed something: dates of runs, problems and projects belong to one side only.
     func isEdited(from other: Responsibility) -> Bool {
-        func own(_ item: Responsibility) -> Responsibility { var item = item; item.lastRun = nil; item.nextRun = nil; item.problem = nil; item.project = nil; item.hub = nil; item.created = .distantPast; return item }
+        func own(_ item: Responsibility) -> Responsibility {
+            var item = item
+            item.lastRun = nil; item.nextRun = nil; item.problem = nil; item.project = nil; item.hub = nil; item.created = .distantPast
+            item.title = item.title.trimmed; item.brief = item.brief.trimmed; item.notes = item.notes.trimmed
+            return item
+        }
         return own(self) != own(other)
     }
     /// The Hub's Lumi writes notes too: hers stay unless the person touched them.
@@ -138,3 +154,4 @@ private extension Responsibility {
         return item
     }
 }
+private extension String { var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) } }

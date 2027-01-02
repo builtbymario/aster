@@ -151,8 +151,7 @@ nonisolated struct Modules: Sendable {
                     if let open = try? await store.feed(state: .open, limit: 1000) { await host.keepNotifications(of: Set(open.map(\.id))) }
                 }
             }
-            // Without network the next round of the follower sends it.
-            group.addTask { for await change in store.changes() where change == .responsibilities { try? await hubWork.push() } }
+            group.addTask { for await change in store.changes() where change == .responsibilities { await hubWork.changed() } }
         }
     }
     /// Quits in order: whoever works first, then the databases.

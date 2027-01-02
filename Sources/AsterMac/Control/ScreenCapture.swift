@@ -86,36 +86,3 @@ actor ScreenCapture {
         return Blob(name: "pantalla." + (format.type.preferredFilenameExtension ?? "jpg"), mimeType: format.type.preferredMIMEType ?? "image/jpeg", data: data as Data)
     }
 }
-
-/// Reports which parts of an app's window change, for apps that do not announce anything. It keeps the
-/// screen capture running, so it is only used on request and stops with its last reference.
-final class ScreenChanges: NSObject, SCStreamOutput, Sendable {
-    private let send: @Sendable ([UIRect], CVPixelBuffer) -> Void
-    private let area: UIRect
-    private init(area: UIRect, send: @escaping @Sendable ([UIRect], CVPixelBuffer) -> Void) { self.area = area; self.send = send }
-
-    /// Calls `send` with the changed areas in screen points and the new picture, until the returned closure is called.
-    static func start(pid: pid_t, framesPerSecond: Double, maximumSide: Int? = nil, _ send: @escaping @Sendable ([UIRect], CVPixelBuffer) -> Void) async throws -> @Sendable () async -> Void {
-        guard CGPreflightScreenCaptureAccess() else { throw AsterFailure.noScreen }
-        guard let frame = ScreenCapture.windowFrame(of: pid), let display = ScreenGeometry.current().display(for: frame) else { throw AsterFailure.noApp }
-        let area = frame.intersection(display.frame)
-        let configuration = ScreenCapture.configuration(area, on: display, maximumSide: maximumSide)
-        configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, min(60, framesPerSecond))))
-        configuration.queueDepth = 3
-        configuration.pixelFormat = kCVPixelFormatType_32BGRA
-        let output = ScreenChanges(area: area, send: send)
-        let stream = SCStream(filter: try await ScreenCapture.filter(pid, display.id), configuration: configuration, delegate: nil)
-        try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: DispatchQueue(label: "aster.capture", qos: .userInteractive))
-        try await stream.startCapture()
-        // The stream does not keep its output alive.
-        return { try? await stream.stopCapture(); withExtendedLifetime(output) {} }
-    }
-
-    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
-              info[.status] as? Int == SCFrameStatus.complete.rawValue, let pixels = sample.imageBuffer else { return }
-        let width = Double(CVPixelBufferGetWidth(pixels)), height = Double(CVPixelBufferGetHeight(pixels))
-        let rects = (info[.dirtyRects] as? [NSDictionary] ?? []).compactMap { CGRect(dictionaryRepresentation: $0) }
-        send(rects.map { UIRect(x: area.x + $0.minX / width * area.width, y: area.y + $0.minY / height * area.height, width: $0.width / width * area.width, height: $0.height / height * area.height) }, pixels)
-    }
-}

@@ -376,7 +376,7 @@ struct EstelaLive {
         let app = try await Live.until("Diana") { await desktop.frontmost().flatMap { $0.bundleID == "com.aster.banco" ? $0 : nil } }
         try await Task.sleep(for: .milliseconds(300))
         let window = try #require(ScreenCapture.windowFrame(of: app.pid)), seen = Live.Seen()
-        let stop = try await ScreenChanges.start(pid: app.pid, framesPerSecond: 60) { _, pixels in
+        let stop = try await PixelStream.start(pid: app.pid, area: window, framesPerSecond: 60) { pixels in
             guard let spot = Live.redCentre(pixels), seen.isNew(spot) else { return }
             let point = UIPoint(x: window.x + spot.x * window.width, y: window.y + spot.y * window.height)
             try? EventPoster().click(point, count: 1, secondary: false)
