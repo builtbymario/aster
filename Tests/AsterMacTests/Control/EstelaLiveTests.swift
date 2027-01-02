@@ -174,11 +174,14 @@ struct EstelaLive {
             let raw = ContinuousClock.now
             _ = try await NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Calculator.app"), configuration: .init())
             _ = try await Live.until("Calculadora delante") { await desktop.frontmost()?.bundleID == "com.apple.calculator" ? true : nil }
-            system.append((ContinuousClock.now - raw).milliseconds)
+            system.append((ContinuousClock.now - raw).milliseconds); await Live.showFront()
             try await Live.close("Calculadora", "com.apple.calculator")
             let start = ContinuousClock.now
-            try await desktop.perform(.openApp("Calculadora")); ours.append((ContinuousClock.now - start).milliseconds)
+            try await desktop.perform(.openApp("Calculadora")); ours.append((ContinuousClock.now - start).milliseconds); await Live.showFront()
         }
+        var asking: [Double] = []
+        for _ in 0..<20 { let from = ContinuousClock.now; _ = await desktop.frontmost(); asking.append((ContinuousClock.now - from).milliseconds) }
+        Live.add(BenchmarkResult(name: "Saber qué app está delante", milliseconds: asking))
         Live.add(BenchmarkResult(name: "Abrir la Calculadora cerrada: solo macOS", milliseconds: system, note: "hasta que está delante"))
         Live.add(BenchmarkResult(name: "Abrir la Calculadora cerrada: con el controlador", milliseconds: ours, note: "hasta que está delante"))
         try await Live.close("Calculadora", "com.apple.calculator")
@@ -236,11 +239,6 @@ struct EstelaLive {
         _ = try await NSWorkspace.shared.open([page], withApplicationAt: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: .init())
         let shot = try await Live.until("Safari", limit: .seconds(30)) { let s = try await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))); return s.app.bundleID == "com.apple.Safari" && s.nodes.contains { $0.label == "Atrápame" } ? s : nil }
         Live.dump(shot)
-        if let select = shot.nodes.first(where: { $0.role == .popUp }), let front = await desktop.frontmost(), let element = AXElement.application(front.pid).element(at: select.frame.center) {
-            let menus = element.read("AXChildren").elements("AXChildren") ?? []
-            print("FACT closed pop-up of a page:", element.read("AXRole").string("AXRole"), menus.map { $0.read("AXRole").string("AXRole") },
-                  (menus.first?.read("AXChildren").elements("AXChildren") ?? []).map { "\($0.read("AXRole").string("AXRole")) title «\($0.read("AXTitle").string("AXTitle"))» value «\($0.read("AXValue").string("AXValue"))» \($0.actions)" })
-        }
         #expect(shot.url?.hasSuffix("pagina.html") == true)
         let items = shot.nodes.filter { $0.label.hasPrefix("Elemento ") }.count
         #expect(items < 200, "only the visible part of 2000, got \(items)")
@@ -251,6 +249,11 @@ struct EstelaLive {
         try await desktop.perform(.setValue(name.id, "Ana Ruiz")); print("FACT Safari field, first time, ms", (ContinuousClock.now - start).milliseconds)
         var fields: [Double] = [], focuses: [Double] = [], picks: [Double] = []
         let talla = try await node({ $0.role == .popUp }, "Talla"), correo = try await node({ $0.role.isInteractive && $0.label.contains("Correo") }, "Correo")
+        if let front = await desktop.frontmost(), let select = AXElement.application(front.pid).element(at: talla.frame.center) {
+            let children = select.read("AXChildren").elements("AXChildren") ?? [], options = children.first?.read("AXChildren").elements("AXChildren") ?? []
+            print("FACT closed pop-up of a page:", select.read("AXRole").string("AXRole"), "children", children.map { $0.read("AXRole").string("AXRole") },
+                  "options", options.map { "title «\($0.read("AXTitle").string("AXTitle"))» value «\($0.read("AXValue").string("AXValue"))» \($0.actions)" })
+        }
         for index in 0..<10 {
             var from = ContinuousClock.now
             try await desktop.perform(.focus(index % 2 == 0 ? correo.id : name.id)); focuses.append((ContinuousClock.now - from).milliseconds)
@@ -263,7 +266,7 @@ struct EstelaLive {
         }
         Live.add(BenchmarkResult(name: "Poner el cursor en un campo de una página (Safari)", milliseconds: focuses))
         Live.add(BenchmarkResult(name: "Escribir en un campo de una página, comprobado (Safari)", milliseconds: fields, note: "con el teclado, unas 12 letras"))
-        Live.add(BenchmarkResult(name: "Elegir en un desplegable de una página y verlo (Safari)", milliseconds: picks, note: "sin abrir el menú; la página recibe el cambio"))
+        Live.add(BenchmarkResult(name: "Elegir en un desplegable de una página y verlo (Safari)", milliseconds: picks, note: "abre el menú, pulsa la opción y espera a que la página la tenga"))
         try await desktop.perform(.setValue(node({ $0.role.isInteractive && $0.label.contains("Correo") }, "Correo").id, "ana@ejemplo.es"))
         print("FACT page heard:", try await node({ $0.label.hasPrefix("Eventos") }, "eventos").label)
         try await desktop.perform(.setValue(node({ $0.role == .popUp }, "Talla").id, "Mediana"))

@@ -228,7 +228,7 @@ private enum FrontWait {
         // The notification can come late or not at all while the Mac is busy opening an app.
         let looking = Task {
             while !Task.isCancelled {
-                if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID { return shot.resolve(true) }
+                if FrontApp.isInFront(bundleID) { return shot.resolve(true) }
                 try await Task.sleep(for: .milliseconds(20))
             }
         }

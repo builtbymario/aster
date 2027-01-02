@@ -73,6 +73,16 @@ extension AXReader {
             element.limit(1)
             shot.resolve(AXUIElementPerformAction(element.raw, action as CFString))
         }
+        // An app answers in order. One that answers this and not the action is running a dialog or a menu
+        // that the action opened, even when it never announces it.
+        let app = session.app, isSameProcess = element.pid == session.ref.pid
+        let asking = Task {
+            guard isSameProcess else { return }
+            try await Task.sleep(for: .milliseconds(250))
+            while AXFault(app.read("AXRole").error) != nil { try await Task.sleep(for: .milliseconds(50)) }
+            shot.resolve(.success)
+        }
+        defer { asking.cancel() }
         let result = await shot.wait(.milliseconds(1100), else: .cannotComplete)
         guard result == .cannotComplete else { return result }
         // No answer: busy inside what the action opened, or hung. An app that still answers did receive it.
@@ -178,37 +188,35 @@ extension AXReader {
         throw AsterFailure.refused(target.node.label)
     }
 
-    /// Picks the option of a pop-up button by name.
+    /// Opens the menu of a pop-up button and picks the option by name.
     private func choose(_ text: String, _ target: Target) async throws {
         let wanted = AXText.key(text), element = target.element
         func isChosen() -> Bool { AXText.key(element.read("AXValue").string("AXValue")) == wanted }
         if isChosen() { return }
-        // Pages list their options while closed and take a press on them. Opening the menu as well
-        // would leave it on the screen, holding the whole browser.
-        let listed = target.isInPage ? ownMenus(target).filter { !($0.read("AXChildren").elements("AXChildren") ?? []).isEmpty } : []
-        if !listed.isEmpty {
-            guard let option = option(wanted, in: listed) else { throw AsterFailure.menuMissing(text) }
-            guard option.read("AXEnabled").bool("AXEnabled") != false else { throw AsterFailure.disabled(text) }
-            _ = try await fire(option, "AXPress", target.session)
-            let end = ContinuousClock.now + .milliseconds(300)
-            while ContinuousClock.now < end {
-                if isChosen() { return }
-                try await Task.sleep(for: .milliseconds(5))
-            }
-        }
         _ = try await fire(element, "AXPress", target.session)
         let deadline = ContinuousClock.now + .seconds(2)
         while ContinuousClock.now < deadline {
             RunLoopExecutor.deliverPending()
-            // A page lists its options also while its menu is closed: only the open one counts here.
-            if let option = option(wanted, in: openMenus(target) + (listed.isEmpty ? ownMenus(target) : [])) {
+            if let option = option(wanted, in: openMenus(target) + ownMenus(target)) {
+                guard option.read("AXEnabled").bool("AXEnabled") != false else { close(target); throw AsterFailure.disabled(text) }
                 _ = try await fire(option, "AXPress", target.session)
+                // A menu of commands shows none of them as its value.
+                if target.node.role == .popUp { try await wait(upTo: .seconds(1), until: isChosen) }
                 return
             }
             try await Task.sleep(for: .milliseconds(8))
         }
-        for menu in openMenus(target) + ownMenus(target) { AXUIElementPerformAction(menu.raw, "AXCancel" as CFString) }
+        close(target)
         throw AsterFailure.menuMissing(text)
+    }
+    /// Safari tells the page what was chosen when its menu has faded out, a third of a second after the
+    /// press. Until then the next action would find the old choice and the menu in front.
+    private func wait(upTo limit: Duration, until isDone: () -> Bool) async throws {
+        let end = ContinuousClock.now + limit
+        while !isDone(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(5)) }
+    }
+    private func close(_ target: Target) {
+        for menu in openMenus(target) + ownMenus(target) { AXUIElementPerformAction(menu.raw, "AXCancel" as CFString) }
     }
     private static let optionNames = AXAttributes(["AXTitle", "AXValue", "AXDescription"])
     private func ownMenus(_ target: Target) -> [AXElement] {

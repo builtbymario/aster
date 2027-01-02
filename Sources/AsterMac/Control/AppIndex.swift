@@ -102,7 +102,21 @@ actor AppIndex {
 /// The app in front, never Aster itself: with Aster's bar open, the person means the app behind it.
 enum FrontApp {
     static func current() -> AppRef? {
-        if let app = NSWorkspace.shared.frontmostApplication, let ref = reference(app) { return ref }
+        let named = NSWorkspace.shared.frontmostApplication.flatMap(reference)
+        guard let seen = ownerOfFirstWindow(), seen.pid != named?.pid else { return named }
+        guard let named else { return seen }
+        return isActive(seen) ? seen : named
+    }
+    /// The workspace can go on naming the previous app for seconds after another one came to the front.
+    /// The window server and the app itself know at once.
+    static func isInFront(_ bundleID: String) -> Bool {
+        if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID { return true }
+        guard let seen = ownerOfFirstWindow(), seen.bundleID == bundleID else { return false }
+        return isActive(seen)
+    }
+    /// An app can be active without windows, like Finder on an empty desktop: a window in front is not enough.
+    private static func isActive(_ app: AppRef) -> Bool { AXElement.application(app.pid).read("AXFrontmost").bool("AXFrontmost") == true }
+    private static func ownerOfFirstWindow() -> AppRef? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
             if let pid = window[kCGWindowOwnerPID as String] as? pid_t, let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular, let ref = reference(app) { return ref }

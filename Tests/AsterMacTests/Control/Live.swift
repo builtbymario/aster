@@ -53,12 +53,26 @@ enum Live {
     /// front of each other and the whole screen.
     static func showFailure(_ name: String) async {
         if let shot = try? await desktop.snapshot(of: nil, options: .init(budget: .milliseconds(400))) { dump(shot) }
-        showWindows()
+        showWindows(); await showFront()
         let file = name.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
         try? await shoot("fallo-" + file)
         let folder = work.appendingPathComponent("shots"), picture = folder.appendingPathComponent("pantalla-\(file).jpg")
         let camera = Process(); camera.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); camera.arguments = ["-x", "-t", "jpg", picture.path]
         try? camera.run(); camera.waitUntilExit()
+    }
+    /// Who is in front, according to each one that should know.
+    static func showFront() async {
+        func name(_ app: NSRunningApplication?) -> String { app?.localizedName ?? "-" }
+        let workspace = name(NSWorkspace.shared.frontmostApplication), ours = await desktop.frontmost()?.name ?? "-"
+        let asked = ContinuousClock.now
+        let (onMain, menuBar) = await MainActor.run { (name(NSWorkspace.shared.frontmostApplication), name(NSWorkspace.shared.menuBarOwningApplication)) }
+        let mainThread = (ContinuousClock.now - asked).milliseconds
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let owner = windows.first { $0[kCGWindowLayer as String] as? Int == 0 }?[kCGWindowOwnerName as String] as? String ?? "-"
+        let active = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }.map { app in
+            "\(name(app)): isActive \(app.isActive), AXFrontmost \(AXElement.application(app.processIdentifier).read("AXFrontmost").bool("AXFrontmost").map(String.init) ?? "-")"
+        }
+        print("FACT front: ours \(ours), workspace \(workspace), on main \(onMain) (main answered in \(String(format: "%.1f", mainThread)) ms), menu bar \(menuBar), first window \(owner); \(active)")
     }
     static func showWindows() {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
