@@ -191,6 +191,20 @@ private func schedule(_ hour: Int, _ zone: TimeZone = madrid, brief: String = "P
         await blocked.lumi.stop()
     }
 
+    @Test func whatTheHubDoesIsNotDoneTwiceAndItsCardsInterruptByTheSameRules() async throws {
+        let rig = Rig()
+        var theirs = schedule(12, created: rig.host.now()); theirs.hub = true
+        try await rig.lumi.start(); await rig.add(theirs); await rig.live(until: "2027-02-11T00:30")
+        #expect(rig.modelCalls == 0 && rig.agent.turns.current.isEmpty)
+        func card(_ title: String, _ importance: Double) -> FeedCard { FeedCard(kind: .update, title: title, importance: importance, responsibility: theirs.id, fingerprint: "hub|" + title, created: rig.host.now()) }
+        await rig.live(until: "2027-02-11T11:00")
+        await rig.lumi.receive([card("Plazo nuevo", 0.95), card("Cambio menor", 0.1)])
+        #expect(await Set(rig.feed.map(\.title)) == ["Plazo nuevo", "Cambio menor"])
+        let told = rig.host.notes.map(\.title)
+        #expect(told.contains("Plazo nuevo") && !told.contains("Cambio menor"))
+        await rig.lumi.stop()
+    }
+
     @Test func theCompanyLowersTheAutonomy() async throws {
         var policy = ManagedPolicy(); policy.maximumAutonomy = .observe
         let rig = Rig(gate: FakeGate(policy: policy))

@@ -69,6 +69,13 @@ extension Lumi {
         return record
     }
 
+    /// Cards that the company's Hub made. They interrupt by the same rules as Lumi's own; with Lumi off here they only wait in the feed.
+    public func receive(_ cards: [FeedCard]) async {
+        guard (try? await load()) != nil else { return }
+        guard preferences.enabled else { for card in cards { _ = try? await store.save(card) }; return }
+        await deliver(cards.map { card in (card, ["kind:web"] + (card.responsibility.map { ["resp:" + $0.uuidString] } ?? []), nil) })
+    }
+
     /// Teaches Lumi what is worth an interruption.
     public func feedback(_ card: UUID, _ value: LumiFeedback) async throws {
         try await load()

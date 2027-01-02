@@ -96,7 +96,11 @@ private struct ResponsibilityRow: View {
                 Text(item.enabled ? PanelFormat.trigger(item.trigger) : L("En pausa")).font(Theme.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if starting { Spinner() } else if !item.enabled { Image(systemName: "pause.circle").foregroundStyle(.secondary).accessibilityHidden(true) }
+            if starting { Spinner() } else if let problem = item.problem {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warning).help(problem).accessibilityLabel(problem)
+            } else if !item.enabled { Image(systemName: "pause.circle").foregroundStyle(.secondary).accessibilityHidden(true) } else if item.hub == true {
+                Image(systemName: "cloud").foregroundStyle(.secondary).help(L("Sigue con el Mac apagado")).accessibilityLabel(L("Sigue con el Mac apagado"))
+            }
         }
         .frame(minHeight: 40)
         .accessibilityElement(children: .combine)
@@ -190,12 +194,12 @@ private struct ResponsibilityDetail: View {
     var item: Responsibility
     var model: ResponsibilitiesModel
     var delete: () -> Void
-    @State private var policy = ManagedPolicy()
+    @State private var company: CompanyState?
 
     var body: some View {
         Form {
             Section { header }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            ResponsibilityFields(item: Binding { model.selected ?? item } set: { new in model.edit(item.id) { $0 = new } }, policy: policy)
+            ResponsibilityFields(item: Binding { model.selected ?? item } set: { new in model.edit(item.id) { $0 = new } }, company: company)
             if !item.notes.isEmpty {
                 Section {
                     Text(item.notes).foregroundStyle(Theme.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -203,19 +207,23 @@ private struct ResponsibilityDetail: View {
                     HStack { Text(L("Notas de Lumi")); Spacer(); Button(L("Borrar notas")) { model.edit(item.id) { $0.notes = "" } }.buttonStyle(.link).font(Theme.caption) }
                 }
             }
-            Section(L("Historial")) {
-                if model.history.isEmpty { Text(L("Todavía no se ha ejecutado.")).foregroundStyle(Theme.inkSoft) }
-                ForEach(model.history) { RunRow(run: $0, compact: true) }
+            // The steps of what the Hub does stay in the Hub.
+            if item.hub != true || !model.history.isEmpty {
+                Section(L("Historial")) {
+                    if model.history.isEmpty { Text(L("Todavía no se ha ejecutado.")).foregroundStyle(Theme.inkSoft) }
+                    ForEach(model.history) { RunRow(run: $0, compact: true) }
+                }
             }
         }
         .formStyle(.grouped).scrollContentBackground(.hidden).frame(maxWidth: Theme.Width.reading).frame(maxWidth: .infinity)
-        .task { policy = await core.panels.managed() }
+        .task { company = await core.panels.company.state() }
     }
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 SavedField(L("Nombre del encargo"), text: item.title) { new in if !new.isEmpty { model.edit(item.id) { $0.title = new } } }.font(Theme.title).foregroundStyle(Theme.ink)
                 Text(summary).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                if let problem = item.problem { StatusLabel(problem, symbol: "exclamationmark.triangle", tone: .warning).fixedSize(horizontal: false, vertical: true) }
             }
             HStack(spacing: Theme.Space.s) {
                 Button(L("Ejecutar ahora")) { Task { await model.run(item.id) } }.buttonStyle(.secondary).disabled(model.starting.contains(item.id))
@@ -239,24 +247,29 @@ private struct ResponsibilityDetail: View {
 struct ResponsibilityFields: View {
     @Environment(AppCore.self) private var core
     @Binding var item: Responsibility
-    var policy = ManagedPolicy()
+    var company: CompanyState?
+    private var policy: ManagedPolicy { company?.policy ?? ManagedPolicy() }
+    private var inHub: Bool { item.hub == true }
 
     var body: some View {
         Section(L("Qué cuida")) {
             TextField(L("Qué cuida"), text: $item.brief, prompt: Text(L("Qué vigilar y qué es un buen resultado")), axis: .vertical).lineLimit(2...8).labelsHidden()
         }
         Section(L("Cuándo mira")) {
-            Picker(L("Cuándo"), selection: Binding { TriggerKind(item.trigger) } set: { if $0 != TriggerKind(item.trigger) { item.trigger = $0.trigger() } }) { ForEach(TriggerKind.allCases) { Text($0.title).tag($0) } }
+            Picker(L("Cuándo"), selection: Binding { TriggerKind(item.trigger) } set: { if $0 != TriggerKind(item.trigger) { item.trigger = $0.trigger() } }) { ForEach(TriggerKind.allCases.filter { !inHub || $0 != .signal }) { Text($0.title).tag($0) } }
             TriggerFields(trigger: $item.trigger)
-        }
-        Section {
-            ForEach(Autonomy.allCases, id: \.self) { level in
-                let blocked = policy.maximumAutonomy.map { level > $0 } ?? false
-                AutonomyRow(level: level, selected: item.autonomy == level, blockedBy: blocked ? policy.managerName : nil) { item.autonomy = level }
+            if inHub || company?.hub != nil {
+                Toggle(isOn: Binding { inHub } set: { item.move(toHub: $0) }) {
+                    Text(L("Seguir con el Mac apagado"))
+                    Text(inHub && !item.namesPage ? L("Escribe arriba la dirección https:// de la página que debe mirar.") : LF("Lo hace el servidor de %@: lee las páginas web públicas que nombres arriba y te avisa de lo nuevo.", policy.managerName))
+                        .foregroundStyle(inHub && !item.namesPage ? Theme.warning : Theme.inkSoft)
+                }
             }
-        } header: { Text(L("Hasta dónde puede llegar")) }
+        }
+        // The Hub only reads and tells, with the model its administrator chose.
+        if !inHub { limits }
         Section {
-            LabeledContent(L("Modelo")) { RouteMenu(route: $item.route) }
+            if !inHub { LabeledContent(L("Modelo")) { RouteMenu(route: $item.route) } }
             Picker(L("Proyecto"), selection: $item.project) {
                 Text(L("Ninguno")).tag(UUID?.none)
                 ForEach(core.library.projects) { Text($0.name).tag(UUID?.some($0.id)) }
@@ -264,6 +277,25 @@ struct ResponsibilityFields: View {
             Toggle(L("Termina un día"), isOn: Binding { item.ends != nil } set: { item.ends = $0 ? Calendar.current.date(byAdding: .month, value: 1, to: Date()) : nil })
             if let ends = item.ends { DatePicker(L("Último día"), selection: Binding { ends } set: { item.ends = $0 }, in: Date()..., displayedComponents: .date) }
         }
+    }
+    private var limits: some View {
+        Section {
+            ForEach(Autonomy.allCases, id: \.self) { level in
+                let blocked = policy.maximumAutonomy.map { level > $0 } ?? false
+                AutonomyRow(level: level, selected: item.autonomy == level, blockedBy: blocked ? policy.managerName : nil) { item.autonomy = level }
+            }
+        } header: { Text(L("Hasta dónde puede llegar")) }
+    }
+}
+nonisolated extension Responsibility {
+    /// What the Hub watches has to be written in the brief.
+    var namesPage: Bool { brief.range(of: "https?://[^\\s/]", options: [.regularExpression, .caseInsensitive]) != nil }
+    /// The Hub cannot see this Mac's mail or calendar, nor use its models.
+    mutating func move(toHub: Bool) {
+        hub = toHub ? true : nil
+        guard toHub else { return }
+        route = nil
+        if case .signal = trigger { trigger = TriggerKind.adaptive.trigger() }
     }
 }
 
@@ -383,7 +415,7 @@ struct ResponsibilitySheet: View {
     @State private var item: Responsibility?
     @State private var reading = false
     @State private var problem: String?
-    @State private var policy = ManagedPolicy()
+    @State private var company: CompanyState?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -391,7 +423,7 @@ struct ResponsibilitySheet: View {
             if let current = item { review(current) } else { ask }
         }
         .frame(width: 520).frame(minHeight: 300).background(Theme.canvas)
-        .task { policy = await core.panels.managed(); if let ready = draft.item { item = Responsibility(title: ready.title, brief: ready.brief, trigger: ready.trigger, autonomy: limited(ready.autonomy), scope: ready.scope) } else { focused = true } }
+        .task { company = await core.panels.company.state(); if let ready = draft.item { var new = Responsibility(title: ready.title, brief: ready.brief, trigger: ready.trigger, autonomy: limited(ready.autonomy), scope: ready.scope); new.hub = ready.hub; item = new } else { focused = true } }
     }
     private var ask: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -424,19 +456,19 @@ struct ResponsibilitySheet: View {
                 Text(problem ?? L("Revisa lo que ha entendido Lumi y cambia lo que quieras.")).font(Theme.body).foregroundStyle(problem == nil ? Theme.inkSoft : Theme.warning)
             }
             .padding([.horizontal, .top], Theme.Space.xl)
-            Form { ResponsibilityFields(item: Binding { item ?? current } set: { item = $0 }, policy: policy) }.formStyle(.grouped).scrollContentBackground(.hidden).frame(height: 440)
+            Form { ResponsibilityFields(item: Binding { item ?? current } set: { item = $0 }, company: company) }.formStyle(.grouped).scrollContentBackground(.hidden).frame(height: 440)
             HStack(spacing: Theme.Space.s) {
                 if draft.item == nil { Button(L("Atrás")) { item = nil; problem = nil }.buttonStyle(.secondary) }
                 Spacer()
                 Button(L("Cancelar")) { dismiss() }.buttonStyle(.secondary).keyboardShortcut(.cancelAction)
                 Button(L("Crear encargo")) { Task { if await model.create(current) { dismiss(); created() } } }.buttonStyle(.primary).keyboardShortcut(.defaultAction)
-                    .disabled(current.title.allSatisfy(\.isWhitespace) || current.brief.allSatisfy(\.isWhitespace))
+                    .disabled(current.title.allSatisfy(\.isWhitespace) || current.brief.allSatisfy(\.isWhitespace) || current.hub == true && !current.namesPage)
             }
             .padding(Theme.Space.l).overlay(alignment: .top) { Divider().overlay(Theme.line) }
         }
     }
     private var clean: String { sentence.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private func limited(_ level: Autonomy) -> Autonomy { min(level, policy.maximumAutonomy ?? .act) }
+    private func limited(_ level: Autonomy) -> Autonomy { min(level, company?.policy.maximumAutonomy ?? .act) }
     private func understand() {
         guard !clean.isEmpty, !reading else { return }
         reading = true; problem = nil

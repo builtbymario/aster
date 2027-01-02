@@ -3,11 +3,11 @@ import AsterPolicy
 import AsterStore
 import Foundation
 
-/// Keeps the company's policy fresh and hands in the audit. It only wakes up on a Mac that belongs to one.
+/// Keeps the company's policy fresh, hands in the audit and brings what the Hub did for the person. It only wakes up on a Mac that belongs to one.
 actor HubFollower {
-    private let hub: HubClient, policy: PolicyEngine, audit: AuditDatabase
+    private let hub: HubClient, policy: PolicyEngine, audit: AuditDatabase, responsibilities: HubWork
     private var work: Task<Void, Never>?
-    init(hub: HubClient, policy: PolicyEngine, audit: AuditDatabase) { self.hub = hub; self.policy = policy; self.audit = audit }
+    init(hub: HubClient, policy: PolicyEngine, audit: AuditDatabase, responsibilities: HubWork) { self.hub = hub; self.policy = policy; self.audit = audit; self.responsibilities = responsibilities }
 
     /// Also after joining a company; does nothing when it already follows one.
     func start() {
@@ -21,6 +21,7 @@ actor HubFollower {
             // Without the Hub the last signed policy goes on applying, so a failure only waits for the next round.
             if let fresh = try? await hub.refreshPolicy() { policy.update(hub: fresh.policy) }
             _ = try? await hub.uploadAudit(from: AuditFeed.source(audit))
+            try? await responsibilities.sync()
             try? await Task.sleep(for: .seconds(900), tolerance: .seconds(300))
         }
     }

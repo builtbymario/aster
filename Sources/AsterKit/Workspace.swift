@@ -131,6 +131,10 @@ public struct Responsibility: Sendable, Codable, Hashable, Identifiable {
     public var notes: String
     /// Which signals concern it and when it may wake; nil sets no limit.
     public var scope: ResponsibilityScope?
+    /// Whether the company's Hub does the work, also with this Mac off. nil and false are this Mac.
+    public var hub: Bool?
+    /// Why the Hub could not do it the last time, for the person.
+    public var problem: String?
     public init(id: UUID = UUID(), title: String, brief: String, trigger: Trigger, autonomy: Autonomy = .prepare, project: UUID? = nil, route: ModelRoute? = nil,
                 enabled: Bool = true, created: Date = Date(), ends: Date? = nil, lastRun: Date? = nil, nextRun: Date? = nil, notes: String = "", scope: ResponsibilityScope? = nil) {
         self.id = id; self.title = title; self.brief = brief; self.trigger = trigger; self.autonomy = autonomy; self.project = project; self.route = route

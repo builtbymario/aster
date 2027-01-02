@@ -151,12 +151,12 @@ public final class WorkspaceTransaction {
     public func save(_ r: Responsibility) throws {
         let (model, tier) = try columns(r.route)
         try db.run("""
-            INSERT INTO responsibilities(id, title, brief, wakes, autonomy, project, route_model, route_tier, enabled, created, ends, last_run, next_run, notes, scope)
-            VALUES (?, ?, ?, ?, ?, (SELECT id FROM projects WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO responsibilities(id, title, brief, wakes, autonomy, project, route_model, route_tier, enabled, created, ends, last_run, next_run, notes, scope, hub, problem)
+            VALUES (?, ?, ?, ?, ?, (SELECT id FROM projects WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET title = excluded.title, brief = excluded.brief, wakes = excluded.wakes, autonomy = excluded.autonomy, project = excluded.project,
             route_model = excluded.route_model, route_tier = excluded.route_tier, enabled = excluded.enabled, created = excluded.created, ends = excluded.ends,
-            last_run = excluded.last_run, next_run = excluded.next_run, notes = excluded.notes, scope = excluded.scope
-            """, r.id, r.title, r.brief, try JSONEncoder().encode(r.trigger), r.autonomy.rawValue, r.project, model, tier, r.enabled, r.created, r.ends, r.lastRun, r.nextRun, r.notes, try r.scope.map { try JSONEncoder().encode($0) })
+            last_run = excluded.last_run, next_run = excluded.next_run, notes = excluded.notes, scope = excluded.scope, hub = excluded.hub, problem = excluded.problem
+            """, r.id, r.title, r.brief, try JSONEncoder().encode(r.trigger), r.autonomy.rawValue, r.project, model, tier, r.enabled, r.created, r.ends, r.lastRun, r.nextRun, r.notes, try r.scope.map { try JSONEncoder().encode($0) }, r.hub == true, r.problem)
         note(.responsibilities)
     }
     public func deleteResponsibility(_ id: UUID) throws { if try db.run("DELETE FROM responsibilities WHERE id = ?", id) > 0 { note(.responsibilities) } }

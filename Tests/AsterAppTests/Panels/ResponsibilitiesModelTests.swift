@@ -41,6 +41,28 @@ struct ResponsibilitiesModelTests {
         edited.trigger = .interval(60)
         #expect(ResponsibilitiesModel.merge(edited: edited, into: stored).nextRun == nil)
     }
+    @Test func whatTheHubSaysStaysUntilThePersonBringsItBack() {
+        var stored = item("Plazos"); stored.hub = true; stored.problem = "La página no responde."
+        var edited = stored; edited.title = "Obras"; edited.problem = nil
+        #expect(ResponsibilitiesModel.merge(edited: edited, into: stored).problem == stored.problem)
+        stored.hub = nil; stored.enabled = false
+        #expect(ResponsibilitiesModel.merge(edited: stored, into: stored).problem == stored.problem)
+        edited = stored; edited.enabled = true
+        #expect(ResponsibilitiesModel.merge(edited: edited, into: stored).problem == nil, "Resuming it here is the answer")
+    }
+    @Test func theHubOnlyTakesWhatItCanDo() {
+        var mail = Responsibility(title: "A", brief: "Mira mi correo", trigger: .signal([.mail]), route: .automatic(.deep))
+        #expect(!mail.namesPage)
+        mail.move(toHub: true)
+        #expect(mail.hub == true && mail.route == nil && TriggerKind(mail.trigger) == .adaptive)
+        mail.move(toHub: false)
+        #expect(mail.hub == nil)
+        var page = Responsibility(title: "B", brief: "Plazos en HTTPS://web.example/obras.", trigger: .interval(3600))
+        page.move(toHub: true)
+        #expect(page.namesPage && page.trigger == .interval(3600))
+        page.brief = "Plazos en https:// y ya"
+        #expect(!page.namesPage)
+    }
     @Test func deletingCanBeUndoneUntilItIsConfirmed() async throws {
         let first = item("Facturas"), second = item("Correos", age: 10)
         let (model, store) = try await model([first, second])

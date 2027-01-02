@@ -7,7 +7,7 @@ import Security
 
 /// Where each choice is kept in the workspace.
 nonisolated enum SavedKey {
-    static let policy = "policy.settings", rules = "policy.rules", hub = "hub.state"
+    static let policy = "policy.settings", rules = "policy.rules", hub = "hub.state", hubWork = "hub.work"
     static let estela = "estela.preferences", voice = "voice.preferences", shortcuts = "shortcuts", retention = "privacy.retention"
     static let search = "web.search", relay = "remote.relay"
 }

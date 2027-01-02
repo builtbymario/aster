@@ -157,7 +157,7 @@ nonisolated struct LivePhone: PhonePairing {
 
 /// The company this Mac works for: its installed settings, its Hub and the models it serves.
 nonisolated struct LiveCompany: CompanyManaging {
-    let hub: HubClient, managed: ManagedPreferences, policy: PolicyEngine, connections: ConnectionStore, catalog: ModelCatalog, audit: AuditDatabase, follower: HubFollower, version: String
+    let hub: HubClient, managed: ManagedPreferences, policy: PolicyEngine, connections: ConnectionStore, catalog: ModelCatalog, audit: AuditDatabase, follower: HubFollower, work: HubWork, version: String
     let openPage: @Sendable (URL) async -> Bool
     private static let connection = "hub"
 
@@ -185,6 +185,8 @@ nonisolated struct LiveCompany: CompanyManaging {
     func refresh() async throws { policy.update(hub: try await hub.refreshPolicy().policy) }
     func leave() async throws {
         try await hub.signOut()
+        // Lumi goes on here with what the Hub was doing.
+        try await work.bringHome()
         policy.update(hub: nil)
         try await connections.remove(Self.connection)
         await catalog.refresh()

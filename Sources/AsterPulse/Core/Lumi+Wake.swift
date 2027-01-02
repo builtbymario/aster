@@ -31,7 +31,8 @@ extension Lumi {
 
     /// Reads the responsibilities again and gives a first wake-up to the new and the edited ones.
     func reload() async {
-        guard let list = try? await store.responsibilities() else { return }
+        // The company's Hub does the others.
+        guard let list = try? await store.responsibilities().filter({ $0.hub != true }) else { return }
         let now = host.now()
         for id in Set(items.keys).subtracting(list.map(\.id)) {
             items[id] = nil; pending[id] = nil; ledger.inFlight[id] = nil

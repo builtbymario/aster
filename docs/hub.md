@@ -175,7 +175,7 @@ X-Aster-Signature: t=1798794000,v1=9f86d081…
 
 ## Encargos de Lumi en el Hub
 
-Un encargo guardado en el Hub sigue funcionando con el Mac apagado. Lee páginas web públicas, RSS y Atom, y avisa solo de lo nuevo. En **Ajustes**, elige un modelo pequeño para que decida si algo importa; su gasto cuenta en el presupuesto de cada persona. Sin modelo, avisa de cualquier cambio.
+Un encargo guardado en el Hub sigue funcionando con el Mac apagado. Cada persona lo decide en Aster, en **Encargos**, con **Seguir con el Mac apagado**; aparece en todos sus Mac y se puede devolver a uno cuando quiera. Lo que encuentra llega a **Hoy** con las reglas de avisos de siempre, en la siguiente conexión de Aster (cada 15 minutos como mucho, con 5 de margen). Lee páginas web públicas, RSS y Atom, y avisa solo de lo nuevo. En **Ajustes**, elige un modelo pequeño para que decida si algo importa; su gasto cuenta en el presupuesto de cada persona. Sin modelo, avisa de cualquier cambio.
 
 ## Rendimiento medido
 

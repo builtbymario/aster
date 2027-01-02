@@ -90,7 +90,7 @@ Un chat con inspector: el plan como lista (hecho, en curso, pendiente, con quié
 Popover con búsqueda. Arriba, automático: Rápido, Equilibrado, Profundo, Solo en este Mac, cada uno con el modelo que contestaría ahora y por qué. Debajo, por conexión, todos los modelos en vivo: nombre, contexto, precio por millón o «incluido en tu plan», y lo que queda de la cuota. Favoritos con estrella.
 
 ### Encargos
-Lista a la izquierda, detalle a la derecha: qué cuida, cuándo mira, hasta dónde puede llegar (cuatro niveles con una frase cada uno), modelo, notas de Lumi e historial. Crear: una frase en lenguaje normal y Lumi rellena el resto para revisar.
+Lista a la izquierda, detalle a la derecha: qué cuida, cuándo mira, hasta dónde puede llegar (cuatro niveles con una frase cada uno), modelo, notas de Lumi e historial. En un Mac de empresa, **Seguir con el Mac apagado** se lo pasa al Hub: solo mira páginas web, así que desaparecen los niveles y el modelo, y una nube lo distingue en la lista. Crear: una frase en lenguaje normal y Lumi rellena el resto para revisar.
 
 ### Actividad
 Tres pestañas: **Registro** (qué se hizo, paso a paso, con tiempos), **Uso** (gasto y tokens por día, modelo y proyecto; cuotas) y **Auditoría** (cadena verificada, exportar).

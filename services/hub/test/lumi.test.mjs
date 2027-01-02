@@ -63,6 +63,11 @@ describe('assignments', () => {
     assert.deepEqual(Object.keys((await call('GET', '/v1/responsibilities')).body), ['responsibilities']);
     assert.equal((await call('PATCH', `/v1/responsibilities/${id.toLowerCase()}`, assignment({ title: 'Otra', enabled: false }))).body.title, 'Otra');
     const stranger = app.person();
+    // What a change does not name stays; what it empties goes.
+    const limited = (await call('PATCH', `/v1/responsibilities/${id}`, { ends: '2027-06-01T00:00:00Z' })).body;
+    assert.deepEqual([limited.ends, limited.route], ['2027-06-01T00:00:00Z', { automatic: { _0: 'fast' } }]);
+    const open = (await call('PATCH', `/v1/responsibilities/${id}`, { ends: null, route: null })).body;
+    assert.deepEqual([open.ends, open.route, open.scope], [undefined, undefined, { people: [], words: ['plazo'] }]);
     assert.equal((await app.call('PATCH', `/v1/responsibilities/${id}`, { token: stranger.token, body: { title: 'Mía' } })).status, 404);
     assert.equal((await app.call('POST', '/v1/responsibilities', { token: stranger.token, body: assignment() })).status, 400);
     app.clock.advance(120_000);

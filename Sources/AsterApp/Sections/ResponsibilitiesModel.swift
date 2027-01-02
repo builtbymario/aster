@@ -91,10 +91,12 @@ import Observation
     }
     func settle() async { for task in pending.values { await task.value } }
 
-    /// Lumi writes the dates of its runs while the person edits: each side keeps its own fields.
+    /// Lumi and the Hub write how each run went while the person edits: each side keeps its own fields.
     static func merge(edited: Responsibility, into stored: Responsibility) -> Responsibility {
         var result = edited
         result.lastRun = stored.lastRun
+        // Going on with it on this Mac is the answer to what went wrong in the Hub.
+        result.problem = edited.hub != true && edited.enabled ? nil : stored.problem
         // A new rule makes the planned time stale; Lumi writes the right one when it sees the change.
         result.nextRun = edited.trigger == stored.trigger && edited.enabled == stored.enabled && edited.ends == stored.ends ? stored.nextRun : nil
         return result

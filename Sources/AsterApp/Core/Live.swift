@@ -2,6 +2,7 @@ import AppKit
 import AsterAI
 import AsterKit
 import AsterMac
+import AsterPolicy
 import AsterPulse
 import AsterStore
 import Foundation
@@ -24,11 +25,11 @@ extension AppCore {
             secrets: modules.secrets, models: LiveModels(catalog: modules.catalog, router: modules.router), missions: LiveMissions(missions: modules.missions, folder: folders.files),
             agenda: LiveAgenda(events: modules.events), files: shelf, skills: LiveSkills(library: modules.skills), dictation: LiveDictation(voice: voice), describe: modules.describe)
         let panels = PanelServices(
-            lumi: LiveLumi(lumi: modules.lumi), estela: modules.flow,
+            lumi: LiveLumi(lumi: modules.lumi, hub: modules.hubWork), estela: modules.flow,
             estelaSettings: LiveEstelaSettings(flow: modules.flow, limits: modules.limits, store: store, desktop: modules.desktop, recipes: modules.recipes),
             connections: LiveConnections(store: modules.connections, catalog: modules.catalog, router: modules.router, directory: modules.planDirectory), access: LiveAccess(host: modules.host), system: system, voice: voice,
             privacy: privacy, connectors: LiveConnectors(manager: modules.connectors), search: LiveSearch(store: store, secrets: modules.secrets), phone: LivePhone(host: modules.remote, store: store),
-            company: LiveCompany(hub: modules.hub, managed: modules.managed, policy: modules.policy, connections: modules.connections, catalog: modules.catalog, audit: modules.audit, follower: modules.follower, version: Modules.version, openPage: openPage),
+            company: LiveCompany(hub: modules.hub, managed: modules.managed, policy: modules.policy, connections: modules.connections, catalog: modules.catalog, audit: modules.audit, follower: modules.follower, work: modules.hubWork, version: Modules.version, openPage: openPage),
             audit: modules.audit)
         let core = AppCore(services: services, panels: panels, preferences: preferences, approvals: desk)
         core.connect(modules, system: system)
@@ -85,14 +86,14 @@ extension AppCore {
 
 /// Lumi, and the ready-made responsibilities offered to whoever has none.
 nonisolated struct LiveLumi: LumiControlling {
-    let lumi: Lumi
+    let lumi: Lumi, hub: HubWork
     func status() async -> LumiStatus { await lumi.status() }
     func events() async -> AsyncStream<LumiEvent> { await lumi.events() }
     func currentPreferences() async throws -> LumiPreferences { try await lumi.currentPreferences() }
     func update(_ preferences: LumiPreferences) async throws { try await lumi.update(preferences) }
     func pause(until: Date?) async throws { try await lumi.pause(until: until) }
     func resume() async throws { try await lumi.resume() }
-    @discardableResult func run(_ responsibility: UUID) async throws -> RunRecord { try await lumi.run(responsibility) }
+    func run(_ responsibility: UUID) async throws { if try await hub.looksAfter(responsibility) { try await hub.run(responsibility) } else { try await lumi.run(responsibility) } }
     func draft(from sentence: String) async throws -> Responsibility { try await lumi.draft(from: sentence) }
     func suggestions() async -> [Responsibility] {
         [Responsibility(title: L("Respuestas pendientes"), brief: L("Avísame si alguien espera mi respuesta desde hace más de dos días y prepara un borrador."), trigger: .signal([.mail])),

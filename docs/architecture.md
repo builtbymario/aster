@@ -76,7 +76,7 @@ Una sola identidad y memoria. Cada **encargo** dice qué vigilar, cuándo desper
 
 ## Empresa
 
-Cada organización puede usar Aster sola en el Mac, con política por MDM (`com.aster.desktop` gestionado) o con **Aster Hub**. El Hub guarda las claves de los proveedores (los equipos no las ven), reparte la política firmada, limita presupuestos y reúne la auditoría. Ver `docs/hub-api.md`.
+Cada organización puede usar Aster sola en el Mac, con política por MDM (`com.aster.desktop` gestionado) o con **Aster Hub**. El Hub guarda las claves de los proveedores (los equipos no las ven), reparte la política firmada, limita presupuestos y reúne la auditoría. También hace los encargos que deben seguir con el Mac apagado: `HubWork` compara lo que tienen los dos lados con lo último que acordaron, así un cambio en cualquiera llega al otro y ninguno pisa al otro. Ver `docs/hub-api.md`.
 
 ## Datos en el Mac
 

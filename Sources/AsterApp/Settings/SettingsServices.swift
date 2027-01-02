@@ -23,7 +23,8 @@ nonisolated protocol LumiControlling: Sendable {
     func update(_ preferences: LumiPreferences) async throws
     func pause(until: Date?) async throws
     func resume() async throws
-    @discardableResult func run(_ responsibility: UUID) async throws -> RunRecord
+    /// Here, or in the company's Hub when it is the one that looks after it.
+    func run(_ responsibility: UUID) async throws
     /// Turns one sentence into a responsibility for the person to review. Saves nothing.
     func draft(from sentence: String) async throws -> Responsibility
     /// Ready-made responsibilities that fit what the person already uses.

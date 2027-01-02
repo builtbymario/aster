@@ -82,7 +82,8 @@ nonisolated enum PreviewData {
 
         let inbox = Responsibility(title: "Correos de clientes", brief: "Avísame de lo que necesita respuesta hoy y prepara un borrador.", trigger: .signal([.mail]), autonomy: .prepare, project: hotels.id, created: ago(400), lastRun: ago(0.7), notes: "Lucía, del Hotel Costa Brava, prefiere que la llamen por la mañana.")
         let bills = Responsibility(title: "Facturas y vencimientos", brief: "Cada mañana, mira qué vence esta semana y qué clientes van con retraso.", trigger: .schedule(hour: 8, minute: 10, weekdays: [2, 3, 4, 5, 6], timeZone: "Europe/Madrid"), autonomy: .ask, project: close.id, created: ago(300), lastRun: ago(4), nextRun: now.addingTimeInterval(18 * 3600))
-        let price = Responsibility(title: "Precio del café verde", brief: "Dime solo si el arábica se mueve más de un 5 % en una semana.", trigger: .adaptive(minimum: 6 * 3600, maximum: 48 * 3600), autonomy: .observe, created: ago(200), lastRun: ago(11), nextRun: now.addingTimeInterval(7 * 3600))
+        var price = Responsibility(title: "Precio del café verde", brief: "Mira https://lonja.example/cafe-verde y dime solo si el arábica se mueve más de un 5 % en una semana.", trigger: .adaptive(minimum: 6 * 3600, maximum: 48 * 3600), autonomy: .observe, created: ago(200), lastRun: ago(11), nextRun: now.addingTimeInterval(7 * 3600))
+        price.hub = true
         w.responsibilities = [inbox, bills, price]
         w.feed = [
             FeedCard(kind: .decision, title: "Tostadora: la oferta acaba mañana", body: "Giesen mantiene el 6 % de descuento si confirmas antes del viernes. Encaja en el presupuesto de Madrid y deja 11.400 € libres.", actions: [.init(title: "Preparar el pedido", prompt: "Prepara el pedido de la tostadora."), .init(title: "Pedir otra semana", prompt: "Escribe a Giesen para pedir una semana más.")], importance: 0.9, responsibility: bills.id, created: ago(0.8)),

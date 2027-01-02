@@ -37,12 +37,11 @@ actor DemoLumi: LumiControlling {
          Responsibility(title: "Preparar reuniones", brief: "Una hora antes de cada reunión, dame lo último que hablamos con esas personas.", trigger: .signal([.calendar]), autonomy: .observe),
          Responsibility(title: "Resumen del viernes", brief: "Resume la semana de cada proyecto: qué avanzó, qué está parado y qué toca.", trigger: .schedule(hour: 16, minute: 0, weekdays: [6], timeZone: "Europe/Madrid"))]
     }
-    func run(_ responsibility: UUID) async throws -> RunRecord {
+    func run(_ responsibility: UUID) async throws {
         guard let item = try await store.responsibilities().first(where: { $0.id == responsibility }) else { throw AsterError(.notFound, L("Ese encargo ya no existe.")) }
         let record = RunRecord(feature: "lumi", title: item.title, status: .completed, started: Date().addingTimeInterval(-6), ended: Date(), responsibility: item.id,
                                steps: [RunStep(title: "Mirar qué ha cambiado", milliseconds: 210)], summary: "Sin novedades.")
         try await store.save(record)
-        return record
     }
 }
 

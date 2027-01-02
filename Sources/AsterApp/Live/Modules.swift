@@ -23,6 +23,7 @@ nonisolated struct Modules: Sendable {
     let gate: LumiGate
     let hub: HubClient
     let follower: HubFollower
+    let hubWork: HubWork
     let limits: PersonalLimits
 
     let connections: ConnectionStore
@@ -118,10 +119,11 @@ nonisolated struct Modules: Sendable {
 
         let lumi = Lumi(store: store, agent: agent, router: router, gate: gate, audit: audit, host: host,
                         sources: [MacSignals.calendar(events), MacSignals.reminders(events), MacSignals.mail(), MacSignals.files { [folders.files] }])
+        let hubWork = HubWork(hub: hub, store: store, storage: .init(store: store, key: SavedKey.hubWork)) { await lumi.receive($0) }
         let turns = LumiTurns(agent: agent, lumi: lumi, store: store)
         let remote = RemoteHost(store: store, agent: turns, approvals: approvals, secrets: secrets, folder: folders.remote, audit: audit,
                                 isAllowed: { await policy.managed().allowRemote != false }, isReady: { (try? await router.resolve(.automatic(.balanced))) != nil })
-        return Modules(folders: folders, store: store, audit: audit, secrets: secrets, transport: transport, managed: managed, policy: policy, gate: gate, hub: hub, follower: HubFollower(hub: hub, policy: policy, audit: audit), limits: limits, connections: connections, catalog: catalog, router: router,
+        return Modules(folders: folders, store: store, audit: audit, secrets: secrets, transport: transport, managed: managed, policy: policy, gate: gate, hub: hub, follower: HubFollower(hub: hub, policy: policy, audit: audit, responsibilities: hubWork), hubWork: hubWork, limits: limits, connections: connections, catalog: catalog, router: router,
                        plans: plans, planDirectory: PlanDirectory(connections: connections, plans: plans), approvals: approvals, grants: grants, events: events, connectors: connectors, skills: skills, agent: agent,
                        missions: missions, describe: { known[$0.name]?.describe($0.arguments) ?? $0.name.replacingOccurrences(of: "_", with: " ") }, desktop: desktop, recipes: recipes, flow: flow, host: host, lumi: lumi, turns: turns, remote: remote, instance: instance)
     }
@@ -149,6 +151,8 @@ nonisolated struct Modules: Sendable {
                     if let open = try? await store.feed(state: .open, limit: 1000) { await host.keepNotifications(of: Set(open.map(\.id))) }
                 }
             }
+            // Without network the next round of the follower sends it.
+            group.addTask { for await change in store.changes() where change == .responsibilities { try? await hubWork.push() } }
         }
     }
     /// Quits in order: whoever works first, then the databases.

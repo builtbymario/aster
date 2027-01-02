@@ -187,7 +187,10 @@ public actor HubClient {
         try decode(Responsibility.self, await call("POST", "v1/responsibilities", body: Self.encoder.encode(responsibility)).1)
     }
     @discardableResult public func update(_ responsibility: Responsibility) async throws -> Responsibility {
-        try decode(Responsibility.self, await call("PATCH", Self.path(responsibility.id), body: Self.encoder.encode(responsibility)).1)
+        // The Hub keeps what a change does not name, so what was taken away has to be said.
+        guard case .object(var fields) = try JSONValue(parsing: Self.encoder.encode(responsibility)) else { throw Self.unreadable }
+        for name in ["ends", "route", "scope"] where fields[name] == nil { fields[name] = .null }
+        return try decode(Responsibility.self, await call("PATCH", Self.path(responsibility.id), body: JSONValue.object(fields).data()).1)
     }
     public func deleteResponsibility(_ id: UUID) async throws { _ = try await call("DELETE", Self.path(id)) }
     public func runResponsibility(_ id: UUID) async throws { _ = try await call("POST", Self.path(id) + "/run") }

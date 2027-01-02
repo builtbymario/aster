@@ -79,7 +79,7 @@ struct WorkspaceQueries {
 
     func responsibilities() throws -> [Responsibility] {
         let sql = """
-            SELECT r.id, r.title, r.brief, r.wakes, r.autonomy, r.project, d.provider, d.model, r.route_tier, r.enabled, r.created, r.ends, r.last_run, r.next_run, r.notes, r.scope
+            SELECT r.id, r.title, r.brief, r.wakes, r.autonomy, r.project, d.provider, d.model, r.route_tier, r.enabled, r.created, r.ends, r.last_run, r.next_run, r.notes, r.scope, r.hub, r.problem
             FROM responsibilities r LEFT JOIN models d ON d.n = r.route_model ORDER BY r.created DESC, r.n DESC
             """
         return try db.all(sql) { r -> Responsibility? in
@@ -88,9 +88,11 @@ struct WorkspaceQueries {
             let scope = try? JSONDecoder().decode(ResponsibilityScope.self, from: r.data(15))
             // Without a readable trigger, or without its limits, it must not wake up on its own.
             let readable = trigger != nil && (scope != nil || r.isNull(15))
-            return Responsibility(id: id, title: r.text(1), brief: r.text(2), trigger: trigger ?? .signal([]), autonomy: Autonomy(rawValue: r.text(4)) ?? .observe, project: r.uuid(5),
+            var item = Responsibility(id: id, title: r.text(1), brief: r.text(2), trigger: trigger ?? .signal([]), autonomy: Autonomy(rawValue: r.text(4)) ?? .observe, project: r.uuid(5),
                                   route: route(r, 6), enabled: r.bool(9) && readable, created: r.date(10), ends: r.optional(11, r.date), lastRun: r.optional(12, r.date),
                                   nextRun: r.optional(13, r.date), notes: r.text(14), scope: scope)
+            item.hub = r.bool(16) ? true : nil; item.problem = r.optional(17, r.text)
+            return item
         }.compactMap { $0 }
     }
     func feed(state: FeedCard.State?, limit: Int) throws -> [FeedCard] {

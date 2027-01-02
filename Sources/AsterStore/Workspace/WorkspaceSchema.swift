@@ -63,7 +63,7 @@ enum WorkspaceSchema {
     CREATE INDEX tasks_project ON tasks(project, created);
     CREATE TABLE responsibilities(n INTEGER PRIMARY KEY, id BLOB NOT NULL UNIQUE, title TEXT NOT NULL, brief TEXT NOT NULL, wakes BLOB NOT NULL, autonomy TEXT NOT NULL,
         project BLOB REFERENCES projects(id) ON DELETE SET NULL, route_model INTEGER REFERENCES models(n), route_tier TEXT, enabled INTEGER NOT NULL,
-        created REAL NOT NULL, ends REAL, last_run REAL, next_run REAL, notes TEXT NOT NULL, scope BLOB);
+        created REAL NOT NULL, ends REAL, last_run REAL, next_run REAL, notes TEXT NOT NULL, scope BLOB, hub INTEGER NOT NULL, problem TEXT);
     CREATE INDEX responsibilities_project ON responsibilities(project);
     CREATE TABLE feed(n INTEGER PRIMARY KEY, id BLOB NOT NULL UNIQUE, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, actions BLOB, importance REAL NOT NULL,
         state TEXT NOT NULL, responsibility BLOB, conversation BLOB, sources BLOB, fingerprint TEXT NOT NULL, created REAL NOT NULL, why TEXT);
