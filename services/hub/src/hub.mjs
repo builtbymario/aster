@@ -36,10 +36,10 @@ export const version = JSON.parse(readFileSync(new URL('../package.json', import
 export const databasePath = config => join(config.dataDir, 'hub.sqlite');
 
 /**
- * Builds the whole Hub. Tests replace the clock, the name resolver, the log and the pauses.
+ * Builds the whole Hub. Tests replace the clock, the name resolver, the log, the pauses and the reader of pages.
  * @param {ReturnType<import('./core/config.mjs').readConfig>} config
  */
-export function createHub(config, { now = Date.now, log = createLog({ level: config.logLevel }), resolve, pause, path = databasePath(config) } = {}) {
+export function createHub(config, { now = Date.now, log = createLog({ level: config.logLevel }), resolve, pause, read, path = databasePath(config) } = {}) {
   const db = new Database(path);
   const migrated = db.migrate();
   const vault = createVault(config.keys);
@@ -75,7 +75,7 @@ export function createHub(config, { now = Date.now, log = createLog({ level: con
   }
   const budgets = createBudgets({ db, settings, now, limiter, onSpend: watchBudgets });
   const gateway = createGateway({ connections, policy, budgets, usage, network, audit, metrics, settings, config, now, pause });
-  const lumi = createLumi({ db, settings, policy, read: createFetcher({ network }), triage: createTriage({ gateway }), network, audit, directory, now, poke, log });
+  const lumi = createLumi({ db, settings, policy, read: read ?? createFetcher({ network }), triage: createTriage({ gateway }), network, audit, directory, now, poke, log });
 
   const router = createRouter();
   const hub = { config, db, vault, secrets, settings, network, scheduler, audit, webhooks, directory, identity, oidc, sso, policy, connections, usage, budgets, gateway, lumi, metrics, version, now };

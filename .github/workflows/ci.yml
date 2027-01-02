@@ -58,6 +58,8 @@ jobs:
           path: .build
           key: mac-app-${{ hashFiles('Package.swift') }}-${{ github.sha }}
           restore-keys: mac-app-${{ hashFiles('Package.swift') }}-
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
       - run: swift build --product AsterApp
       - run: scripts/ci/mac-app.sh
         if: hashFiles('scripts/ci/mac-app.sh') != ''

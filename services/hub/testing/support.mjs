@@ -7,7 +7,7 @@ const silent = { debug() {}, info() {}, warn() {}, error() {} };
 export const newKey = () => { const key = randomBytes(32); return { id: keyID(key), key }; };
 
 /** A Hub in memory on a free port, with a clock tests can move and names resolved to this machine. */
-export async function startHub({ time, lines, names = {}, privateRanges, path = ':memory:', keys = { current: newKey(), previous: [] }, ...changes } = {}) {
+export async function startHub({ time, lines, names = {}, privateRanges, read, path = ':memory:', keys = { current: newKey(), previous: [] }, ...changes } = {}) {
   const clock = { offset: time ? time - Date.now() : 0, now: () => Date.now() + clock.offset, advance(ms) { clock.offset += ms; } };
   const log = lines ? Object.fromEntries(['debug', 'info', 'warn', 'error'].map(level => [level, (message, fields) => lines.push(JSON.stringify({ level, message, ...fields }))])) : silent;
   const config = {
@@ -15,7 +15,7 @@ export async function startHub({ time, lines, names = {}, privateRanges, path = 
     metricsToken: 'metrics-token-for-tests', logLevel: 'silent', maxBody: 4 << 20, idleTimeout: 5000, shutdownTimeout: 200, ...changes,
   };
   const resolve = (host, options, done) => names[host] ? done(null, [].concat(names[host]).map(address => ({ address, family: address.includes(':') ? 6 : 4 }))) : done(Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }));
-  const hub = createHub(config, { now: clock.now, log, resolve, path, pause: async () => {} });
+  const hub = createHub(config, { now: clock.now, log, resolve, read, path, pause: async () => {} });
   const { port } = await hub.start();
   const base = `http://127.0.0.1:${port}`;
 

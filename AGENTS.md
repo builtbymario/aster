@@ -4,7 +4,7 @@ Lee `docs/architecture.md` y, si tocas interfaz, `docs/design.md`.
 
 **Compilar y probar el núcleo** (Linux o macOS): en macOS `swift build` y `swift test`. En Linux, `scripts/swift-linux.sh test --filter AsterStoreTests` usa un contenedor; `BUILD=nombre` separa la carpeta de compilación para trabajar en paralelo.
 **App de macOS**: `scripts/mac/build-app.sh` crea `Aster.app`. En CI, `scripts/ci/ship.sh "mensaje" rutas…` sube el cambio y `scripts/ci/watch.py <sha>` espera el resultado y descarga capturas.
-**Hub**: `cd services/hub && node --test`.
+**Hub**: `cd services/hub && node --test`. El cliente Swift contra un Hub de verdad: `TEST="scripts/swift-linux.sh test" scripts/ci/hub-live.sh`; en Linux no comprueba la firma de la política, en macOS sí.
 
 **Código**
 - Swift 6 en modo estricto. Sin dependencias de terceros. Sin `@unchecked Sendable` salvo con un cerrojo al lado y un motivo; sin `try!`, sin `!` en datos externos.

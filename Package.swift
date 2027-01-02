@@ -18,7 +18,7 @@ var targets: [Target] = [
     .executableTarget(name: "AsterCLI", dependencies: ["AsterKit", "AsterStore", "AsterPolicy", "AsterAI", "AsterFlow", "AsterAgent", "AsterPulse"], swiftSettings: strict),
     .testTarget(name: "AsterKitTests", dependencies: ["AsterKit"], swiftSettings: strict),
     .testTarget(name: "AsterStoreTests", dependencies: ["AsterStore"], resources: [.copy("Fixtures")], swiftSettings: strict),
-    .testTarget(name: "AsterPolicyTests", dependencies: ["AsterPolicy", "AsterStore"], swiftSettings: strict),
+    .testTarget(name: "AsterPolicyTests", dependencies: ["AsterAI", "AsterPolicy", "AsterStore"], swiftSettings: strict),
     .testTarget(name: "AsterAITests", dependencies: ["AsterAI"], resources: [.copy("Fixtures")], swiftSettings: strict),
     .testTarget(name: "AsterFlowTests", dependencies: ["AsterFlow"], swiftSettings: strict),
     .testTarget(name: "AsterAgentTests", dependencies: ["AsterAgent"], swiftSettings: strict),
