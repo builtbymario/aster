@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>es</string>
+	<key>CFBundleDisplayName</key><string>Aster</string>
+	<key>CFBundleExecutable</key><string>Aster</string>
+	<key>CFBundleIconFile</key><string>Aster</string>
+	<key>CFBundleIdentifier</key><string>com.aster.desktop</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleLocalizations</key><array><string>es</string><string>en</string></array>
+	<key>CFBundleName</key><string>Aster</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
+	<key>CFBundleVersion</key><string>100</string>
+	<key>CFBundleURLTypes</key>
+	<array><dict>
+		<key>CFBundleURLName</key><string>com.aster.desktop</string>
+		<key>CFBundleURLSchemes</key><array><string>aster</string></array>
+	</dict></array>
+	<key>NSServices</key>
+	<array><dict>
+		<key>NSMenuItem</key><dict><key>default</key><string>Preguntar a Aster</string></dict>
+		<key>NSMessage</key><string>askAster</string>
+		<key>NSPortName</key><string>Aster</string>
+		<key>NSSendTypes</key><array><string>public.utf8-plain-text</string><string>NSStringPboardType</string></array>
+		<key>NSSendFileTypes</key><array><string>public.data</string></array>
+	</dict></array>
+	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSHumanReadableCopyright</key><string>Aster</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSSupportsAutomaticTermination</key><false/>
+	<key>NSSupportsSuddenTermination</key><false/>
+	<key>NSAppleEventsUsageDescription</key><string>Aster usa otras apps, como Mail o el Finder, para hacer lo que le pides.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>Aster lee tu calendario para enseñarte el día y crea eventos cuando se lo pides.</string>
+	<key>NSRemindersFullAccessUsageDescription</key><string>Aster lee tus recordatorios y crea otros cuando se lo pides.</string>
+	<key>NSContactsUsageDescription</key><string>Aster busca en tus contactos la dirección de la persona que nombras.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Aster escucha solo mientras dictas o mantienes pulsado ⌥Espacio.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>Aster convierte tu voz en texto. Si el idioma lo permite, se hace en este Mac.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>Aster se conecta a modelos en tu red, como Ollama, y a tu iPhone.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>Aster abre los archivos del Escritorio que le indiques.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Aster abre los archivos de Documentos que le indiques.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>Aster abre los archivos de Descargas que le indiques.</string>
+</dict>
+</plist>

@@ -1,0 +1,53 @@
+: Written from the Interactions API streaming format in aistudio.google.com/docs (migrate-to-interactions, thinking), not recorded from a real account.
+
+event: interaction.created
+data: {"event_type":"interaction.created","interaction":{"id":"","status":"in_progress"}}
+
+event: step.start
+data: {"event_type":"step.start","index":0,"step":{"type":"thought"}}
+
+event: step.delta
+data: {"event_type":"step.delta","index":0,"delta":{"type":"thought_summary","content":{"type":"text","text":"Miro los dos sitios."}}}
+
+event: step.delta
+data: {"event_type":"step.delta","index":0,"delta":{"type":"thought_signature","signature":"c2lnbmF0dXJl"}}
+
+event: step.stop
+data: {"event_type":"step.stop","index":0}
+
+event: step.start
+data: {"event_type":"step.start","index":1,"step":{"type":"model_output","content":[{"type":"text","text":"Voy a mirar el tiempo 🌦️ en "}]}}
+
+event: step.delta
+data: {"event_type":"step.delta","index":1,"delta":{"type":"text","text":"Málaga y León."}}
+
+event: step.stop
+data: {"event_type":"step.stop","index":1}
+
+event: step.start
+data: {"event_type":"step.start","index":2,"step":{"type":"function_call","id":"toolu_A","name":"weather","arguments":{}}}
+
+event: step.delta
+data: {"event_type":"step.delta","index":2,"delta":{"type":"arguments_delta","arguments":"{\"city\": \"Mála"}}
+
+event: step.delta
+data: {"event_type":"step.delta","index":2,"delta":{"type":"arguments_delta","arguments":"ga\"}"}}
+
+event: step.stop
+data: {"event_type":"step.stop","index":2}
+
+event: step.start
+data: {"event_type":"step.start","index":3,"step":{"type":"function_call","id":"toolu_B","name":"weather","arguments":{}}}
+
+event: step.delta
+data: {"event_type":"step.delta","index":3,"delta":{"type":"arguments_delta","arguments":"{\"city\": \"León\"}"}}
+
+event: step.stop
+data: {"event_type":"step.stop","index":3}
+
+event: interaction.completed
+data: {"event_type":"interaction.completed","interaction":{"status":"requires_action","usage":{"total_input_tokens":1225,"total_output_tokens":79,"total_thought_tokens":10,"total_cached_tokens":1000}}}
+
+event: done
+data: [DONE]
+

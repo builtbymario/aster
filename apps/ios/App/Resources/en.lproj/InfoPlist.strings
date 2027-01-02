@@ -1,0 +1,2 @@
+NSCameraUsageDescription = "Aster only uses the camera to read the code your Mac shows.";
+NSFaceIDUsageDescription = "Aster confirms it is you before allowing something on your Mac.";
