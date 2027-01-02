@@ -19,9 +19,9 @@ The app speaks Spanish and English. The documentation is in Spanish.
 
 **Estela.** Press the shortcut and say what you want. Each step waits for the change it should cause; if it does not come, Estela tries another way or hands over to you. Touch the mouse and it lets go. Press Esc twice and everything stops.
 
-**Lumi.** Each errand says what to watch, when to wake up and how far it may go: look, prepare, ask or act. There is no polling: one alarm for the next errand and the system's own notifications. An attention budget decides whether to interrupt you, wait for the summary or stay quiet.
+**Lumi.** Each errand says what to watch, when to wake up and how far it may go: look, prepare, ask or act. There is no polling: one alarm for the next errand and the system's own notifications. An attention budget decides whether to interrupt you, wait for the summary or stay quiet. In a company with a Hub, an errand about public pages can go on there with the Mac switched off.
 
-**Tools.** Files, web, documents (Word, Excel, PowerPoint, PDF), calendar, reminders, notes and mail through Apple's own apps, the terminal if you allow it, any MCP server, and skills in the open `SKILL.md` format.
+**Tools.** Files, web, documents (Word, Excel, PowerPoint, PDF), calendar, reminders, notes and mail through Apple's own apps, the terminal if you allow it, any MCP server, and skills in the open `SKILL.md` format, which you read before they can guide a model.
 
 **From the iPhone.** Conversations and pending approvals, encrypted end to end. The relay in between cannot read them.
 
@@ -65,7 +65,22 @@ The Hub keeps the provider keys: the Macs never see them. It records who used wh
 
 ## Speed
 
-Measured by `aster bench` in CI, on Linux, release build, 31 December 2026. They measure Aster's own work, without a network, a model or a real app in the way.
+**On a Mac, with real apps.** Estela in CI, on a virtual Mac with macOS 26, 2 January 2027. No model takes part: these are the commands Estela understands by itself.
+
+| | median |
+|---|---|
+| Read a window again when nothing changed | 0.6 ms |
+| Read a window that has changed | 7 ms |
+| Read a new window, Calculator | 35 ms |
+| Press a key of Calculator and see its effect | 28 ms |
+| Write in a field and check what it says | 6 ms |
+| Press a button of a page in Safari and see its effect | 32 ms |
+| "Press 7 times 8 equals" in Calculator, whole command | 223 ms |
+| Open Calculator when it was closed, whole command | 1.5 s (one run) |
+
+They are not comparable with the times other products publish, which include a model that looks at the screen. When a command does need a model, its answer is most of the wait, here too.
+
+**Aster's own work.** Measured by `aster bench` in CI, on Linux, release build, 31 December 2026, without a network, a model or a real app in the way.
 
 | | p95 |
 |---|---|
@@ -74,8 +89,6 @@ Measured by `aster bench` in CI, on Linux, release build, 31 December 2026. They
 | Search | under 6 ms |
 | Estela: understand a known command | 0.5 ms |
 | Estela: from text to the first action, simulated desktop | 2.4 ms |
-
-On a real Mac, the time of a command is mostly the time the other app takes to answer.
 
 ## Repository
 
