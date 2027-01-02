@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync, backup } from 'node:sqlite';
+import { ConfigError } from './config.mjs';
 import { migrations } from './migrations.mjs';
 
 /** SQLite in WAL mode with cached statements. One process, one connection: transactions never interleave. */
@@ -33,7 +34,7 @@ export class Database {
   }
   migrate() {
     const from = this.sqlite.prepare('PRAGMA user_version').get().user_version;
-    if (from > migrations.length) throw new Error(`The database is from a newer Aster Hub (schema ${from}). Install that version or a later one.`);
+    if (from > migrations.length) throw new ConfigError(`The database is from a newer Aster Hub (schema ${from}). Install that version or a later one.`);
     for (let version = from; version < migrations.length; version++) {
       this.tx(() => { this.sqlite.exec(migrations[version]); this.sqlite.exec(`PRAGMA user_version = ${version + 1}`); });
     }

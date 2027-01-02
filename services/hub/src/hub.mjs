@@ -119,6 +119,8 @@ export function createHub(config, { now = Date.now, log = createLog({ level: con
       const recovered = budgets.recover(record => usage.write(record));
       if (recovered) log.warn('Requests cut by the last stop were charged at their expected cost', { count: recovered });
       if (!db.meta('started')) { db.setMeta('started', iso(now())); audit.record({ action: 'hub.create', actor: 'hub', target: config.origin }); }
+      // Apps refuse a policy older than theirs, so one from a restored copy must count as new.
+      hub.policy.bump();
       const address = await web.listen();
       webhooks.start();
       scheduler.start();

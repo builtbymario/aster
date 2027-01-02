@@ -163,10 +163,14 @@ describe('storage', () => {
     context.after(() => rmSync(folder, { recursive: true, force: true }));
     const app = await startHub({ path: join(folder, 'hub.sqlite'), keys }), person = app.person();
     await app.hub.db.backup(join(folder, 'copy.sqlite'));
+    app.clock.advance(3_600_000);
+    app.hub.policy.save('', { allowRemote: false }, 0, { id: 'test', name: 'Test' }, 'company');
+    const held = (await app.call('GET', '/v1/policy', { token: person.token })).body.version;
     await app.stop();
-    const copy = await startHub({ path: join(folder, 'copy.sqlite'), keys });
+    const copy = await startHub({ path: join(folder, 'copy.sqlite'), keys, time: app.clock.now() + 1000 });
     try {
-      assert.equal((await copy.call('GET', '/v1/policy', { token: person.token })).status, 200);
+      const { status, body } = await copy.call('GET', '/v1/policy', { token: person.token });
+      assert.ok(status === 200 && body.version > held, 'the Macs do not take it for an old policy');
       assert.equal((await copy.hub.audit.verify()).valid, true);
     } finally { await copy.stop(); }
     assert.ok(!readFileSync(join(folder, 'copy.sqlite')).includes(person.token));
