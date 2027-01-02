@@ -29,6 +29,9 @@ const responsibilitySchema = s.object({
   notes: s.optional(s.string({ max: 8000, lines: true })), scope: s.nullable(s.optional(anything)), sources: s.optional(s.array(s.string({ min: 8, max: 2000 }), { max: 10 })),
 }, { loose: true });
 
+/** What a model reads at most in one run, and what one passage may take of it: a page can be a single endless line. */
+const READS = 12_000, PASSAGE = 2000;
+
 const addresses = brief => [...new Set([...brief.matchAll(/https?:\/\/[^\s<>"'«»]+/gi)].map(match => match[0].replace(/[.,;:!?)\]]+$/, '')))].slice(0, 10);
 
 /** Assignments that keep running with the Mac off, and the cards they leave for the person. */
@@ -103,13 +106,13 @@ export function createLumi({ db, settings, policy, read, triage, network, audit,
       const news = [], problems = [];
       for (const source of JSON.parse(row.sources)) {
         const key = mark(source);
-        try { const seen = await look(user, source, state[key], signal); state[key] = seen.memory; news.push(...seen.news.map(entry => ({ ...entry, source: seen.title }))); } catch (error) { problems.push(error.es ?? `No se puede leer ${new URL(source).hostname}.`); }
+        try { const seen = await look(user, source, state[key], signal); state[key] = seen.memory; news.push(...seen.news.map(entry => ({ ...entry, text: entry.text.slice(0, PASSAGE), source: seen.title }))); } catch (error) { problems.push(error.es ?? `No se puede leer ${new URL(source).hostname}.`); }
       }
       if (problems.length === JSON.parse(row.sources).length) throw new HubError('network', problems.join(' '), problems.join(' '));
       problem = problems.join(' ') || null;
       if (news.length) {
-        let budget = 12_000;
-        const passages = news.filter(entry => (budget -= entry.text.length) > 0).slice(0, 80);
+        let budget = READS;
+        const passages = news.filter(entry => (budget -= entry.text.length) >= 0).slice(0, 80);
         const model = chosenModel(body);
         let verdict;
         if (model) verdict = await triage({ user, model, title: body.title, brief: body.brief, notes: body.notes, passages: passages.map(({ text, url, source }) => ({ source, url, text })), request, signal });

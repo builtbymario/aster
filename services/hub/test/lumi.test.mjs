@@ -96,6 +96,16 @@ describe('assignments', () => {
     assert.equal(upstream.seen.length, 1);
   });
 
+  test('an endless line is news like any other and does not hide the next ones', async () => {
+    lumi.create(person.user, assignment());
+    await run();
+    page = { ...page, text: `<main><p>Primera línea</p><p>${'Plazo ampliado. '.repeat(2000)}</p><p>Nueva obra</p></main>` };
+    await run(3_600_000);
+    const [item] = lumi.list(person.user), [card] = lumi.feed(person.user);
+    assert.equal(item.problem, undefined);
+    assert.match(card.body, /^Plazo ampliado\.[^]*\nNueva obra$/);
+  });
+
   test('the feed gives what changed and remembers what the person did', async () => {
     lumi.create(person.user, assignment());
     await run();
