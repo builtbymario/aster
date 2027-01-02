@@ -8,7 +8,7 @@ import os
 /// cannot reach, and pictures only on request.
 public final class MacDesktop: DesktopDriver {
     private let hub: EventHub
-    private let reader: AXReader
+    let reader: AXReader
     private let index: AppIndex
     private let capture = ScreenCapture()
     private let watch: Watch

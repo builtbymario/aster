@@ -88,6 +88,32 @@ enum Live {
         }
         print("FACT front: ours \(ours), workspace \(workspace), on main \(onMain) (main answered in \(String(format: "%.1f", mainThread)) ms), menu bar \(menuBar), first window \(owner); \(active)")
     }
+    /// Every window that is not part of the desktop, in a few words.
+    static func windowsNow() -> String {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.compactMap { window in
+            let owner = window[kCGWindowOwnerName as String] as? String ?? "-", layer = window[kCGWindowLayer as String] as? Int ?? 0
+            guard !["Window Server", "Dock", "Control Center"].contains(owner), let bounds = window[kCGWindowBounds as String] as? [String: Double] else { return nil }
+            return "\(owner) layer \(layer) \(Int(bounds["Width"] ?? 0))x\(Int(bounds["Height"] ?? 0))"
+        }.joined(separator: " + ")
+    }
+    /// What appeared and disappeared on the screen while something ran.
+    static func watchingWindows(_ body: () async throws -> Void) async -> (error: (any Error)?, story: [String]) {
+        let story = Notes(), start = ContinuousClock.now
+        let looking = Task.detached {
+            var last = ""
+            while !Task.isCancelled {
+                let now = windowsNow()
+                if now != last { story.add("+\(Int((ContinuousClock.now - start).milliseconds)) ms: \(now)"); last = now }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        var failure: (any Error)?
+        do { try await body() } catch { failure = error }
+        story.add("+\(Int((ContinuousClock.now - start).milliseconds)) ms: done")
+        try? await Task.sleep(for: .milliseconds(600)); looking.cancel()
+        return (failure, story.take())
+    }
     static func showWindows() {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         for window in windows.prefix(14) { print("WINDOW layer", window[kCGWindowLayer as String] ?? "-", window[kCGWindowOwnerName as String] ?? "-", "«\(window[kCGWindowName as String] ?? "")»", window[kCGWindowBounds as String] ?? "-") }

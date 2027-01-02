@@ -94,6 +94,8 @@ actor AXReader {
         return snapshot
     }
 
+    /// Notifications of the app that are not being heard, for measuring.
+    func unheard(pid: pid_t) -> [String] { sessions[pid]?.watch?.pending ?? ["all"] }
     /// Messages sent for the front window of this app since it was first read.
     func messages(pid: pid_t) -> Int { sessions[pid]?.tree?.messages ?? 0 }
 

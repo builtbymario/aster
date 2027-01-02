@@ -57,8 +57,8 @@ final class AXWatch {
     private let observer: AXObserver
     private let app: AXElement
     private let context: Unmanaged<Context>
-    /// How many notifications the app accepted.
-    private(set) var accepted = 0
+    /// Notifications that a busy app did not answer about. Without them it would change in silence.
+    private(set) var pending = AXWatch.names
 
     init?(pid: pid_t, app: AXElement, mailbox: AXMailbox) {
         var created: AXObserver?
@@ -69,9 +69,17 @@ final class AXWatch {
         }
         guard AXObserverCreate(pid, callback, &created) == .success, let created else { return nil }
         observer = created; self.app = app; context = .passRetained(Context(mailbox, pid))
-        for name in Self.names where [.success, .notificationAlreadyRegistered].contains(AXObserverAddNotification(created, app.raw, name as CFString, context.toOpaque())) { accepted += 1 }
+        register()
         let source = AXObserverGetRunLoopSource(created)
         for mode in [CFRunLoopMode.defaultMode, RunLoopExecutor.observerMode] { CFRunLoopAddSource(CFRunLoopGetCurrent(), source, mode) }
+    }
+    /// Asks for what is still pending; a notification that the app does not have is not asked for again.
+    /// It stops at the first silence, because each one holds the accessibility thread for a quarter of a second.
+    func register() {
+        while let name = pending.first {
+            pending.removeFirst()
+            guard AXObserverAddNotification(observer, app.raw, name as CFString, context.toOpaque()) != .cannotComplete else { return pending.append(name) }
+        }
     }
     func end() {
         CFRunLoopSourceInvalidate(AXObserverGetRunLoopSource(observer))

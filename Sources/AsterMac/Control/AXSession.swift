@@ -27,12 +27,13 @@ final class AXSession {
 
     init(_ ref: AppRef) { self.ref = ref; app = .application(ref.pid); menus = MenuReader(app: app); launched = NSRunningApplication(processIdentifier: ref.pid)?.launchDate }
 
-    var isWatched: Bool { watch != nil }
+    /// Every change will be heard. Until then nothing is taken as known.
+    var isWatched: Bool { watch?.pending.isEmpty ?? false }
     var tree: WindowTree? { window.flatMap { window in trees.first { $0.root.element == window } } }
     var allTrees: [WindowTree] { trees }
 
     func startWatching(_ mailbox: AXMailbox) {
-        guard watch == nil else { return }
+        if let watch { return watch.register() }
         watch = AXWatch(pid: ref.pid, app: app, mailbox: mailbox)
         // What happened while nobody watched is unknown.
         isLocated = false; openMenus = []

@@ -293,6 +293,28 @@ struct EstelaLive {
         try await desktop.perform(.quitApp("Safari"))
     }
 
+    /// The list is chosen right after writing an email address, when Safari may be offering one of its own.
+    @Test func aListOfAPageRightAfterTyping() async throws {
+        try await Live.startClean()
+        let page = Live.work.appendingPathComponent("pagina.html")
+        var times: [Double] = [], failures = 0
+        for round in 0..<8 {
+            _ = try await NSWorkspace.shared.open([page], withApplicationAt: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: .init())
+            func node(_ name: String, _ test: @escaping @Sendable (UINode) -> Bool) async throws -> UINode { try await Live.until(name, limit: .seconds(30)) { try await desktop.snapshot(of: nil, options: .init()).nodes.first(where: test) } }
+            let email = try await node("Correo") { $0.role.isInteractive && $0.label.contains("Correo") }, list = try await node("Talla") { $0.role == .popUp }
+            try await desktop.perform(.focus(email.id)); try await desktop.perform(.setValue(email.id, "x\(round)@ejemplo.es"))
+            let start = ContinuousClock.now
+            let (error, story) = await Live.watchingWindows { try await desktop.perform(.setValue(list.id, "Grande")); times.append((ContinuousClock.now - start).milliseconds) }
+            let value = try await desktop.snapshot(of: nil, options: .init()).nodes.first { $0.role == .popUp }?.value ?? "-"
+            print("FACT list after email, round \(round): \(error.map { "FAILED \($0)" } ?? "chosen") value «\(value)» unheard", await desktop.reader.unheard(pid: await desktop.frontmost()?.pid ?? 0), story)
+            if error != nil || value != "Grande" { failures += 1; await Live.showFailure("lista-\(round)") }
+            for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari") { app.forceTerminate() }
+            try await Live.close("Safari", "com.apple.Safari")
+        }
+        Live.add(BenchmarkResult(name: "Elegir en un desplegable justo tras escribir un correo (Safari)", milliseconds: times, note: "Safari recién abierto cada vez; \(times.count) de 8 correctas"))
+        #expect(failures == 0)
+    }
+
     @Test func finderAndSettings() async throws {
         try await Live.startClean()
         _ = try await NSWorkspace.shared.open([URL(fileURLWithPath: "/System/Applications")], withApplicationAt: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), configuration: .init())
@@ -374,8 +396,8 @@ struct EstelaLive {
         let output = Live.work.appendingPathComponent("diana-visual.json")
         try await Live.launchBanco(["target", String(Live.seconds), output.path])
         let app = try await Live.until("Diana") { await desktop.frontmost().flatMap { $0.bundleID == "com.aster.banco" ? $0 : nil } }
-        try await Task.sleep(for: .milliseconds(300))
-        let window = try #require(ScreenCapture.windowFrame(of: app.pid)), seen = Live.Seen()
+        // An app can be in front before it has drawn its window.
+        let window = try await Live.until("ventana de la diana") { ScreenCapture.windowFrame(of: app.pid) }, seen = Live.Seen()
         let stop = try await PixelStream.start(pid: app.pid, area: window, framesPerSecond: 60) { pixels in
             guard let spot = Live.redCentre(pixels), seen.isNew(spot) else { return }
             let point = UIPoint(x: window.x + spot.x * window.width, y: window.y + spot.y * window.height)
