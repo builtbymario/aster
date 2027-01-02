@@ -1,12 +1,12 @@
 # Retomar Aster 1.0
 
-Dónde está el proyecto, qué falta y quién puede hacerlo. Actualizado el 31 de diciembre de 2026.
+Dónde está el proyecto, qué falta y quién puede hacerlo. Actualizado el 2 de enero de 2027.
 
 ## Solo puede hacerlo el propietario
 
 1. **Firma y notarización del Mac.** Hace falta un certificado Developer ID y una clave de notaría de App Store Connect. `scripts/mac/build-app.sh` y `scripts/mac/package.sh` ya las usan si están en el entorno. Sin ellas, macOS pide confirmar la primera apertura y cada versión nueva vuelve a pedir los permisos de Accesibilidad y de llavero.
 2. **iPhone.** Equipo de desarrollo propio, ficha en App Store Connect y TestFlight. En la 0.6 los certificados del Mac no tenían su clave privada: míralo en Xcode › Settings › Apple Accounts antes de crear otros.
-3. **Repetidor en Internet.** No está publicado. Funciona como una sola instancia con TLS delante; repartido entre varias, no. El proyecto `aster-relay` de Vercel existe sin despliegue y no sirve tal cual por esa razón.
+3. **Repetidor en Internet.** No está publicado. `services/relay` trae un `compose.yaml` que lo instala con su certificado en cualquier máquina con Docker y un dominio. Tiene que ser una sola copia, así que el proyecto `aster-relay` de Vercel, que existe sin despliegue, no sirve para esto.
 4. **Permisos de proveedores.** Entrar con ChatGPT vale mientras Aster sea de código abierto y local; una edición de pago o alojada necesita la aprobación de OpenAI (`docs/planes.md`).
 5. **Avisos privados de seguridad.** `docs/security.md` manda a Security › Report a vulnerability: hay que activarlo en los ajustes del repositorio.
 
