@@ -28,14 +28,14 @@ struct SkillsSection: View {
     }
     private func row(_ entry: SkillEntry) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Button { open = .init(entry) } label: {
+            Button { open = SkillSheet.Subject(entry) } label: {
                 HStack(spacing: 0) { Explained(entry.skill.title, "/" + entry.skill.name); Spacer(minLength: Theme.Space.s) }.contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityHint(L("Ver sus instrucciones"))
             if entry.state == .changed { StatusLabel(L("Ha cambiado"), symbol: "arrow.triangle.2.circlepath", tone: .warning) }
             Toggle(LF("Usar %@", entry.skill.title), isOn: Binding { entry.state == .on } set: { on in
                 // Turning it on accepts what it says, so it is shown first.
-                if on, !entry.skill.isBuiltIn { open = .init(entry) } else { perform { try await $0.setEnabled(on, entry.skill) } }
+                if on, !entry.skill.isBuiltIn { open = SkillSheet.Subject(entry) } else { perform { try await $0.setEnabled(on, entry.skill) } }
             }).labelsHidden().toggleStyle(.switch).controlSize(.small)
         }
     }
@@ -53,7 +53,7 @@ struct SkillsSection: View {
         Task {
             do {
                 let skill = try await core.panels.skills.preview(folder)
-                open = .init(skill: skill, source: folder, state: entries.first { $0.id == skill.name }?.state)
+                open = SkillSheet.Subject(skill: skill, source: folder, state: entries.first { $0.id == skill.name }?.state)
             } catch { problem = error.localizedDescription }
         }
     }

@@ -170,8 +170,8 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
     private func options(for kind: ComposerToken.Kind) async -> [ComposerSuggestion] {
         switch kind {
         case .skill:
-            return await core.services.skills.skills().map { .init(id: $0.id, title: $0.id, detail: $0.title, symbol: "text.badge.star", value: .skill($0)) }
-                + requests.map { .init(id: $0.connector.uuidString + $0.name, title: $0.title, detail: $0.summary, symbol: "puzzlepiece.extension", value: .request($0)) }
+            let skills = await core.services.skills.skills().map { ComposerSuggestion(id: $0.id, title: $0.id, detail: $0.title, symbol: "text.badge.star", value: .skill($0)) }
+            return skills + requests.map { ComposerSuggestion(id: $0.connector.uuidString + $0.name, title: $0.title, detail: $0.summary, symbol: "puzzlepiece.extension", value: .request($0)) }
         case .mention:
             let projects = core.library.projects
             var files: [FileEntry] = []
