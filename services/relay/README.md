@@ -1,27 +1,43 @@
-# Aster Relay 0.6
+# Aster Relay
 
-Transporte WebSocket de mensajes y capturas cifrados entre Aster para Mac y Aster Remote para iPhone. El servidor no recibe la clave de cifrado ni la clave de OpenAI. Reenvía paquetes binarios; no almacena conversaciones, capturas ni órdenes pendientes.
+El punto de encuentro entre Aster en el Mac y Aster en el iPhone cuando no están en la misma red. Pasa mensajes cifrados de uno a otro y nada más: no tiene la clave, no guarda nada y no deja mensajes en cola.
 
-## Estado de esta entrega
+Solo hace falta si vas a usar el iPhone. El Mac no abre ningún puerto: los dos llaman al relay.
 
-El servidor incluido está probado **como una única instancia persistente**. Conserva en memoria la conexión de los dos dispositivos y elimina las salas inactivas. **Todavía no debe publicarse como función de Vercel:** dos dispositivos pueden llegar a instancias distintas y perder el enlace. El proyecto `aster-relay` está creado en Vercel; falta activar la coordinación compartida, integrarla y probarla antes de publicar.
+## Instalarlo
 
-Vercel requiere que el titular acepte las condiciones de la integración Upstash antes de activarla. Se ha solicitado el plan gratuito con ampliaciones automáticas desactivadas; aún no se ha creado el recurso ni desplegado el servidor público.
+Necesitas una máquina con Docker, un dominio que apunte a ella (como `enlace.empresa.com`) y los puertos 80 y 443 abiertos.
 
-## Prueba local
+1. Copia esta carpeta a la máquina, entra en ella y escribe tu dominio:
 
-Requisitos: Node.js 24 y pnpm 11.19.0.
+   ```sh
+   echo "RELAY_DOMAIN=enlace.empresa.com" > .env
+   docker compose up -d
+   ```
+
+2. Comprueba que responde: `curl https://enlace.empresa.com/health`.
+3. En el Mac, abre Ajustes › iPhone, escribe `wss://enlace.empresa.com` y pulsa «Conectar un iPhone».
+
+**Una sola copia.** Cada pareja de dispositivos se encuentra en la memoria del proceso. Con dos copias, el Mac y el iPhone podrían caer en copias distintas y no verse. Por lo mismo no sirve como función sin servidor.
+
+**Con otro proxy**, pon `RELAY_BEHIND_PROXY=1` solo si ese proxy escribe `X-Forwarded-For` y el puerto 8787 no se alcanza desde fuera. Así los límites cuentan por dispositivo y no por proxy.
+
+## Qué ve y qué no
+
+Ve la dirección IP de cada dispositivo, cuándo se conecta y el tamaño de los mensajes. No ve su contenido: van cifrados con AES-GCM y una clave que solo está en el código QR, que no pasa por aquí. El relay recibe un testigo derivado de esa clave, del que no se puede sacar la clave.
+
+Límites por dirección: 120 conexiones y 10 parejas nuevas por minuto. En total, 500 parejas. Un mensaje no puede pasar de 2 MB. Olvida una pareja tras una hora sin nadie conectado.
+
+## Probarlo en tu Mac
+
+Requiere Node.js 24.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm test
-pnpm start
+npm install --no-package-lock
+npm test
+npm start
 ```
 
-Escucha en `127.0.0.1:8787` por defecto. `GET /health` indica si el proceso está disponible. `GET /v1/connect` acepta una actualización WebSocket con `Authorization: Bearer …`, `X-Aster-Room` y `X-Aster-Role: mac|phone`. El token se deriva del secreto de emparejamiento; no es ese secreto.
+Escucha en `127.0.0.1:8787`. Las apps solo aceptan `ws://` en el propio equipo; para todo lo demás exigen `wss://`.
 
-Los clientes de desarrollo permiten `ws://` exclusivamente en loopback. Las apps Release exigen `wss://`. Para una prueba en Internet sobre un servidor persistente se necesita terminación TLS, un solo proceso y protección de red adecuada; el Dockerfile es una base de ejecución, no un despliegue completo.
-
-Las pruebas cubren emparejamiento, rechazo de credenciales distintas, aislamiento de salas, reenvío binario y ausencia de cola/repetición al reconectar. La suite Swift adicional comprueba cifrado, rechazo de paquetes alterados o repetidos, entrega real a los agentes del Mac y recuperación de confirmaciones.
-
-No incluyas archivos `.env`, `.vercel`, claves de firma ni credenciales en una descarga pública. Para reproducir la prueba Swift local: inicia el relay y ejecuta `zsh ../Aster-macOS/test-remote.sh` desde esta carpeta. La prueba usa datos ficticios y no mueve el cursor.
+Las pruebas de este directorio comprueban que se encuentran las parejas, que se rechaza un testigo distinto, que nadie recibe lo de otra pareja, que no se repite nada al volver a conectar y los límites. El cifrado y las órdenes se prueban en `Tests/AsterMacTests`.

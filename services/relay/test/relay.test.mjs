@@ -51,3 +51,17 @@ test('one address cannot fill the relay with new rooms', async () => {
     phone.on('error', () => {}); await once(phone, 'open');
   } finally { for (const ws of sockets) ws.terminate(); await relay.close(); }
 });
+
+test('behind a proxy each address has its own limit, and nobody can choose theirs', async () => {
+  const relay = createRelay({ roomsPerMinute: 1, behindProxy: true }); relay.http.listen(0, '127.0.0.1'); await once(relay.http, 'listening');
+  const sockets = [];
+  async function open(forwarded) {
+    const ws = new WebSocket(`ws://127.0.0.1:${relay.http.address().port}/v1/connect`, { headers: {
+      'X-Aster-Room': randomUUID(), 'X-Aster-Role': 'mac', Authorization: `Bearer ${randomBytes(32).toString('base64url')}`, 'X-Forwarded-For': forwarded } });
+    sockets.push(ws); ws.on('error', () => {}); await once(ws, 'open');
+  }
+  try {
+    await open('203.0.113.1'); await open('203.0.113.2');
+    await assert.rejects(open('198.51.100.9, 203.0.113.1'), /429/);
+  } finally { for (const ws of sockets) ws.terminate(); await relay.close(); }
+});

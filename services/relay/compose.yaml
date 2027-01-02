@@ -1,0 +1,28 @@
+# Aster Relay detrás de Caddy, que consigue y renueva solo el certificado. Guía: README.md
+services:
+  relay:
+    build: .
+    image: aster-relay:1.0.0
+    restart: unless-stopped
+    environment:
+      RELAY_BEHIND_PROXY: "1"
+    networks: [relay]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${RELAY_DOMAIN:?Escribe RELAY_DOMAIN en .env} --to relay:8787
+    ports: ["80:80", "443:443"]
+    volumes:
+      - caddy-data:/data
+    networks: [relay]
+    depends_on: [relay]
+
+networks:
+  relay:
+
+volumes:
+  caddy-data:

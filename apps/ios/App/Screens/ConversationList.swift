@@ -82,19 +82,27 @@ private struct MissionRow: View {
 /// Where the connection stands, in words, with what to do when it is not working.
 struct LinkRow: View {
     @Environment(PhoneModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let link = model.state.link
+        // With very large text the button goes below, so the advice keeps the whole width.
+        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.m)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.s))
+        row {
+            words(link)
+            if !size.isAccessibilitySize { Spacer(minLength: Theme.Space.s) }
+            if [.retrying, .silent, .waiting].contains(link) { Button(L("Reintentar")) { model.reconnect() }.buttonStyle(.borderless).fontWeight(.medium) }
+        }
+        .font(.subheadline).accessibilityElement(children: .combine)
+        .onChange(of: link) { AccessibilityNotification.Announcement(link.title).post() }
+    }
+    private func words(_ link: PhoneState.Link) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
             if link == .connecting { ProgressView().controlSize(.mini) } else { Image(systemName: link.symbol).font(link == .online ? .caption2 : .subheadline).foregroundStyle(link == .online ? Theme.positive : Theme.warning).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(link.title).foregroundStyle(link == .online || link == .connecting ? Theme.inkSoft : Theme.ink)
                 if let advice = link.advice { Text(advice).foregroundStyle(Theme.inkSoft).fixedSize(horizontal: false, vertical: true) }
             }
-            Spacer(minLength: Theme.Space.s)
-            if [.retrying, .silent, .waiting].contains(link) { Button(L("Reintentar")) { model.reconnect() }.buttonStyle(.borderless).fontWeight(.medium) }
         }
-        .font(.subheadline).accessibilityElement(children: .combine)
-        .onChange(of: link) { AccessibilityNotification.Announcement(link.title).post() }
     }
 }
 

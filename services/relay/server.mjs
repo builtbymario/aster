@@ -3,9 +3,13 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 
-// The relay never receives the encryption key or decodes application payloads.
-// A single process owns all rooms; run one replica until a shared router exists.
-export function createRelay({ maxRooms = 500, maxPayload = 2_000_000, roomsPerMinute = 10 } = {}) {
+/**
+ * The relay never receives the encryption key nor reads what it passes on. One process owns all the
+ * rooms, so it runs as a single copy: two devices on different copies would never meet.
+ * `behindProxy`: the caller's address is the one that the proxy in front wrote. Without it every
+ * device would seem to come from the proxy and share its limits.
+ */
+export function createRelay({ maxRooms = 500, maxPayload = 2_000_000, roomsPerMinute = 10, behindProxy = false } = {}) {
   const rooms = new Map();
   const buckets = new Map();
   const http = createServer((request, response) => {
@@ -27,7 +31,8 @@ export function createRelay({ maxRooms = 500, maxPayload = 2_000_000, roomsPerMi
   const reject = (socket, status) => { socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
   http.on('upgrade', (request, socket, head) => {
     socket.on('error', () => {});
-    const ip = request.socket.remoteAddress; // Never trust caller-supplied forwarded headers.
+    // Only the last address was written by the proxy; the caller can write any other.
+    const ip = (behindProxy && request.headers['x-forwarded-for']?.split(',').at(-1).trim()) || request.socket.remoteAddress;
     const now = Date.now();
     let bucket = buckets.get(ip);
     if (!bucket || now - bucket.start > 60_000) { bucket = { start: now, count: 0, rooms: 0 }; buckets.set(ip, bucket); }
@@ -80,7 +85,7 @@ export function createRelay({ maxRooms = 500, maxPayload = 2_000_000, roomsPerMi
   };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const relay = createRelay();
+  const relay = createRelay({ behindProxy: process.env.RELAY_BEHIND_PROXY === '1' });
   relay.http.listen(Number(process.env.PORT || 8787), process.env.HOST || '127.0.0.1', () => console.log('Aster Relay ready'));
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, async () => { await relay.close(); process.exit(0); });
 }
