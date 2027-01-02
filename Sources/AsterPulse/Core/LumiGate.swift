@@ -15,6 +15,7 @@ public final class LumiGate: PolicyGate {
     public func remember(_ request: ApprovalRequest) async { await base.remember(request) }
     public func refusal(model: ModelRef, vendor: String, kind: ConnectionKind) async -> String? { await base.refusal(model: model, vendor: vendor, kind: kind) }
     public func redact(_ text: String) async -> Redaction { await base.redact(text) }
+    public func redact(_ file: Blob) async -> FileRedaction { await base.redact(file) }
 
     public func review(_ tool: ToolSpec, arguments: JSONValue, state: ActionState) async -> Verdict {
         let verdict = await base.review(tool, arguments: arguments, state: state)

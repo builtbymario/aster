@@ -16,6 +16,10 @@ public struct AsterFolders: Sendable, Hashable {
     /// What the iPhone asked for, so nothing runs twice.
     public var remote: URL { root.appending(path: "remote", directoryHint: .isDirectory) }
 
+    /// Copies of what the person attached, for the tools to read. Emptied at every launch: the
+    /// originals are in the workspace, and go when their conversation goes.
+    public var attachments: URL { URL.temporaryDirectory.appending(path: "aster-" + String(SHA256.hex(root.path.utf8).prefix(12)), directoryHint: .isDirectory) }
+
     /// Creates the folders, readable only by this account.
     public func prepare() throws {
         do {

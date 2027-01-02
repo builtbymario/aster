@@ -105,19 +105,10 @@ struct History {
             return rules.seesImages && Self.imageTypes.contains(blob.mimeType.lowercased()) ? part : .text(Self.omitted("Image " + blob.name))
         case .file(let blob):
             if Self.imageTypes.contains(blob.mimeType.lowercased()) { return readable(.image(blob)) }
-            if let text = Self.text(of: blob) { return .text("<file name=\"\(blob.name.replacingOccurrences(of: "\"", with: "'"))\">\n\(text)\n</file>") }
+            if let text = blob.text { return .text("<file name=\"\(blob.name.replacingOccurrences(of: "\"", with: "'"))\">\n\(text)\n</file>") }
             return blob.mimeType == "application/pdf" && rules.readsPDF ? part : .text(Self.omitted("File \(blob.name) (\(blob.mimeType))"))
         case .reasoning, .toolCall, .toolResult, .citation, .opaque: return nil
         }
-    }
-    private static let textTypes: Set<String> = ["application/json", "application/xml", "application/yaml", "application/x-yaml", "application/toml", "application/javascript",
-                                                 "application/x-sh", "application/sql", "application/x-ndjson", "application/rtf", "image/svg+xml"]
-    static func text(of blob: Blob) -> String? {
-        let type = blob.mimeType.lowercased()
-        let isUnknown = type.isEmpty || type == "application/octet-stream"
-        guard type.hasPrefix("text/") || textTypes.contains(type) || isUnknown else { return nil }
-        if isUnknown, blob.data.contains(0) { return nil }
-        return String(data: blob.data, encoding: .utf8) ?? (isUnknown ? nil : String(data: blob.data, encoding: .isoLatin1))
     }
 
     // MARK: Call ids

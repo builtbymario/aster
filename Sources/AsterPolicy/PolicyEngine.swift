@@ -38,13 +38,17 @@ public final class PolicyEngine: PolicyGate {
     }
     private let state: Locked<State>
     private let redactor = Redactor()
+    private let files: FileRedactor?
     private let saver: RuleSaver
 
-    public init(mdm: ManagedPolicy? = nil, hub: ManagedPolicy? = nil, settings: PersonalSettings = .init(), rules: PolicyStorage<[SavedRule]> = .memory) {
+    /// `inspector` looks inside pictures and PDFs. Without one they are not sent while personal data has to be hidden.
+    public init(mdm: ManagedPolicy? = nil, hub: ManagedPolicy? = nil, settings: PersonalSettings = .init(), rules: PolicyStorage<[SavedRule]> = .memory,
+                inspector: (any FileInspecting)? = nil) {
         var state = State(mdm: mdm, hub: hub, settings: settings)
         state.compile()
         self.state = Locked(state)
         saver = RuleSaver(storage: rules)
+        files = inspector.map(FileRedactor.init)
     }
 
     /// Reads the saved rules and builds the tables. Call it once at launch, off the main thread.
@@ -158,12 +162,28 @@ public final class PolicyEngine: PolicyGate {
         return nil
     }
 
-    public func redact(_ text: String) async -> Redaction {
+    // MARK: Hiding data
+
+    /// What to hide now.
+    private var scope: SensitiveScope {
         let now = state.current
         var scope: SensitiveScope = now.policy.policy.redactPersonalData == true ? .all : []
         if now.settings.hideSecrets { scope.insert(.secrets) }
         if now.settings.hidePersonalData { scope.insert(.personal) }
-        return redactor.redact(text, scope)
+        return scope
+    }
+    public func redact(_ text: String) async -> Redaction { redactor.redact(text, scope) }
+    public func redact(_ file: Blob) async -> FileRedaction {
+        let scope = scope, type = file.mimeType.lowercased()
+        guard !scope.isEmpty else { return FileRedaction(file: file) }
+        if let text = file.text { return FileRedaction(file, hidden: redactor.redact(text, scope)) }
+        do {
+            if let files, type.hasPrefix("image/") { return FileRedaction(file: try await files.redact(picture: file, scope)) }
+            if let files, type == "application/pdf" { return try await files.redact(pdf: file, scope, with: redactor) }
+            guard scope.contains(.personal) else { return FileRedaction(file: file) }
+        } catch { /* What cannot be read cannot be checked. */ }
+        let note = "[\"\(file.name)\" was not sent: personal data has to be hidden and Aster cannot look for it in this file. Tell the person.]"
+        return FileRedaction(file: Blob(name: file.name, mimeType: "text/plain", data: Data(note.utf8)))
     }
 }
 

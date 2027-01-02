@@ -181,11 +181,11 @@ struct ScriptedEngine {
     let engine: AgentEngine
     let conversation = UUID()
     init(_ models: any ModelRouting, tools: [any AgentTool] = [], gate: any PolicyGate = ScriptedPolicy(), approvals: any ApprovalCenter = ScriptedApprovals(), audit: any AuditLog = NoAuditLog(),
-         hooks: [any TurnHook] = [], store: MemoryWorkspace = MemoryWorkspace(), limits: AgentLimits = AgentLimits(), titles: Bool = false, learning: Bool = false) {
+         hooks: [any TurnHook] = [], attachments: Attachments = Attachments(), store: MemoryWorkspace = MemoryWorkspace(), limits: AgentLimits = AgentLimits(), titles: Bool = false, learning: Bool = false) {
         var options = AgentOptions()
         options.titles = titles; options.learning = learning; options.limits = { _ in limits }
         self.store = store
-        engine = AgentEngine(models: models, store: store, gate: gate, approvals: approvals, audit: audit, tools: [ScriptedTools(list: tools)], hooks: hooks, clock: ScriptedClock().clock, options: options)
+        engine = AgentEngine(models: models, store: store, gate: gate, approvals: approvals, audit: audit, tools: [ScriptedTools(list: tools)], hooks: hooks, attachments: attachments, clock: ScriptedClock().clock, options: options)
     }
     func turn(_ text: String?) -> AgentTurn { AgentTurn(conversation: conversation, message: text.map { ChatMessage(role: .user, text: $0) }) }
     /// Runs to the end and returns every event; a failure is the last value.

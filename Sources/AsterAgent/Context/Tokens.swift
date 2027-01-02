@@ -12,7 +12,10 @@ enum Tokens {
         default: 1
         }
     }
-    static func estimate(_ blob: Blob) -> Int { blob.mimeType.hasPrefix("image/") ? 1_600 : max(500, blob.data.count / 12) }
+    static func estimate(_ blob: Blob) -> Int {
+        if blob.mimeType.hasPrefix("image/") { return 1_600 }
+        return blob.mimeType == "application/pdf" ? max(500, blob.data.count / 12) : min(blob.data.count, Attachments.limit) * 10 / 36
+    }
     static func estimate(_ part: ContentPart) -> Int {
         switch part {
         case .text(let text): estimate(text)

@@ -7,13 +7,14 @@ import PDFKit
 enum PDFReader {
     static let mostPages = 1_000, mostScannedPages = 40
 
-    static func text(_ data: Data) async throws -> String {
+    /// `scans`: also recognise the pages that are only a picture.
+    static func text(_ data: Data, scans: Bool = true) async throws -> String {
         let (written, count) = try written(data)
         var parts: [String] = [], scanned = 0, skipped = 0
         for (index, page) in written.enumerated() {
             try Task.checkCancellation()
             var text = page
-            if text.count(where: { !$0.isWhitespace }) < 12 {
+            if scans, text.count(where: { !$0.isWhitespace }) < 12 {
                 scanned += 1
                 if scanned > mostScannedPages { skipped += 1 } else if let image = picture(index, of: data) { text = (try? await TextRecognizer.text(in: image)) ?? text }
             }

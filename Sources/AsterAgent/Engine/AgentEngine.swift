@@ -32,12 +32,12 @@ public actor AgentEngine: AgentRunning {
     private var background: [UUID: Task<Void, Never>] = [:]
 
     public init(models: any ModelRouting, store: any WorkspaceStore, gate: any PolicyGate, approvals: any ApprovalCenter, audit: any AuditLog = NoAuditLog(),
-                tools: [any ToolProviding], hooks: [any TurnHook] = [], clock: AgentClock = .system, options: AgentOptions = AgentOptions()) {
+                tools: [any ToolProviding], hooks: [any TurnHook] = [], attachments: Attachments = Attachments(), clock: AgentClock = .system, options: AgentOptions = AgentOptions()) {
         self.options = options
         let limits = Locked(options.limits)
         self.limits = limits
         env = AgentEnvironment(models: models, store: store, gate: gate, approvals: approvals, audit: audit, providers: tools, hooks: hooks, clock: clock,
-                               limits: { feature in limits.current(feature) }, registry: RunRegistry(store: store), archive: OutputArchive(store: store), readings: ModelReadings())
+                               limits: { feature in limits.current(feature) }, registry: RunRegistry(store: store), archive: OutputArchive(store: store), readings: ModelReadings(), attachments: attachments)
     }
 
     public func update(_ options: AgentOptions) { self.options = options; limits.withLock { $0 = options.limits } }
@@ -134,7 +134,7 @@ public actor AgentEngine: AgentRunning {
         var names: Set<String> = [ReadOutputTool.name]
         for provider in env.providers { for tool in await provider.tools() where !tool.returnsExternalContent { names.insert(tool.spec.name) } }
         let local = names, transcript = try await Transcript.load(conversation, from: env.store)
-        let compactor = Compactor(quick: env.quick, store: env.store)
+        let compactor = Compactor(quick: env.quick, store: env.store, attachments: env.attachments)
         return try await compactor.compact(transcript, of: conversation, keep: 2_000, isExternal: { !local.contains($0) }, context: UsageContext(feature: "system", conversation: conversation)) != nil
     }
 

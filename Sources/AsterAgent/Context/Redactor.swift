@@ -5,7 +5,7 @@ import Foundation
 /// placeholder every time, so equal history gives equal bytes. AsterPolicy's `StreamRestorer` undoes it.
 actor OutgoingRedactor {
     private let gate: any PolicyGate
-    private var known: [String: String] = [:]
+    private var known: [String: String] = [:], files: [Blob: Blob] = [:]
     private(set) var originals: [String: String] = [:]
     init(gate: any PolicyGate) { self.gate = gate }
 
@@ -16,6 +16,14 @@ actor OutgoingRedactor {
         originals.merge(redaction.replacements) { $1 }
         known[text] = redaction.text
         return redaction.text
+    }
+
+    private func redact(_ blob: Blob) async -> Blob {
+        if let done = files[blob] { return done }
+        let redaction: FileRedaction = await gate.redact(blob)
+        originals.merge(redaction.replacements) { $1 }
+        files[blob] = redaction.file
+        return redaction.file
     }
 
     func redact(_ value: JSONValue) async -> JSONValue {
@@ -48,13 +56,25 @@ actor OutgoingRedactor {
         case .text(let text): return .text(await redact(text))
         case .reasoning(let text): return .reasoning(await redact(text))
         case .toolCall(var call): call.arguments = await redact(call.arguments); return .toolCall(call)
-        case .toolResult(var result): result.output = await redact(result.output); return .toolResult(result)
-        case .file(var blob):
-            guard blob.mimeType.hasPrefix("text/") || blob.mimeType == "application/json", let text = String(data: blob.data, encoding: .utf8) else { return part }
-            blob.data = Data(await redact(text).utf8)
-            return .file(blob)
-        // Signed blocks go back unchanged; pictures cannot be searched here.
-        case .image, .citation, .opaque: return part
+        case .toolResult(var result):
+            result.output = await redact(result.output)
+            let images = result.images
+            result.images = []
+            for image in images {
+                let shown = await redact(image)
+                if let text = shown.text { result.output += "\n" + text } else { result.images.append(shown) }
+            }
+            return .toolResult(result)
+        case .file(let blob), .image(let blob):
+            let shown = await redact(blob)
+            guard shown.mimeType != blob.mimeType, let text = shown.text else { return part.replacing(shown) }
+            return .text(Prompts.external(text, source: blob.name))
+        // Signed blocks go back unchanged.
+        case .citation, .opaque: return part
         }
     }
+}
+
+private extension ContentPart {
+    func replacing(_ blob: Blob) -> ContentPart { if case .image = self { .image(blob) } else { .file(blob) } }
 }

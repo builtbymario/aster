@@ -67,6 +67,7 @@ nonisolated struct Modules: Sendable {
                      isListening: @escaping @Sendable () -> Bool) async throws -> Modules {
         try folders.prepare()
         guard let instance = try SingleInstance.claim(folders.root) else { throw AsterError(.storage, L("Aster ya está abierto. Ciérralo antes de abrir otra copia.")) }
+        try? FileManager.default.removeItem(at: folders.attachments)
         Startup.mark("folder ready")
         let secrets = KeychainSecrets()
         async let openedStore = WorkspaceDatabase.open(at: folders.workspace)
@@ -78,7 +79,7 @@ nonisolated struct Modules: Sendable {
         let transport = URLSessionTransport()
 
         let managed = ManagedPreferences(), personal = try await PersonalSettings.saved(in: store)
-        let policy = PolicyEngine(mdm: managed.read().policy, settings: personal, rules: PolicyStorage(store: store, key: SavedKey.rules))
+        let policy = PolicyEngine(mdm: managed.read().policy, settings: personal, rules: PolicyStorage(store: store, key: SavedKey.rules), inspector: MacDocuments.inspector)
         try await policy.load()
         let hub = HubClient(transport: transport, secrets: secrets, storage: PolicyStorage(store: store, key: SavedKey.hub))
         // The last signed policy applies from the first moment, also without a connection.
@@ -101,7 +102,7 @@ nonisolated struct Modules: Sendable {
 
         let grants = FileGrants(store: store), events = EventStore()
         // Granting the home folder must not open Aster's own data; its Files folder stays open.
-        let files = FileAccess(ownFolder: folders.files, protected: [folders.root], grants: { await grants.grants() })
+        let files = FileAccess(ownFolder: folders.files, protected: [folders.root], grants: { await grants.grants() + [FileGrant(folder: folders.attachments, writable: false)] })
         let builtIn = BuiltInTools(store: store, files: files, web: WebAccess(transport: transport, guarding: { policy.webGuard() }), search: { await WebSearchChoice.client(store: store, secrets: secrets, transport: transport, policy: policy) },
                                    readers: MacDocuments.readers, exporters: MacDocuments.exporters, managed: { await policy.managed() })
         let connectors = MCPManager(.init(store: store, secrets: secrets, transport: transport, rules: { policy.webGuard(localHosts: $0) }, refusal: { policy.refusal(mcpServer: $0, address: $1) }, browser: browser,
@@ -112,7 +113,8 @@ nonisolated struct Modules: Sendable {
         let known = Dictionary((await builtIn.tools() + onMac.tools() + skills.tools()).map { ($0.spec.name, $0) }, uniquingKeysWith: { first, _ in first })
 
         let host = MacPulseHost(notifier: notifier, isListening: isListening)
-        let agent = AgentEngine(models: router, store: store, gate: gate, approvals: approvals, audit: audit, tools: [tools], hooks: [skills, ProjectFilesHook(shelf: shelf, root: folders.files)])
+        let agent = AgentEngine(models: router, store: store, gate: gate, approvals: approvals, audit: audit, tools: [tools], hooks: [skills, ProjectFilesHook(shelf: shelf, root: folders.files)],
+                                attachments: Attachments(readers: MacDocuments.readers, folder: folders.attachments))
         var options = MissionOptions()
         options.power = { let now = await host.power(); return now.lowPower || now.constrained ? .saving : now.onBattery ? .battery : .full }
         let missions = MissionEngine(agent: agent, models: router, store: store, gate: gate, tools: [tools], audit: audit, options: options)

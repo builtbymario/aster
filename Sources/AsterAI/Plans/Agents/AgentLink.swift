@@ -61,7 +61,7 @@ enum AgentPrompt {
             case .image(let blob): .image(blob)
             case .file(let blob):
                 if History.imageTypes.contains(blob.mimeType.lowercased()) { .image(blob) }
-                else if let text = History.text(of: blob) { .text("<file name=\"\(blob.name.replacingOccurrences(of: "\"", with: "'"))\">\n\(text)\n</file>") }
+                else if let text = blob.text { .text("<file name=\"\(blob.name.replacingOccurrences(of: "\"", with: "'"))\">\n\(text)\n</file>") }
                 else { .file(blob) }
             default: nil
             }
@@ -76,7 +76,7 @@ enum AgentPrompt {
         for part in message.parts {
             switch part {
             case .text(let text): pieces.append(text)
-            case .image(let blob), .file(let blob): pieces.append(History.text(of: blob) ?? "[\(blob.name)]")
+            case .image(let blob), .file(let blob): pieces.append(blob.text ?? "[\(blob.name)]")
             case .toolCall(let call): pieces.append("[used the tool \(call.name)]")
             case .toolResult(let result): pieces.append(result.sentText)
             default: break

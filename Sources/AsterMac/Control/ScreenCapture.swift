@@ -78,11 +78,11 @@ actor ScreenCapture {
     /// ScreenCaptureKit objects are immutable descriptions once delivered; this hands one over once.
     private struct Boxed<T>: @unchecked Sendable { let result: Result<T, any Error> }
 
-    static func encode(_ image: CGImage, _ format: Format = .jpeg(quality: 0.72)) throws -> Blob {
+    static func encode(_ image: CGImage, _ format: Format = .jpeg(quality: 0.72), name: String = "pantalla") throws -> Blob {
         let data = NSMutableData()
         guard let target = CGImageDestinationCreateWithData(data, format.type.identifier as CFString, 1, nil) else { throw AsterError(.unsupported, L("Este Mac no puede guardar la imagen.")) }
         CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: format.quality] as CFDictionary)
         guard CGImageDestinationFinalize(target) else { throw AsterError(.unsupported, L("Este Mac no puede guardar la imagen.")) }
-        return Blob(name: "pantalla." + (format.type.preferredFilenameExtension ?? "jpg"), mimeType: format.type.preferredMIMEType ?? "image/jpeg", data: data as Data)
+        return Blob(name: (name as NSString).deletingPathExtension + "." + (format.type.preferredFilenameExtension ?? "jpg"), mimeType: format.type.preferredMIMEType ?? "image/jpeg", data: data as Data)
     }
 }

@@ -33,7 +33,7 @@ Cada revisión da una de cuatro respuestas: **permitir**, **preguntar**, **entre
 
 **Direcciones web.** Solo http y https, sin usuario ni contraseña en la dirección. Se rechazan este Mac, la red privada y los servicios internos de la nube, escritos de cualquier forma. Se comprueban la primera dirección, cada redirección y las direcciones IP a las que apunta el nombre. Al manejar el navegador, las que imitan a un sitio conocido preguntan.
 
-**Ocultación de datos.** Cambia lo que reconoce por marcas como `[EMAIL_1]` antes de enviarlo a un modelo en la nube y lo repone en la respuesta, dentro del Mac. Reconoce correos, teléfonos, IBAN, tarjetas, DNI y NIE, números de la seguridad social de EE. UU., claves de API, tokens, claves privadas y contraseñas escritas junto a su nombre. La activa la persona o la empresa.
+**Ocultación de datos.** Cambia lo que reconoce por marcas como `[EMAIL_1]` antes de enviarlo a un modelo en la nube y lo repone en la respuesta, dentro del Mac. En una imagen tapa las líneas que los contienen; de un PDF que los contiene envía solo el texto ya oculto. Lo que no puede revisar no lo envía. Reconoce correos, teléfonos, IBAN, tarjetas, DNI y NIE, números de la seguridad social de EE. UU., claves de API, tokens, claves privadas y contraseñas escritas junto a su nombre. La activa la persona o la empresa.
 
 **Política de empresa.** Llega por MDM, por el Hub o por ambos, y se une con los ajustes de la persona: en cada punto gana lo más estricto. Sin conexión o con la política caducada sigue la última válida. Si la copia guardada se altera, se aplica una política prudente: pregunta siempre, oculta datos y limita a Lumi a preparar. Las claves están en `docs/mdm/`.
 
@@ -41,7 +41,7 @@ Cada revisión da una de cuatro respuestas: **permitir**, **preguntar**, **entre
 
 - **Un Mac ya comprometido.** Un programa malicioso con tus permisos, o alguien con tu sesión abierta, puede hacer lo mismo que tú.
 - **Botones que mienten.** Si una página llama «Siguiente» a un botón que envía, Aster puede pulsarlo sin preguntar. En las páginas de pago reconocidas sí pregunta.
-- **Lo que no tiene una forma reconocible.** La ocultación no detecta nombres, direcciones postales, secretos contados con otras palabras, imágenes, audio ni archivos que no sean de texto, como un PDF.
+- **Lo que no tiene una forma reconocible.** La ocultación no detecta nombres, direcciones postales, secretos contados con otras palabras ni audio. En una imagen depende de que macOS lea bien el texto: la letra muy pequeña o escrita a mano se le puede escapar. Si solo se ocultan claves, las páginas escaneadas de un PDF no se revisan.
 - **Otros idiomas.** El vocabulario completo de acciones es español e inglés.
 - **Un cambio de DNS en el último instante**, entre la comprobación de una dirección y la conexión.
 - **Quien administra su propio Mac** puede desconectarlo del Hub y quitar así su política. Para impedirlo, fuerza los ajustes por MDM.

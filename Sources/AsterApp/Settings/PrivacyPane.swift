@@ -66,7 +66,7 @@ struct PrivacyPane: View {
     }
     private func data(_ value: PrivacyPreferences, _ setting: Setting<PrivacyPreferences>) -> some View {
         Section(L("Tus datos")) {
-            Toggle(isOn: setting.binding(\.hideSecrets, or: true)) { Explained(L("Ocultar claves y contraseñas"), L("Nunca salen de este Mac, ni siquiera dentro de un documento.")) }
+            Toggle(isOn: setting.binding(\.hideSecrets, or: true)) { Explained(L("Ocultar claves y contraseñas"), L("Las que Aster reconoce no salen de este Mac, tampoco dentro de una imagen o un PDF.")) }
             Managed(managed.redactPersonalData == true ? managed.managerName : nil) {
                 Toggle(isOn: managed.redactPersonalData == true ? .constant(true) : setting.binding(\.hidePersonalData, or: false)) {
                     Explained(L("Ocultar datos personales"), L("Cambia correos, teléfonos y cuentas por etiquetas antes de enviar nada a una IA en la nube."))

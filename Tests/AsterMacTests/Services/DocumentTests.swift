@@ -1,5 +1,6 @@
 import AppKit
 import AsterKit
+import AsterPolicy
 import Foundation
 import PDFKit
 import Testing
@@ -43,6 +44,39 @@ import Testing
         #expect(scan.string?.contains("renta") != true)
         let text = try await PDFReader.text(try #require(scan.dataRepresentation()))
         #expect(text.contains("renta mensual") && text.contains("850"), "\(text)")
+    }
+    /// Lines of text drawn as a screenshot would have them.
+    private func picture(_ lines: [String], width: Int = 900) throws -> CGImage {
+        let height = 60 * lines.count + 40
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        for (index, text) in lines.enumerated() {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.black]))
+            context.textPosition = CGPoint(x: 30, y: height - 60 * (index + 1)); CTLineDraw(line, context)
+        }
+        return try #require(context.makeImage())
+    }
+    @Test func aPictureLosesOnlyTheLinesWithPersonalData() async throws {
+        let shot = try ScreenCapture.encode(picture(["Reserva del restaurante", "Correo: ana.lopez@empresa.com", "Mesa para cuatro personas"]), .jpeg(quality: 0.95), name: "captura.png")
+        let gate = PolicyEngine(settings: PersonalSettings(hidePersonalData: true), inspector: MacDocuments.inspector)
+        let hidden = await gate.redact(shot).file
+        #expect(hidden != shot && hidden.mimeType == "image/jpeg")
+        let text = try await TextRecognizer.text(in: TextRecognizer.image(from: hidden.data))
+        #expect(text.contains("restaurante") && text.contains("cuatro") && !text.contains("empresa") && !text.contains("lopez"), "\(text)")
+        let clean = try ScreenCapture.encode(picture(["Reserva del restaurante"]))
+        #expect(await gate.redact(clean).file == clean)
+    }
+    @Test func aPDFIsCheckedBeforeItLeaves() async throws {
+        let pdf = Blob(name: "ficha.pdf", mimeType: "application/pdf", data: try PDFWriter.data(markdown: "# Ficha\n\nCorreo: ana.lopez@empresa.com", title: "Ficha"))
+        let hidden = await PolicyEngine(settings: PersonalSettings(hidePersonalData: true), inspector: MacDocuments.inspector).redact(pdf)
+        #expect(hidden.file.text?.contains("Correo: [EMAIL_1]") == true && hidden.replacements.values.contains("ana.lopez@empresa.com"), "\(hidden.file.text ?? "nil")")
+    }
+    @Test func picturesAreMadeAcceptable() throws {
+        let photo = try #require(NSBitmapImageRep(cgImage: picture(["Foto"], width: 4_000)).tiffRepresentation)
+        let ready = try MacDocuments.picture(Blob(name: "IMG_1.tiff", mimeType: "image/tiff", data: photo)), size = try TextRecognizer.image(from: ready.data).width
+        #expect(ready.mimeType == "image/jpeg" && ready.name.hasPrefix("IMG_1.") && size == 2_576)
+        #expect(try MacDocuments.picture(ready) == ready, "Nothing to change")
+        #expect(throws: AsterError.self) { try MacDocuments.picture(Blob(name: "x.heic", mimeType: "image/heic", data: Data([1, 2]))) }
     }
     @Test func aBrokenFileSaysSo() async {
         await #expect { try await PDFReader.text(Data("no es un pdf".utf8)) } throws: { ($0 as? AsterError)?.code == .invalidInput }

@@ -1,4 +1,5 @@
 import AsterKit
+import AsterMac
 import Foundation
 import Observation
 
@@ -14,8 +15,14 @@ nonisolated struct Attachment: Identifiable, Hashable, Sendable {
         let values = try url.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey])
         guard values.isDirectory != true else { throw AsterError(.invalidInput, LF("«%@» es una carpeta. Adjunta sus archivos.", url.lastPathComponent)) }
         guard (values.fileSize ?? 0) <= limit else { throw AsterError(.invalidInput, LF("«%@» supera los 25 MB. Adjunta una versión más pequeña.", url.lastPathComponent)) }
-        return Attachment(blob: Blob(name: url.lastPathComponent, mimeType: MimeType.of(url), data: try Data(contentsOf: url, options: .mappedIfSafe)))
+        return try Attachment(ready: Blob(name: url.lastPathComponent, mimeType: MimeType.of(url), data: try Data(contentsOf: url, options: .mappedIfSafe)))
     }
+    /// The same for a picture that was pasted.
+    @concurrent static func read(_ blob: Blob) async throws -> Attachment { try Attachment(ready: blob) }
+
+    init(blob: Blob) { self.blob = blob }
+    /// Pictures leave here in a format and size that models accept.
+    private init(ready blob: Blob) throws { self.blob = blob.mimeType.hasPrefix("image/") ? try MacDocuments.picture(blob) : blob }
 }
 
 /// Something of the workspace named with "@" in a message.
@@ -123,17 +130,18 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
 
     // MARK: Attachments
 
-    func attach(_ urls: [URL]) {
+    func attach(_ urls: [URL]) { read(urls) { try await Attachment.read($0) } }
+    func attach(_ picture: Blob) { read([picture]) { try await Attachment.read($0) } }
+    private func read<Source: Sendable>(_ sources: [Source], _ body: @escaping @Sendable (Source) async throws -> Attachment) {
         problem = nil
         reading += 1
         Task {
             defer { reading -= 1 }
-            for url in urls {
-                do { add(try await Attachment.read(url)) } catch { problem = error.localizedDescription }
+            for source in sources {
+                do { add(try await body(source)) } catch { problem = error.localizedDescription }
             }
         }
     }
-    func attach(_ blob: Blob) { add(Attachment(blob: blob)) }
     private func add(_ attachment: Attachment) {
         if !draft.attachments.contains(where: { $0.blob == attachment.blob }) { draft.attachments.append(attachment) }
     }
@@ -234,7 +242,7 @@ nonisolated struct ComposerSuggestion: Identifiable, Hashable, Sendable {
 }
 
 nonisolated enum MimeType {
-    private static let known = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "heic": "image/heic", "tiff": "image/tiff",
+    private static let known = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "heic": "image/heic", "heif": "image/heif", "tiff": "image/tiff", "tif": "image/tiff", "bmp": "image/bmp",
         "pdf": "application/pdf", "txt": "text/plain", "md": "text/markdown", "csv": "text/csv", "html": "text/html", "json": "application/json", "xml": "application/xml",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation", "mp3": "audio/mpeg", "wav": "audio/wav", "m4a": "audio/mp4",

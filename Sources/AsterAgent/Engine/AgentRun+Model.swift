@@ -80,15 +80,15 @@ extension AgentRun {
         resultLimit = budget.toolResult
         let scale = env.readings.scale(model)
         let fixed = Tokens.estimate(instructions) + Tokens.estimate(tools)
-        func messages() -> [ChatMessage] {
+        func messages() async -> [ChatMessage] {
             var view = transcript
             if !partial.parts.isEmpty { view.messages.append(ChatMessage(id: partial.id, role: .assistant, parts: partial.parts, date: nextDate(), model: model)) }
-            return view.rendered(isExternal: isExternal, capabilities: capabilities, nudge: nudge)
+            return await attachments.readable(view.rendered(isExternal: isExternal, capabilities: capabilities, nudge: nudge), opensPDF: capabilities.contains(.files))
         }
-        var outgoing = messages(), estimated = fixed + Tokens.estimate(outgoing)
+        var outgoing = await messages(), estimated = fixed + Tokens.estimate(outgoing)
         if compact || Double(estimated) * scale > Double(budget.limit) {
             try await shorten(keep: max(500, Int(Double(budget.recent) / scale) - fixed))
-            outgoing = messages(); estimated = fixed + Tokens.estimate(outgoing)
+            outgoing = await messages(); estimated = fixed + Tokens.estimate(outgoing)
         }
         if Double(estimated) * scale > Double(budget.usable) {
             outgoing = ContextBuilder.fit(outgoing, tokens: max(500, Int(Double(budget.usable) / scale) - fixed))
@@ -107,7 +107,7 @@ extension AgentRun {
 
     private func shorten(keep: Int) async throws {
         events.yield(.activity(L("Resumiendo lo anterior")))
-        let compactor = Compactor(quick: env.quick, store: env.store)
+        let compactor = Compactor(quick: env.quick, store: env.store, attachments: env.attachments)
         let context = UsageContext(feature: "system", conversation: conversation.id, project: conversation.project)
         guard let done = try await compactor.compact(transcript, of: conversation.id, keep: keep, isExternal: isExternal, context: context) else { return }
         transcript = done.transcript

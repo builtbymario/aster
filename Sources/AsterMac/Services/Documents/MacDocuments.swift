@@ -1,5 +1,6 @@
 import AsterAgent
 import AsterKit
+import AsterPolicy
 import Foundation
 
 /// The document formats that need macOS, for the file and web tools.
@@ -7,6 +8,15 @@ public enum MacDocuments {
     /// By lowercase extension.
     public static let readers: [String: DocumentReader] = ["pdf": { try await PDFReader.text($0) }]
     public static let exporters: [String: @Sendable (_ markdown: String, _ title: String) async throws -> Data] = ["pdf": { try PDFWriter.data(markdown: $0, title: $1) }]
+    /// Looks for what must not leave this Mac inside pictures and PDFs.
+    public static let inspector: any FileInspecting = FileInspector()
+
+    /// A picture any model accepts: some take neither HEIC nor TIFF, and most refuse more than 5 MB once encoded.
+    public static func picture(_ blob: Blob) throws -> Blob {
+        let accepted = ["image/png", "image/jpeg", "image/gif", "image/webp"].contains(blob.mimeType)
+        guard !accepted || blob.data.count > 3_500_000 else { return blob }
+        return try ScreenCapture.encode(TextRecognizer.image(from: blob.data, longestSide: 2_576), .jpeg(quality: 0.85), name: blob.name)
+    }
 }
 
 /// Tools over documents that only exist on a Mac.

@@ -15,6 +15,7 @@ struct AgentEnvironment: Sendable {
     let registry: RunRegistry
     let archive: OutputArchive
     let readings: ModelReadings
+    let attachments: Attachments
     var quick: QuickModel { QuickModel(models: models, gate: gate) }
     var context: ContextBuilder { ContextBuilder(store: store, now: clock.now) }
 }
@@ -44,6 +45,7 @@ actor AgentRun {
     /// Bytes of one tool result that stay in the conversation; follows the window of the model in use.
     var resultLimit = 24_000
     let redactor: OutgoingRedactor
+    let attachments: AttachmentTexts
     private var lastDate = Date.distantPast
     private var answer = ""
 
@@ -52,6 +54,7 @@ actor AgentRun {
         conversation = Conversation(id: turn.conversation)
         limits = env.limits(turn.feature)
         redactor = OutgoingRedactor(gate: env.gate)
+        attachments = AttachmentTexts(env.attachments)
     }
 
     func execute() async -> Outcome {
@@ -125,6 +128,8 @@ actor AgentRun {
     }
     private func receive(_ message: ChatMessage, addition: String? = nil) async throws {
         var message = message
+        // A document is written by others, however it gets here.
+        if message.parts.contains(where: { part in switch part { case .file, .image: true; default: false } }) { try await markExposed() }
         if !message.isInternal, !message.parts.contains(where: { $0.noteText != nil }) {
             message.parts.append(try await env.context.note(for: message, in: conversation, history: transcript.messages, addition: addition, tasks: turn.feature != "mission"))
         }

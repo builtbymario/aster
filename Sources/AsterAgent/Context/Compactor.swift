@@ -24,6 +24,7 @@ struct ContextBudget: Sendable {
 struct Compactor: Sendable {
     let quick: QuickModel
     let store: any WorkspaceStore
+    var attachments = Attachments()
 
     static let instructions = """
     You compress the record of a conversation between a person and Aster, an assistant that uses tools, so that Aster can go on without the original. \
@@ -66,7 +67,9 @@ struct Compactor: Sendable {
 
     private func summarise(_ messages: [ChatMessage], previous: String?, isExternal: (String) -> Bool, context: UsageContext, answers: inout [QuickModel.Answer]) async throws -> String {
         var summary = previous ?? ""
-        for chunk in Self.chunks(messages, limit: 160_000, isExternal: isExternal).suffix(8) {
+        // The document itself will not be sent again: what matters in it has to be in the summary.
+        let record = await AttachmentTexts(attachments, limit: 5_000).readable(messages, opensPDF: false)
+        for chunk in Self.chunks(record, limit: 160_000, isExternal: isExternal).suffix(8) {
             let prompt = (summary.isEmpty ? "" : "Summary of what came before:\n" + summary + "\n\n") + "Record to add to the summary:\n" + chunk
             do {
                 let answer = try await quick.ask(prompt, instructions: Self.instructions, maxTokens: 3_000, context: context)
