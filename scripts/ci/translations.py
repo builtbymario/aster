@@ -42,6 +42,8 @@ english = {}
 for file in sorted(glob.glob("Sources/AsterApp/Resources/en*.json")): english |= json.load(open(file))
 missing = {}
 for file in sorted(glob.glob("Sources/**/*.swift", recursive=True)):
+    # The command line tool speaks Spanish only: it does not carry the app's resources.
+    if file.startswith("Sources/AsterCLI/"): continue
     for text in texts(open(file).read()):
         if text not in english and re.search(r"[^\W\d_]", re.sub(r"%(\d+\$)?@", "", text)): missing.setdefault(text, file)
 

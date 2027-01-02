@@ -7,7 +7,7 @@ import Testing
 struct ResponsibilitiesModelTests {
     private func model(_ items: [Responsibility]) async throws -> (ResponsibilitiesModel, PreviewStore) {
         let store = PreviewStore()
-        for item in items { try await store.save(item) }
+        for item in items { await store.save(item) }
         let model = ResponsibilitiesModel(store: store, lumi: DemoLumi(store: store), delay: .zero)
         await model.reload()
         return (model, store)
@@ -19,7 +19,7 @@ struct ResponsibilitiesModelTests {
         #expect(model.items.map(\.title) == ["Nueva", "Vieja"])
         #expect(model.selected?.title == "Nueva")
         model.selection = model.items[1].id
-        try await store.save(item("Otra", age: -100))
+        await store.save(item("Otra", age: -100))
         await model.reload()
         #expect(model.selected?.title == "Vieja")
     }
@@ -28,7 +28,7 @@ struct ResponsibilitiesModelTests {
         let (model, store) = try await model([first])
         model.edit(first.id) { $0.brief = "Mira las facturas" }
         var ran = first; ran.lastRun = Date(timeIntervalSince1970: 2_000_000)
-        try await store.save(ran)
+        await store.save(ran)
         await model.settle()
         let saved = try #require(try await store.responsibilities().first)
         #expect(saved.brief == "Mira las facturas")

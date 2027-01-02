@@ -34,7 +34,8 @@ actor AXReader {
         let session = try open(ref)
         var isSecondLook = false
         return try patiently(session) { () throws(AXFault) -> UISnapshot in
-            do { return try look(session, options) } catch {
+            // Inside a closure the compiler does not work out the error's type by itself.
+            do throws(AXFault) { return try look(session, options) } catch {
                 guard error == .gone, let window = session.window else { throw error }
                 // The window closed while reading: look once more for the one now in front.
                 session.drop(window)
