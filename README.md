@@ -78,7 +78,9 @@ The Hub keeps the provider keys: the Macs never see them. It records who used wh
 | "Press 7 times 8 equals" in Calculator, whole command | 223 ms |
 | Open Calculator when it was closed, whole command | 1.5 s (one run) |
 
-They are not comparable with the times other products publish, which include a model that looks at the screen. When a command does need a model, its answer is most of the wait, here too.
+Opening Aster takes about half a second on that Mac, where an empty app already takes 0.4 s. At rest, with its window open and an empty workspace, it uses 41 MB of memory and 0.2 to 0.3 % of a processor.
+
+The times of Estela are not comparable with the times other products publish, which include a model that looks at the screen. When a command does need a model, its answer is most of the wait, here too.
 
 **Aster's own work.** Measured by `aster bench` in CI, on Linux, release build, 31 December 2026, without a network, a model or a real app in the way.
 

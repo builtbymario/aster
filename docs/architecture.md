@@ -51,6 +51,12 @@ El núcleo no usa nada exclusivo de Apple: compila y se prueba en Linux y macOS.
 | Estela: orden conocida, de texto a acción enviada (sin modelo) | 50 ms de proceso + lo que tarde la app |
 | Estela: instantánea incremental de una ventana conocida | 15 ms |
 
+Medido el 2 de enero de 2027 en el Mac virtual de CI, con la app de verdad y un espacio vacío:
+
+- **Arranque: 469 y 498 ms**, por encima del límite. Una app vacía, con una ventana y nada más, tarda allí 398 ms (mediana de cinco), así que unos 400 ms son de macOS y entre 70 y 100 ms de Aster. Falta medirlo en un Mac físico.
+- **Procesador en reposo, con la ventana abierta: entre 0,2 y 0,3 %.** El límite de 0,1 % es con la ventana cerrada y no está medido.
+- **Memoria: 41 MB.** Es un espacio vacío; con muchas conversaciones abiertas será más.
+
 ## Estela
 
 ```

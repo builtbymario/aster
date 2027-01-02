@@ -196,11 +196,11 @@ private struct ProviderList: View {
             .padding([.horizontal, .top], Theme.Space.xl).padding(.bottom, Theme.Space.s)
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    group(L("Encontrado en este Mac"), found) { item in
+                    group(L("Encontrado en este Mac"), Fuzzy.rank(found, query: query) { $0.name }) { item in
                         row(item.name, item.detail, "laptopcomputer") { open(item) }
                     }
                     if managed.allowPlans == false { StatusLabel(LF("%@ no permite usar planes personales", managed.managerName), symbol: "lock") } else {
-                        group(L("Con un plan que ya pagas"), Fuzzy.rank(plans, query: query) { $0.name + " " + $0.plan }) { entry in
+                        group(L("Con un plan que ya pagas"), Fuzzy.rank(plans.filter { plan in !found.contains { $0.id == plan.id } }, query: query) { $0.name + " " + $0.plan }) { entry in
                             row(entry.name, entry.line, entry.symbol) { go(.plan(entry)) }
                         }
                     }
