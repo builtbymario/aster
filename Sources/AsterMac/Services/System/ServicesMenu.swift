@@ -1,8 +1,8 @@
 import AppKit
 import AsterKit
 
-/// "Preguntar a Aster" in the Services menu of every app. Info.plist declares it with the message
-/// `askAster`; macOS calls it with what is selected.
+/// "Preguntar a Aster" in the Services menu of every app. apps/mac/Info.plist declares it with the
+/// message `askAster`; macOS calls it with what is selected.
 @MainActor public final class ServicesMenu: NSObject {
     private let received: (TextIntake) -> Void
     public init(received: @escaping (TextIntake) -> Void) { self.received = received }
@@ -11,7 +11,6 @@ import AsterKit
 
     @objc func askAster(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         guard let intake = TextIntake(pasteboard) else { error.pointee = L("No hay texto ni archivos seleccionados.") as NSString; return }
-        NSApplication.shared.activate()
         received(intake)
     }
 }

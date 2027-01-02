@@ -3,13 +3,18 @@ import Foundation
 import UserNotifications
 
 /// Shows cards through macOS's notification centre and reports what the person did with them.
-final class CardNotifier: NSObject, UNUserNotificationCenterDelegate, Sendable {
+public final class CardNotifier: NSObject, UNUserNotificationCenterDelegate, Sendable {
     /// nil outside an app bundle (tests, the command line), where UserNotifications stops the process.
     private static var center: UNUserNotificationCenter? { Bundle.main.bundleURL.pathExtension == "app" ? .current() : nil }
-    let responses = Broadcaster<CardResponse> { _ in {} }
+    private let responses = Broadcaster<CardResponse> { _ in {} }
 
-    /// Must run before the app finishes launching, so a click that opened Aster is not lost.
-    func activate() {
+    /// What the person chooses on the notifications from now on. Call it before the app finishes
+    /// launching, or a click that opened Aster is lost.
+    public func listen() -> AsyncStream<CardResponse> {
+        defer { activate() }
+        return responses.stream(.unbounded)
+    }
+    private func activate() {
         guard let center = Self.center else { return }
         center.delegate = self
         let actions = [
@@ -36,7 +41,11 @@ final class CardNotifier: NSObject, UNUserNotificationCenterDelegate, Sendable {
         let notification = CardNotification(card, sound: sound, shown: shown)
         try? await center.add(UNNotificationRequest(identifier: notification.identifier, content: Self.content(notification), trigger: nil))
     }
-    func withdraw(_ cards: [UUID]) { Self.center?.removeDeliveredNotifications(withIdentifiers: cards.map(\.uuidString)) }
+    func keep(_ cards: Set<UUID>) async {
+        guard let center = Self.center else { return }
+        let gone = await delivered(center).subtracting(cards.map(\.uuidString))
+        if !gone.isEmpty { center.removeDeliveredNotifications(withIdentifiers: Array(gone)) }
+    }
 
     private func delivered(_ center: UNUserNotificationCenter) async -> Set<String> {
         await withCheckedContinuation { reply in
@@ -53,7 +62,7 @@ final class CardNotifier: NSObject, UNUserNotificationCenterDelegate, Sendable {
         return content
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo as? [String: String] ?? [:]
         if let answer = CardResponse(actionIdentifier: response.actionIdentifier, isDefault: response.actionIdentifier == UNNotificationDefaultActionIdentifier, userInfo: info) {
             responses.emit(answer)
@@ -61,7 +70,7 @@ final class CardNotifier: NSObject, UNUserNotificationCenterDelegate, Sendable {
         completionHandler()
     }
     /// With Aster in front, a card with sound still shows its banner; a quiet one only goes to the list.
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler(notification.request.content.sound == nil ? [.list] : [.banner, .list, .sound])
     }
 }

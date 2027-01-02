@@ -37,7 +37,7 @@ public struct PowerState: Sendable, Hashable {
 
 public enum Presence: String, Sendable, Codable, Hashable {
     case active, away
-    /// In a call, presenting or with a Focus on: only urgent things interrupt.
+    /// In a call or presenting: only urgent things interrupt. A Focus needs nothing here: macOS already silences.
     case busy
 }
 

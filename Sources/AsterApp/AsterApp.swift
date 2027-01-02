@@ -36,6 +36,11 @@ import SwiftUI
     @ObservationIgnored private(set) var windowTime: Double?
     var core: AppCore? { if case .ready(let core) = state { return core }; return nil }
 
+    /// Opens the main window or brings it forward. Set by the menus, where SwiftUI offers it even without windows.
+    @ObservationIgnored var openMain: () -> Void = {}
+    /// What the app joins to a workspace, once it is open: also after a first attempt that failed.
+    @ObservationIgnored var prepare: (AppCore) -> Void = { _ in }
+    @ObservationIgnored let notifier = CardNotifier()
     @ObservationIgnored private let preferences: Preferences?
 
     /// Chooses the language here, before the menus are built.
@@ -47,13 +52,16 @@ import SwiftUI
 
     func begin() async {
         do {
-            let core = if let preferences { try await AppCore.live(preferences: preferences, folders: options.workspace.map { AsterFolders(root: $0) } ?? AsterFolders()) } else { await AppCore.preview() }
+            let core = if let preferences { try await AppCore.live(preferences: preferences, folders: options.workspace.map { AsterFolders(root: $0) } ?? AsterFolders(), notifier: notifier) } else { await AppCore.preview() }
             core.start()
             state = .ready(core)
+            prepare(core)
         } catch {
             state = .failed(error.localizedDescription)
             if options.measure { FileHandle.standardError.write(Data("launch-failed \(error.localizedDescription)\n".utf8)) }
         }
+        // macOS opens no window by itself when something else launched Aster, such as a link.
+        openMain()
     }
     func windowAppeared() {
         guard windowTime == nil else { return }

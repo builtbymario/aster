@@ -11,6 +11,8 @@ struct AppCommand: Identifiable {
     var shortcut: KeyboardShortcut?
     /// Other words people use for it.
     var keywords = ""
+    /// Estela works over the other apps; the rest happens in the window.
+    var isOverApps = false
     var enabled: (AppCore) -> Bool = { _ in true }
     var run: (AppCore) -> Void
 
@@ -18,7 +20,7 @@ struct AppCommand: Identifiable {
         .init(id: "chat", title: L("Chat nuevo"), symbol: "square.and.pencil", group: .create, shortcut: .init("n"), keywords: "conversación new") { $0.newChat() },
         .init(id: "mission", title: L("Misión nueva"), symbol: "person.2", group: .create, shortcut: .init("n", modifiers: [.command, .shift]), keywords: "equipo agentes") { $0.newChat(kind: .mission) },
         .init(id: "project", title: L("Proyecto nuevo"), symbol: "folder.badge.plus", group: .create, shortcut: .init("n", modifiers: [.command, .option]), keywords: "carpeta") { $0.newProject() },
-        .init(id: "estela", title: L("Pedir algo a Estela"), symbol: "cursorarrow.rays", group: .create, keywords: "mac ordenador control") { $0.toggleEstela() },
+        .init(id: "estela", title: L("Pedir algo a Estela"), symbol: "cursorarrow.rays", group: .create, keywords: "mac ordenador control", isOverApps: true) { $0.toggleEstela() },
         .init(id: "today", title: L("Hoy"), symbol: "sun.max", group: .go, shortcut: .init("1"), keywords: "inicio portada") { $0.destination = .today },
         .init(id: "responsibilities", title: L("Encargos"), symbol: "eye", group: .go, shortcut: .init("2"), keywords: "lumi vigilar") { $0.destination = .responsibilities },
         .init(id: "activity", title: L("Actividad"), symbol: "chart.bar", group: .go, shortcut: .init("3"), keywords: "registro uso gasto auditoría") { $0.destination = .activity },
@@ -36,23 +38,32 @@ struct AppCommand: Identifiable {
 
 struct AppMenus: Commands {
     var launch: Launch
+    @Environment(\.openWindow) private var openWindow
     var body: some Commands {
+        let _ = offerWindow()
         CommandGroup(replacing: .newItem) { items(.create) }
         CommandGroup(after: .textEditing) {
-            Button(L("Buscar y mandar")) { core?.paletteOpen.toggle() }.keyboardShortcut("k").disabled(core == nil)
-            Button(L("Buscar en todo Aster")) { core?.destination = .search }.keyboardShortcut("f", modifiers: [.command, .shift]).disabled(core == nil)
+            Button(L("Buscar y mandar")) { inWindow { $0.paletteOpen.toggle() } }.keyboardShortcut("k").disabled(core == nil)
+            Button(L("Buscar en todo Aster")) { inWindow { $0.destination = .search } }.keyboardShortcut("f", modifiers: [.command, .shift]).disabled(core == nil)
         }
         SidebarCommands()
         CommandGroup(before: .toolbar) { items(.go); Divider(); items(.view); Divider() }
         CommandMenu(L("Conversación")) { items(.conversation) }
         CommandGroup(replacing: .help) {
-            Button(L("Atajos de teclado")) { core?.shortcutsOpen = true }.keyboardShortcut("/").disabled(core == nil)
+            Button(L("Atajos de teclado")) { inWindow { $0.shortcutsOpen = true } }.keyboardShortcut("/").disabled(core == nil)
         }
     }
     private var core: AppCore? { launch.core }
+    /// The menus exist from the first moment and without any window, unlike the views.
+    private func offerWindow() { launch.openMain = { [openWindow] in openWindow(id: "main") } }
+    /// The person may have closed the window, or be in Settings.
+    private func inWindow(_ run: (AppCore) -> Void) {
+        guard let core else { return }
+        launch.openMain(); run(core)
+    }
     @ViewBuilder private func items(_ group: AppCommand.Group) -> some View {
         ForEach(AppCommand.all.filter { $0.group == group }) { command in
-            Button(command.title) { if let core { command.run(core) } }
+            Button(command.title) { if command.isOverApps, let core { command.run(core) } else { inWindow(command.run) } }
                 .keyboardShortcut(command.shortcut)
                 .disabled(core.map { !command.enabled($0) } ?? true)
         }

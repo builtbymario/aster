@@ -3,7 +3,6 @@ import AsterPulse
 import CoreAudio
 import Foundation
 import IOKit.pwr_mgt
-import Intents
 
 /// The facts that say whether this is a good moment to interrupt.
 struct PresenceFacts: Sendable, Hashable {
@@ -12,7 +11,6 @@ struct PresenceFacts: Sendable, Hashable {
     var offConsole = false
     var displayAsleep = false
     var idleSeconds: Double = 0
-    var focusOn = false
     /// Another app is listening: a call, a recording, a meeting.
     var microphoneInUse = false
     /// A presentation or a meeting app keeps the screen on.
@@ -22,8 +20,7 @@ struct PresenceFacts: Sendable, Hashable {
     func presence(awayAfter limit: Double) -> Presence {
         if locked || offConsole || displayAsleep { return .away }
         if microphoneInUse || presenting { return .busy }
-        if idleSeconds >= limit { return .away }
-        return focusOn ? .busy : .active
+        return idleSeconds >= limit ? .away : .active
     }
 }
 
@@ -42,7 +39,6 @@ struct PresenceReader: Sendable {
         }
         facts.displayAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
         facts.idleSeconds = Self.secondsSinceInput()
-        facts.focusOn = Self.focusIsOn()
         facts.microphoneInUse = !isListening() && Self.microphoneInUse()
         facts.presenting = Self.isPresenting(processes: Self.screenKeepers())
         return facts
@@ -55,9 +51,6 @@ struct PresenceReader: Sendable {
         // kCGAnyInputEventType, which Swift does not import.
         guard let any = CGEventType(rawValue: ~0) else { return 0 }
         return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
-    }
-    private static func focusIsOn() -> Bool {
-        INFocusStatusCenter.default.authorizationStatus == .authorized && INFocusStatusCenter.default.focusStatus.isFocused == true
     }
     private static func microphoneInUse() -> Bool {
         var device = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)

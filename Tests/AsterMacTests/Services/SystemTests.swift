@@ -76,7 +76,6 @@ import Testing
         #expect(PresenceFacts(locked: true, microphoneInUse: true).presence(awayAfter: 300) == .away)
         #expect(PresenceFacts(idleSeconds: 900, presenting: true).presence(awayAfter: 300) == .busy, "Somebody presenting does not touch the keyboard")
         #expect(PresenceFacts(idleSeconds: 301).presence(awayAfter: 300) == .away)
-        #expect(PresenceFacts(focusOn: true).presence(awayAfter: 300) == .busy)
         #expect(PresenceReader.isPresenting(processes: ["coreaudiod", "zoom.us"]) && !PresenceReader.isPresenting(processes: ["Safari", "caffeinate"]))
     }
     @Test func theNetworkOnlyCountsWhenItComesBack() {

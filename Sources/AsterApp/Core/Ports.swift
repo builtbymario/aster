@@ -74,12 +74,16 @@ nonisolated struct MissionPlan: Hashable, Sendable {
     var budget: Double?
     var files: [FileEntry] = []
     var paused = false
+    /// Why it waits or what it could not respect, for the person.
+    var notice: String?
 }
 nonisolated protocol MissionControlling: Sendable {
     func plan(of conversation: UUID) async -> MissionPlan?
     func changes(of conversation: UUID) -> AsyncStream<Void>
     func pause(_ conversation: UUID) async
     func resume(_ conversation: UUID) async
+    /// The most it may spend, in US dollars; nil for no limit.
+    func limit(_ conversation: UUID, to budget: Double?) async
 }
 
 /// Instructions the person can call by name with "/".

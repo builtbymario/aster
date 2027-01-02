@@ -79,7 +79,7 @@ nonisolated struct LiveMissions: MissionControlling {
         let steps = mission.items.map { MissionStep(id: $0.id, title: $0.title, assignee: $0.model?.model ?? $0.tier.name, status: $0.state.run, cost: $0.spent.cost) }
         let end = mission.ended?.addingTimeInterval(60) ?? .distantFuture
         let files = FolderShelf.entries(in: folder).filter { $0.modified >= mission.created && $0.modified <= end }
-        return MissionPlan(steps: steps, cost: mission.spent.cost, budget: mission.budget.usd, files: files, paused: mission.status == .paused)
+        return MissionPlan(steps: steps, cost: mission.spent.cost, budget: mission.budget.usd, files: files, paused: mission.status == .paused, notice: mission.notice)
     }
     func changes(of conversation: UUID) -> AsyncStream<Void> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { feed in
@@ -94,6 +94,7 @@ nonisolated struct LiveMissions: MissionControlling {
     }
     func pause(_ conversation: UUID) async { try? await missions.pause(conversation) }
     func resume(_ conversation: UUID) async { try? await missions.start(conversation) }
+    func limit(_ conversation: UUID, to budget: Double?) async { try? await missions.setBudget(conversation, MissionBudget(usd: budget)) }
 }
 nonisolated extension MissionItem.State {
     var run: RunStatus {

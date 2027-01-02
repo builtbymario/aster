@@ -57,11 +57,12 @@ nonisolated struct Modules: Sendable {
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
 
     /// - Parameters:
+    ///   - notifier: shows Lumi's cards outside the windows; it exists before the workspace does.
     ///   - desk: shows approvals in this Mac's windows.
     ///   - shelf: the files of each project, which its agents hear about.
     ///   - openPage: opens a page in the browser.
     ///   - isListening: whether the microphone is on, so Lumi does not interrupt.
-    static func open(folders: AsterFolders = AsterFolders(), desk: any ApprovalCenter, browser: any SignInBrowser, shelf: FolderShelf, openPage: @escaping @Sendable (URL) async -> Bool,
+    static func open(folders: AsterFolders, notifier: CardNotifier, desk: any ApprovalCenter, browser: any SignInBrowser, shelf: FolderShelf, openPage: @escaping @Sendable (URL) async -> Bool,
                      isListening: @escaping @Sendable () -> Bool) async throws -> Modules {
         try folders.prepare()
         guard let instance = try SingleInstance.claim(folders.root) else { throw AsterError(.storage, L("Aster ya está abierto. Ciérralo antes de abrir otra copia.")) }
@@ -109,7 +110,7 @@ nonisolated struct Modules: Sendable {
         let tools = ToolRegistry(core: [builtIn, onMac, skills], extra: [connectors])
         let known = Dictionary((await builtIn.tools() + onMac.tools() + skills.tools()).map { ($0.spec.name, $0) }, uniquingKeysWith: { first, _ in first })
 
-        let host = MacPulseHost(isListening: isListening)
+        let host = MacPulseHost(notifier: notifier, isListening: isListening)
         let agent = AgentEngine(models: router, store: store, gate: gate, approvals: approvals, audit: audit, tools: [tools], hooks: [skills, ProjectFilesHook(shelf: shelf, root: folders.files)])
         var options = MissionOptions()
         options.power = { let now = await host.power(); return now.lowPower || now.constrained ? .saving : now.onBattery ? .battery : .full }
@@ -133,7 +134,6 @@ nonisolated struct Modules: Sendable {
         await catalog.refresh()
         _ = try? await agent.recover()
         _ = try? await missions.recover(resume: true)
-        host.activateNotifications()
         try? await lumi.start()
         try? await remote.resume()
     }
@@ -143,6 +143,12 @@ nonisolated struct Modules: Sendable {
             group.addTask { for await _ in managed.changes() { policy.update(mdm: managed.read().policy) } }
             group.addTask { for await _ in host.environmentChanges() { await missions.powerChanged() } }
             group.addTask { await follower.start() }
+            group.addTask {
+                // A card answered anywhere, also on the iPhone, needs no notification any more.
+                for await change in store.changes() where change == .feed {
+                    if let open = try? await store.feed(state: .open, limit: 1000) { await host.keepNotifications(of: Set(open.map(\.id))) }
+                }
+            }
         }
     }
     /// Quits in order: whoever works first, then the databases.

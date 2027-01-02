@@ -329,4 +329,5 @@ import Observation
         guard let plan else { return }
         Task { [missions = core.services.missions, id] in if plan.paused { await missions.resume(id) } else { await missions.pause(id) } }
     }
+    func limit(to budget: Double?) { Task { [missions = core.services.missions, id] in await missions.limit(id, to: budget) } }
 }

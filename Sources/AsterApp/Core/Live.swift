@@ -8,12 +8,12 @@ import Foundation
 
 extension AppCore {
     /// Joins the real modules: with the files of `Live`, the only place that names their concrete types.
-    static func live(preferences: Preferences, folders: AsterFolders = AsterFolders()) async throws -> AppCore {
+    static func live(preferences: Preferences, folders: AsterFolders, notifier: CardNotifier) async throws -> AppCore {
         let desk = ApprovalDesk(), shelf = FolderShelf(root: folders.files)
         // The voice needs the workspace, which is not open yet, and Lumi asks whether it is listening.
         let microphone = Locked(false)
         let openPage: @Sendable (URL) async -> Bool = { page in await MainActor.run { NSWorkspace.shared.open(page) } }
-        let modules = try await Modules.open(folders: folders, desk: desk, browser: LoopbackSignIn(openPage: openPage), shelf: shelf, openPage: openPage, isListening: { microphone.current })
+        let modules = try await Modules.open(folders: folders, notifier: notifier, desk: desk, browser: LoopbackSignIn(openPage: openPage), shelf: shelf, openPage: openPage, isListening: { microphone.current })
         Startup.mark("modules ready")
         let store = modules.store
         let voice = LiveVoice(store: store, preferences: (try? await store.value(VoicePreferences.self, for: SavedKey.voice)) ?? VoicePreferences(), isListening: microphone)
@@ -60,8 +60,8 @@ extension AppCore {
                 .estela: { press in self?.pressEstela(press) },
                 .newChat: { press in
                     guard press == .pressed else { return }
-                    NSApp.activate()
                     self?.newChat()
+                    self?.showMain()
                 }])
             if !taken.isEmpty { self?.show(Notice(text: L("Otra app usa el atajo de Aster. Elige otro en Ajustes › General."))) }
         }

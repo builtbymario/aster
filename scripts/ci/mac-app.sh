@@ -49,6 +49,19 @@ real() {
   find "$folder" -maxdepth 2 | sed "s#$folder##"
   [ -n "$(find "$folder" -name '*.sqlite' -size +0)" ] || { echo "error: the workspace was not saved"; return 1; }
 }
+# A company's invitation may be what opens Aster: the link has to survive the launch and bring a window.
+link() {
+  local log=$PWD/dist/link.log folder pid title
+  folder=$(mktemp -d); : > "$log"
+  open -n -a "$PWD/dist/Aster.app" --stderr "$log" "aster://activity" --args --workspace "$folder" --measure || return 1
+  wait_window "$log" || { pid=$(pgrep -n -x Aster) && { why_stuck "$pid"; kill "$pid"; }; return 1; }
+  pid=$(pgrep -n -x Aster); sleep 3
+  mkdir -p dist/shots; screencapture -x -t jpg dist/shots/real-link.jpg
+  title=$(osascript -e 'tell application "System Events" to get name of window 1 of process "Aster"' 2>&1); echo "link opened: $title"
+  kill "$pid"
+  # Without permission to look at other apps only the picture tells.
+  case $title in *Actividad* | *Activity* | *"not allowed"* | *error*) ;; *) echo "error: the link did not open its page"; return 1 ;; esac
+}
 shots() {
   mkdir -p dist/shots
   local language code=0
@@ -84,6 +97,7 @@ if [ -d dist/Aster.app ]; then
   [ -z "${CI:-}" ] || stage prepare prepare
   stage measure measure
   stage real real
+  stage link link
   stage shots shots
   stage package scripts/mac/package.sh
   print_shots

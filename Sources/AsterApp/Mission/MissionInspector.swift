@@ -36,10 +36,11 @@ struct MissionInspector: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(LF("%@ de %@ pasos", "\(done)", "\(plan.steps.count)")).foregroundStyle(Theme.ink)
                 Spacer()
-                if let cost = plan.cost { Text(plan.budget.map { LF("%@ de %@", Format.money(cost), Format.money($0)) } ?? Format.money(cost)).foregroundStyle(Theme.inkSoft).help(L("Gastado y límite de esta misión")) }
+                spending(plan)
             }
             .font(Theme.body).monospacedDigit()
             Meter(value: Double(done) / Double(max(1, plan.steps.count))).accessibilityLabel(L("Progreso"))
+            if let notice = plan.notice { Text(notice).font(Theme.caption).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true) }
             if chat.conversation.status == .running || chat.isRunning || plan.paused {
                 HStack(spacing: Theme.Space.s) {
                     Button { chat.togglePause() } label: { Label(plan.paused ? L("Continuar") : L("Pausar"), systemImage: plan.paused ? "play" : "pause").labelStyle(TightLabel()) }.buttonStyle(.secondary)
@@ -47,6 +48,19 @@ struct MissionInspector: View {
                 }
             }
         }
+    }
+    private func spending(_ plan: MissionPlan) -> some View {
+        let spent = plan.cost.map(Format.money), limit = plan.budget.map(Format.money)
+        let label = if let spent, let limit { LF("%@ de %@", spent, limit) } else { spent ?? limit.map { LF("Límite: %@", $0) } ?? L("Límite de gasto") }
+        return Menu {
+            Picker(L("Límite de gasto"), selection: Binding { plan.budget } set: { chat.limit(to: $0) }) {
+                Text(L("Sin límite")).tag(Double?.none)
+                // A limit that came from somewhere else stays in the list.
+                ForEach(Set([0.5, 1, 2, 5, 10, 25] + [plan.budget].compactMap(\.self)).sorted(), id: \.self) { Text(Format.money($0)).tag(Double?.some($0)) }
+            }
+            .pickerStyle(.inline)
+        } label: { Text(label).foregroundStyle(Theme.inkSoft) }
+            .menuStyle(.button).buttonStyle(.plain).fixedSize().help(L("Gastado y límite de esta misión"))
     }
 }
 

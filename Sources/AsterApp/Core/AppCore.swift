@@ -43,6 +43,8 @@ import Observation
     private(set) var composerFocus = 0
 
     @ObservationIgnored weak var undoManager: UndoManager?
+    /// Brings Aster's window in front of the other apps, also after it was closed. Set by the app.
+    @ObservationIgnored var showMain: () -> Void = {}
     /// Set by the main window, the only place where SwiftUI offers it.
     @ObservationIgnored var showSettings: () -> Void = {}
     /// Set by the app once Estela's bar exists.

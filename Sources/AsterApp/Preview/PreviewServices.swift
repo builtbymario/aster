@@ -57,6 +57,7 @@ actor PreviewMissions: MissionControlling {
     }
     func pause(_ conversation: UUID) { plans[conversation]?.paused = true; hub.send(conversation) }
     func resume(_ conversation: UUID) { plans[conversation]?.paused = false; hub.send(conversation) }
+    func limit(_ conversation: UUID, to budget: Double?) { plans[conversation]?.budget = budget; hub.send(conversation) }
 }
 
 extension AppCore {

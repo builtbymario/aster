@@ -4,7 +4,6 @@ import SwiftUI
 /// From the menu bar: ask for something, answer what waits, stop what runs and see what is next.
 struct MenuBarPanel: View {
     @Environment(AppCore.self) private var core
-    @Environment(\.openWindow) private var openWindow
     @State private var text = ""
     @State private var today: TodayModel?
     @FocusState private var focused: Bool
@@ -112,7 +111,6 @@ struct MenuBarPanel: View {
     }
     private func go(_ place: Destination?) {
         if let place { core.destination = place }
-        openWindow(id: "main")
-        NSApp.activate(ignoringOtherApps: true)
+        core.showMain()
     }
 }
